@@ -1,6 +1,3 @@
-# Mantiene manifest.json al día con los .zip de la release "skins".
-# Se ejecuta solo al editar esa release, al subir zips a subir-skins/, cada 6 horas,
-# y a mano desde la pestaña Actions → "Skins y mods" → Run workflow.
 name: Skins y mods
 
 on:
@@ -26,19 +23,18 @@ jobs:
     if: github.event_name != 'release' || github.event.release.tag_name == 'skins'
     runs-on: ubuntu-latest
     steps:
-      # Siempre la versión actual de main (en los eventos de release GitHub daría la del tag «skins», que es vieja).
       - uses: actions/checkout@v4
         with:
           ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Instalar 7-Zip (para abrir .zip, .rar y .7z)
+      - name: Instalar 7-Zip
         run: sudo apt-get update -qq && sudo apt-get install -y -qq 7zip 7zip-rar
       - run: node tools/generar-manifest.js
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Guardar cambios
+      - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -49,7 +45,7 @@ jobs:
             git commit -m "Actualizar lista de skins y mods"
             git push
           fi
-      - name: Mantener al día la etiqueta «skins»
+      - name: Actualizar etiqueta
         run: node tools/sincronizar-etiqueta.js
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

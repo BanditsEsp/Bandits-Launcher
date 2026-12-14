@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-// Lo ejecuta GitHub Actions (workflow "Skins y mods"). Nadie tiene que tocarlo a mano.
-//
-// Los administradores suben sus archivos (.zip, .rar o .7z, como vengan) a la release
-// «Skins y mods» (tag "skins"). Este script:
-//   1. Abre cada archivo y averigua qué es:
-//      - una o varias skins (carpetas con description.lua), y de qué avión;
-//      - o un mod que ya trae las carpetas de Saved Games\DCS (Mods/, Kneeboard/, Scripts/…).
-//   2. Fabrica un .zip ordenado (Liveries/<avión>/<skin>/…) y lo guarda en la release
-//      interna «skins-launcher», que es lo que descargan los launchers.
-//   3. Escribe manifest.json con la lista y la huella sha256 de cada zip.
-//
-// Si no consigue saber el avión de una skin, se lo puedes decir en skins.json:
-//   { "Mi.skin.rar": { "avion": "C-130J-30", "nombre": "…", "descripcion": "…", "obligatorio": true } }
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -29,10 +16,8 @@ const ARCHIVO_CONFIG = path.join(RAIZ, 'skins.json');
 const TAG_ORIGEN = 'skins';
 const TAG_LAUNCHER = 'skins-launcher';
 const EXTENSIONES = /\.(zip|rar|7z)$/i;
-// Carpetas de Saved Games\DCS que se pueden instalar. Config/ y MissionEditor/ no, a propósito.
 const CARPETAS_DCS = new Set(['Liveries', 'Mods', 'Scripts', 'Kneeboard', 'Missions', 'Sounds', 'Tracks']);
 
-// Carpeta de Liveries de cada avión → nombre bonito para el launcher.
 const AVIONES = {
   'FA-18C_hornet': 'F/A-18C Hornet',
   'F-16C_50': 'F-16C Viper',
@@ -54,7 +39,6 @@ const AVIONES = {
   'JF-17': 'JF-17 Thunder',
 };
 
-// Pistas en el description.lua (nombres de piezas del modelo) → carpeta del avión.
 const PISTAS = [
   [/["']f18c[12]["']/i, 'FA-18C_hornet'],
   [/["']f16_bl50/i, 'F-16C_50'],
@@ -153,25 +137,21 @@ function adivinarAvion(descriptionLua) {
   return null;
 }
 
-// Decide cómo se instala el contenido extraído. Devuelve un plan de copia:
-// { tipo, aviones, copias: [{ origen: carpeta dentro del archivo ('' = raíz), destino: carpeta en Saved Games\DCS ('' = raíz) }] }
 function planificar(dir, nombreArchivo, config = {}) {
   const archivos = listar(dir);
   if (!archivos.length) throw new Error('está vacío');
   const primeras = new Set(archivos.map((a) => a.split('/')[0]));
 
-  // a) Ya trae la estructura de Saved Games\DCS
   if ([...primeras].every((p) => CARPETAS_DCS.has(p))) {
     const soloSkins = primeras.size === 1 && primeras.has('Liveries');
     const aviones = [...new Set(archivos.filter((a) => a.startsWith('Liveries/')).map((a) => a.split('/')[1]))];
     return { tipo: soloSkins ? 'livery' : 'mod', aviones, copias: [{ origen: '', destino: '' }] };
   }
-  if (primeras.has('Config') || primeras.has('MissionEditor')) throw new Error('trae la carpeta Config o MissionEditor, que no se permiten');
+  if (primeras.has('Config') || primeras.has('MissionEditor')) throw new Error('contiene Config o MissionEditor (no permitido)');
 
-  // b) Skins: cada carpeta con description.lua es una skin
   const skins = archivos.filter((a) => a.split('/').pop().toLowerCase() === 'description.lua').map((a) => a.split('/').slice(0, -1));
   if (!skins.length) {
-    throw new Error(`no encuentro ninguna skin (description.lua) ni carpetas de Saved Games\\DCS (${[...CARPETAS_DCS].join(', ')})`);
+    throw new Error('no contiene ninguna skin ni carpetas de Saved Games\\DCS');
   }
   const copias = [];
   const aviones = new Set();
@@ -184,7 +164,7 @@ function planificar(dir, nombreArchivo, config = {}) {
       || (padre && AVIONES[padre] ? padre : null)
       || adivinarAvion(lua)
       || padre;
-    if (!avion) throw new Error('no sé de qué avión es la skin. Mete la skin dentro de una carpeta con el nombre del avión (p. ej. F-16C_50), o dilo en skins.json');
+    if (!avion) throw new Error('no se reconoce el avión (ponlo en skins.json o mete la skin en una carpeta con el nombre del avión)');
     const nombreSkin = partes.length ? partes[partes.length - 1] : nombreBonito(nombreArchivo);
     aviones.add(avion);
     copias.push({ origen: partes.join('/'), destino: `Liveries/${avion}/${nombreSkin}` });
@@ -214,7 +194,7 @@ async function procesar(asset, config, releaseLauncher, id) {
     try {
       execFileSync('7z', ['x', '-y', '-p-', `-o${extraido}`, original], { stdio: 'ignore' });
     } catch {
-      throw new Error('no se pudo abrir el archivo (¿está dañado o tiene contraseña?)');
+      throw new Error('no se pudo abrir el archivo');
     }
     const plan = planificar(extraido, asset.name, config);
     const zip = path.join(tmp, `${id}.zip`);
@@ -234,12 +214,11 @@ function versionDe(asset) {
 
 async function main() {
   const origen = await obtenerRelease(TAG_ORIGEN, 'Skins y mods',
-    'Aquí van las skins y mods que descarga el launcher (.zip, .rar o .7z).\n\nPara añadir uno: **Edit** (lápiz) → arrastra el archivo → espera a que suba → **Update release**. La lista se actualiza sola en un par de minutos.\n\nNo borres esta release.');
+    'Skins y mods del launcher (.zip, .rar o .7z).');
   const launcher = await obtenerRelease(TAG_LAUNCHER, 'Archivos del launcher (automático, no tocar)',
-    'GitHub prepara aquí los archivos que descargan los launchers a partir de la release «Skins y mods». No hace falta tocar nada.');
+    'Generado automáticamente.');
   await vaciarBandeja(origen);
 
-  // Limpieza única: la skin de prueba del 14/12/2026 (340 bytes) que se colaba una y otra vez.
   for (const a of origen.assets.filter((x) => x.name === 'Bandits-Prueba-Launcher.zip' && x.size === 340)) {
     await api(`/repos/${REPO}/releases/assets/${a.id}`, { method: 'DELETE' });
     origen.assets = origen.assets.filter((x) => x.id !== a.id);
@@ -295,7 +274,6 @@ async function main() {
     });
   }
 
-  // Quitar los zips preparados de cosas que ya no están en «Skins y mods»
   for (const a of launcher.assets) {
     if (!mods.some((m) => `${m.id}.zip` === a.name)) {
       await api(`/repos/${REPO}/releases/assets/${a.id}`, { method: 'DELETE' });
@@ -312,24 +290,20 @@ async function main() {
   }
 }
 
-// Abre (o actualiza) una issue «⚠ Skins sin publicar» para que los administradores se enteren.
-// Lleva la etiqueta "aviso-skins", que el launcher no muestra a los pilotos. Se cierra sola cuando todo va bien.
 async function avisarFallos() {
   const ETIQUETA = 'aviso-skins';
   if (!(await api(`/repos/${REPO}/labels/${ETIQUETA}`))) {
-    await api(`/repos/${REPO}/labels`, { method: 'POST', body: JSON.stringify({ name: ETIQUETA, color: 'd29922', description: 'Skins o mods que no se han podido publicar (no sale en el launcher)' }) });
+    await api(`/repos/${REPO}/labels`, { method: 'POST', body: JSON.stringify({ name: ETIQUETA, color: 'd29922', description: 'Skins o mods con errores' }) });
   }
   const abiertas = (await api(`/repos/${REPO}/issues?labels=${ETIQUETA}&state=open`)) || [];
   if (!fallos.length) {
     for (const i of abiertas) {
-      await api(`/repos/${REPO}/issues/${i.number}/comments`, { method: 'POST', body: JSON.stringify({ body: '✔ Ya se han publicado todas. Cierro el aviso.' }) });
+      await api(`/repos/${REPO}/issues/${i.number}/comments`, { method: 'POST', body: JSON.stringify({ body: 'Resuelto.' }) });
       await api(`/repos/${REPO}/issues/${i.number}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed' }) });
     }
     return;
   }
-  const cuerpo = `Estos archivos de la release «Skins y mods» **no se han publicado** en el launcher:\n\n${fallos.join('\n')}\n\n`
-    + '**Cómo arreglarlo:** si es una skin y no se sabe de qué avión es, mete la carpeta de la skin dentro de otra con el nombre del avión (p. ej. `F-16C_50`, `FA-18C_hornet`, `AH-64D_BLK_II`, `UH-1H`, `CH-47F`) y vuelve a subir el zip con el mismo nombre. O añade el avión en `skins.json`.\n\n'
-    + '_Este aviso lo actualiza GitHub solo y se cierra cuando todo se publica bien._';
+  const cuerpo = `No se han podido publicar:\n\n${fallos.join('\n')}`;
   if (abiertas.length) {
     if (abiertas[0].body !== cuerpo) await api(`/repos/${REPO}/issues/${abiertas[0].number}`, { method: 'PATCH', body: JSON.stringify({ body: cuerpo }) });
   } else {

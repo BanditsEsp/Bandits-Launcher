@@ -1,5 +1,3 @@
-// Prueba de punta a punta sin DCS ni GitHub: un servidor local hace de GitHub
-// y una carpeta temporal hace de "Saved Games\DCS".
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -20,7 +18,7 @@ const datos = path.join(raiz, 'datos-launcher');
 const skin = path.join(raiz, 'trabajo', 'Escuadron 2026');
 fs.mkdirSync(repo, { recursive: true });
 fs.mkdirSync(skin, { recursive: true });
-fs.mkdirSync(path.join(saved, 'Liveries'), { recursive: true }); // ya existe en un DCS real
+fs.mkdirSync(path.join(saved, 'Liveries'), { recursive: true });
 fs.writeFileSync(path.join(skin, 'description.lua'), 'name = "Escuadron 2026"\n');
 fs.writeFileSync(path.join(skin, 'f16_fuselage.dds'), Buffer.alloc(300000, 7));
 
@@ -75,14 +73,12 @@ function publicar(version, extra = []) {
   paso('noticias desde Issues: solo administradores, texto limpio');
 
   console.log('Descargar y activar');
-  // Un piloto ya tenía instalada a mano una versión vieja de la skin:
   const dirSkinDcs = path.join(saved, 'Liveries', 'F-16C_50', 'Escuadron 2026');
   fs.mkdirSync(dirSkinDcs, { recursive: true });
   fs.writeFileSync(path.join(dirSkinDcs, 'description.lua'), 'VIEJA');
 
   const g = new GestorMods({ dirDatos: datos });
   await g.cargar();
-  // Lo nuevo no se descarga hasta que el piloto lo acepta
   await g.sincronizar(manifest.mods, { savedGames: saved });
   assert.ok(!g.decidido('f-16c-escuadron-2026'));
   assert.ok(!existe(path.join(datos, 'almacen', 'f-16c-escuadron-2026')), 'no descarga sin aceptar');
@@ -107,7 +103,6 @@ function publicar(version, extra = []) {
   assert.ok(!existe(path.join(dirSkinDcs, 'description.lua.respaldo-launcher')));
   paso('desactivada: DCS queda exactamente como estaba');
 
-  // Sin nada previo: al desactivar deben desaparecer también las carpetas creadas.
   fs.rmSync(path.join(saved, 'Liveries', 'F-16C_50'), { recursive: true });
   await g.aplicarSeleccion(saved);
   assert.ok(existe(path.join(dirSkinDcs, 'f16_fuselage.dds')));
@@ -138,7 +133,7 @@ function publicar(version, extra = []) {
   malo.id = 'danado';
   await g.seleccionar('danado', true);
   const r3 = await g.sincronizar([...manifest.mods, malo], { savedGames: saved });
-  assert.ok(r3.errores[0].includes('dañado'));
+  assert.ok(r3.errores[0].includes('dañada'));
   paso('rechaza descargas con sha256 incorrecto');
 
   const v = validarManifest({ mods: [
@@ -150,7 +145,6 @@ function publicar(version, extra = []) {
   paso('destinos fuera de Saved Games\\DCS rechazados');
 
   const zipMalo = path.join(repo, '_zips', 'malo.zip');
-  // archiver limpia los "../", así que el zip malicioso se fabrica con Python.
   const py = ['python3', 'python'].find((c) => { try { execFileSync(c, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } });
   execFileSync(py, ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],"w"); z.writestr("../../fuera.txt","x"); z.close()', zipMalo]);
   await g.seleccionar('zipslip', true);
@@ -171,23 +165,17 @@ function publicar(version, extra = []) {
     return planificar(d, nombre, {});
   };
   const hornet = '{"f18c1", DIFFUSE, "x", false};';
-  // Skin suelta sin carpetas (como VFA-88 CAG.zip): avión deducido del description.lua
   assert.deepStrictEqual(caso('VFA-88.Angry.Badgers.CAG.zip', { 'description.lua': hornet, 'a.dds': 'x' }).copias, [{ origen: '', destino: 'Liveries/FA-18C_hornet/VFA-88 Angry Badgers CAG' }]);
-  // Carpeta de la skin sola (como los .rar)
   assert.deepStrictEqual(caso('x.rar', { 'Iron Titans/description.lua': '{"C-130J_ext_01", DIFFUSE, "a", false};' }).copias, [{ origen: 'Iron Titans', destino: 'Liveries/C-130J-30/Iron Titans' }]);
-  // Carpeta del avión + skin
   assert.strictEqual(caso('y.zip', { 'F-16C_50/Bandits/description.lua': 'livery = {}' }).copias[0].destino, 'Liveries/F-16C_50/Bandits');
-  // Estructura de Saved Games
   assert.strictEqual(caso('m.zip', { 'Mods/aircraft/Algo/entry.lua': 'x', 'Kneeboard/F-16C_50/1.png': 'x' }).tipo, 'mod');
   assert.throws(() => caso('c.zip', { 'Config/options.lua': 'x' }), /Config/);
-  // Helicópteros (skins sueltas como las de BHELMA, BHELTRA y Nomads)
   assert.strictEqual(caso('a.zip', { 'description.lua': '{"AH-64D_bottom_1", 0, "x", false};' }).copias[0].destino, 'Liveries/AH-64D_BLK_II/a');
   assert.strictEqual(caso('BHELMA.X.290.zip', { 'description.lua': '{"uh1_main", 0, "x", false};' }).copias[0].destino, 'Liveries/UH-1H/BHELMA X 290');
   assert.strictEqual(caso('b.zip', { 'description.lua': '{"ch-47f_tex01", 0, "x", false};' }).copias[0].destino, 'Liveries/CH-47F/b');
-  assert.throws(() => caso('s.zip', { 'Bandits/description.lua': 'livery = {}' }), /no sé de qué avión/);
+  assert.throws(() => caso('s.zip', { 'Bandits/description.lua': 'livery = {}' }), /no se reconoce el avión/);
   paso('GitHub deduce el avión y ordena skins sueltas, carpetas y mods (y rechaza Config/)');
 
-  // Zip con estructura de Saved Games (destino ".")
   const zipRaiz = path.join(repo, '_zips', 'raiz.zip');
   execFileSync(['python3', 'python'].find((c) => { try { execFileSync(c, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } }),
     ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],"w"); z.writestr("Kneeboard/F-16C_50/01.png","x"); z.close()', zipRaiz]);
@@ -201,7 +189,6 @@ function publicar(version, extra = []) {
   await g.sincronizar([], { savedGames: saved });
   paso('mods con la estructura de Saved Games se instalan y se quitan');
 
-  // ---------- Gráficos (options.lua real de DCS 2.9.33) ----------
   const optOriginal = fs.readFileSync(path.join(__dirname, 'fixtures', 'options.lua'), 'utf8');
   const vg = opcionesDcs.leerTexto(optOriginal);
   assert.strictEqual(vg.textures, 2); assert.strictEqual(vg.shadows, 4); assert.strictEqual(vg.visibRange, 'High');
@@ -212,10 +199,8 @@ function publicar(version, extra = []) {
   assert.ok(optNuevo.includes('["hmdEye"] = 1,') && optNuevo.includes('["volume"] = 50,'), 'el resto queda igual');
   assert.throws(() => opcionesDcs.aplicarTexto(optOriginal, { shadows: 9 }), /no válido/);
   assert.throws(() => opcionesDcs.aplicarTexto(optOriginal, { Config: 1 }), /desconocido/);
-  // Clave que no existía: se añade dentro de su sección
   const sinSync = optOriginal.replace(/\t\t\["sync"\] = false,\n/, '');
   assert.strictEqual(opcionesDcs.leerTexto(opcionesDcs.aplicarTexto(sinSync, { sync: true })).sync, true);
-  // Escribir con copia y deshacer
   const sg = path.join(raiz, 'SG', 'DCS');
   fs.mkdirSync(path.join(sg, 'Config'), { recursive: true });
   fs.writeFileSync(opcionesDcs.rutaOptions(sg), optOriginal);
@@ -226,7 +211,6 @@ function publicar(version, extra = []) {
   assert.strictEqual(fs.readFileSync(opcionesDcs.rutaOptions(sg), 'utf8'), optOriginal);
   paso('gráficos: cambia solo lo pedido, guarda copia y deshace exacto');
 
-  // Discord: sin la app de Discord abierta no debe fallar ni bloquear nada
   const { PresenciaDiscord } = require('../src/core/discord');
   const pd = new PresenciaDiscord({ clientId: '1582114865823227946', imagen: 'x', botones: [{ texto: 'Web', url: 'https://banditsesp.com' }] });
   pd.poner({ detalles: 'En el hangar', estado: 'Preparando el vuelo', desde: Date.now() });

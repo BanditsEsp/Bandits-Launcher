@@ -1,12 +1,32 @@
-# Launcher del Escuadrón para DCS World
+# Bandits Squad Launcher
 
-Launcher para Windows que:
+Launcher de DCS World para Bandits Squad.
 
-- **Instala las skins y mods del escuadrón con un clic** y las mantiene al día solo.
-- **Lanza DCS** directamente.
-- Muestra las **noticias del escuadrón**.
-- **No toca la instalación de DCS.** Las descargas se guardan en la carpeta del propio launcher. Al activarlas se ponen en `Saved Games\DCS`, y el launcher apunta cada archivo que pone para poder quitarlo después.
-- **Modo sesión** (activado por defecto): los mods solo se ponen al pulsar *LANZAR DCS* y se quitan al cerrar DCS. Si abres DCS con su launcher normal, arranca limpio. Si el piloto ya tenía puesta a mano una skin con el mismo nombre, se guarda y se restaura al desactivar.
+- Skins y mods del escuadrón
+- Noticias
+- Ajustes gráficos de DCS
+- Actividad en Discord
 
-Se actualiza solo: las skins, desde el repositorio de skins, y el propio launcher, desde GitHub Releases.
+## Descarga
 
+[Última versión](https://github.com/catalindenesalin-gif/Bandits-Launcher/releases/latest)
+
+## Publicar skins o mods
+
+Subir el archivo (.zip, .rar o .7z) a la release **Skins y mods**. Si no se reconoce el avión, añadirlo en `skins.json`:
+
+```json
+{ "Archivo.zip": { "avion": "FA-18C_hornet", "nombre": "Nombre", "obligatorio": false } }
+```
+
+## Noticias
+
+Issues con la etiqueta `noticia` (abajo) o `launcher` (arriba).
+
+## Desarrollo
+
+```
+npm install
+npm start
+npm test
+```

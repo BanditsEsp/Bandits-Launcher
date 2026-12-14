@@ -8,14 +8,12 @@
   <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
-  <!-- Fotos de la galería del escuadrón, en bucle -->
   <div class="fondo" aria-hidden="true">
     <img id="fondo-a" class="capa-fondo" alt="">
     <img id="fondo-b" class="capa-fondo" alt="">
   </div>
   <div id="velo" class="velo" aria-hidden="true"></div>
 
-  <!-- ============ Barra lateral (como la del launcher de DCS) ============ -->
   <aside class="rail">
     <img id="emblema" class="rail-emblema" src="emblema.png" alt="">
     <nav class="rail-grupo">
@@ -31,17 +29,17 @@
         <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>
         <span>Mods</span>
       </button>
-      <button class="rail-btn" data-vista="graficos" title="Gráficos de DCS">
+      <button class="rail-btn" data-vista="graficos" title="Gráficos">
         <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>
         <span>Gráficos</span>
       </button>
     </nav>
     <nav class="rail-grupo rail-abajo">
-      <button class="rail-btn" id="rail-recargar" title="Reiniciar el launcher (noticias, skins y actualizaciones)">
+      <button class="rail-btn" id="rail-recargar" title="Recargar">
         <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
         <span>Recargar</span>
       </button>
-      <button class="rail-btn" id="rail-web" title="Web del escuadrón">
+      <button class="rail-btn" id="rail-web" title="Web">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
         <span>Web</span>
       </button>
@@ -52,7 +50,6 @@
     </nav>
   </aside>
 
-  <!-- ============ INICIO ============ -->
   <main id="vista-inicio" class="vista vista-inicio visible">
     <section class="novedades">
       <div class="kicker">Novedades del launcher</div>
@@ -102,13 +99,11 @@
     </section>
   </main>
 
-  <!-- ============ SKINS ============ -->
   <main id="vista-skins" class="vista vista-lista">
     <header class="vista-cabecera">
       <div>
         <div class="kicker">Hangar</div>
         <h1>Skins</h1>
-        <p class="nota nota-modo"></p>
       </div>
       <div class="vista-acciones">
         <button class="btn-primario btn-instalar-nuevo oculto-total">Instalar las nuevas</button>
@@ -119,13 +114,11 @@
     <div id="lista-skins" class="rejilla-mods"></div>
   </main>
 
-  <!-- ============ MODS ============ -->
   <main id="vista-mods" class="vista vista-lista">
     <header class="vista-cabecera">
       <div>
         <div class="kicker">Hangar</div>
         <h1>Mods</h1>
-        <p class="nota nota-modo"></p>
       </div>
       <div class="vista-acciones">
         <button class="btn-primario btn-instalar-nuevo oculto-total">Instalar las nuevas</button>
@@ -136,23 +129,20 @@
     <div id="lista-mods" class="rejilla-mods"></div>
   </main>
 
-  <!-- ============ GRÁFICOS (options.lua de DCS) ============ -->
   <main id="vista-graficos" class="vista vista-lista">
     <header class="vista-cabecera">
       <div>
-        <div class="kicker">Configuración de DCS</div>
+        <div class="kicker">DCS World</div>
         <h1>Gráficos</h1>
-        <p class="nota">Cambia los ajustes de DCS sin abrirlo. Antes de guardar se hace una copia del archivo de ajustes.</p>
       </div>
       <div class="vista-acciones">
-        <button id="gr-restaurar" class="btn-contorno">Deshacer último cambio</button>
+        <button id="gr-restaurar" class="btn-contorno">Deshacer</button>
         <button id="gr-aplicar" class="btn-primario" disabled>Aplicar</button>
       </div>
     </header>
     <div id="gr-contenido" class="graficos"></div>
   </main>
 
-  <!-- ============ AJUSTES ============ -->
   <main id="vista-ajustes" class="vista vista-lista">
     <header class="vista-cabecera">
       <div>
@@ -181,20 +171,17 @@
 
       <label class="check">
         <input id="aj-sesion" type="checkbox">
-        <span><strong>Mods solo al jugar desde el launcher</strong><br>
-        Se activan al pulsar «Lanzar DCS» y se quitan al cerrar DCS. Si abres DCS por su launcher normal, va limpio.</span>
+        <span><strong>Mods solo al jugar desde el launcher</strong></span>
       </label>
 
       <label class="check">
         <input id="aj-saltar" type="checkbox">
-        <span><strong>Entrar directo al juego</strong><br>
-        Al pulsar «Lanzar DCS» se salta la pantalla del launcher de DCS.</span>
+        <span><strong>Entrar directo al juego</strong></span>
       </label>
 
       <label class="check">
         <input id="aj-discord" type="checkbox">
-        <span><strong>Mostrar mi actividad en Discord</strong><br>
-        Tu perfil de Discord muestra «Jugando a Bandits Squad» y si estás en el hangar o volando.</span>
+        <span><strong>Mostrar mi actividad en Discord</strong></span>
       </label>
 
       <label class="check">
@@ -212,7 +199,6 @@
     </form>
   </main>
 
-  <!-- Ventana para leer noticias completas -->
   <dialog id="dialogo-noticias" class="dialogo">
     <div class="dialogo-cabecera">
       <div>

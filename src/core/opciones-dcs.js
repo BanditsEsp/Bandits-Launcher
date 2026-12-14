@@ -1,25 +1,14 @@
-// Lee y cambia los ajustes de DCS (Saved Games\DCS\Config\options.lua).
-//
-// Reglas para no estropear nada:
-//   - Solo se tocan las claves que el launcher conoce (ver CAMPOS); el resto del archivo queda igual.
-//   - Antes de escribir se guarda una copia (options.lua.copia-launcher-AAAAMMDD-HHMMSS).
-//   - Se edita línea a línea, respetando el formato que escribe DCS.
-//   - Solo se debe llamar con DCS cerrado (DCS reescribe el archivo al salir).
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 
-// Cada campo: sección dentro de options (ruta) + clave + tipo/opciones.
-// Valores comprobados con un options.lua real de DCS 2.9.33 y su pantalla de ajustes.
 const CAMPOS = {
-  // Pantalla
   resolucion: { seccion: ['graphics'], tipo: 'resolucion' },
   fullScreen: { seccion: ['graphics'], clave: 'fullScreen', tipo: 'bool', etiqueta: 'Pantalla completa' },
   sync: { seccion: ['graphics'], clave: 'sync', tipo: 'bool', etiqueta: 'Sincronización vertical' },
   maxFPS: { seccion: ['graphics'], clave: 'maxFPS', tipo: 'num', min: 30, max: 240, paso: 5, etiqueta: 'FPS máximos' },
   defaultFOV: { seccion: ['graphics'], clave: 'defaultFOV', tipo: 'num', min: 50, max: 120, paso: 1, etiqueta: 'Campo de visión externo', sufijo: '°' },
   outputGamma: { seccion: ['graphics'], clave: 'outputGamma', tipo: 'num', min: 1.4, max: 3, paso: 0.1, etiqueta: 'Gamma' },
-  // Calidad
   textures: { seccion: ['graphics'], clave: 'textures', tipo: 'opcion', etiqueta: 'Texturas', opciones: [[0, 'Bajo'], [1, 'Medio'], [2, 'Alto']] },
   terrainTextures: { seccion: ['graphics'], clave: 'terrainTextures', tipo: 'opcion', etiqueta: 'Texturas del terreno', opciones: [['min', 'Bajo'], ['max', 'Alto']] },
   visibRange: { seccion: ['graphics'], clave: 'visibRange', tipo: 'opcion', etiqueta: 'Alcance visual', opciones: [['Low', 'Bajo'], ['Medium', 'Medio'], ['High', 'Alto'], ['Ultra', 'Ultra'], ['Extreme', 'Extremo']] },
@@ -33,21 +22,17 @@ const CAMPOS = {
   heatBlr: { seccion: ['graphics'], clave: 'heatBlr', tipo: 'opcion', etiqueta: 'Desenfoque de calor', opciones: [[0, 'Off'], [1, 'Bajo'], [2, 'Alto']] },
   clutterMaxDistance: { seccion: ['graphics'], clave: 'clutterMaxDistance', tipo: 'num', min: 0, max: 1500, paso: 50, etiqueta: 'Vegetación' },
   forestDistanceFactor: { seccion: ['graphics'], clave: 'forestDistanceFactor', tipo: 'num', min: 0.5, max: 1, paso: 0.05, etiqueta: 'Visibilidad de bosque', porcentaje: true },
-  // Efectos (0/1)
   SSLR: { seccion: ['graphics'], clave: 'SSLR', tipo: 'bool01', etiqueta: 'SSLR' },
   BlurFlatShadows: { seccion: ['graphics'], clave: 'BlurFlatShadows', tipo: 'bool01', etiqueta: 'Desenfoque de sombras planas' },
   volumetricLights: { seccion: ['graphics'], clave: 'volumetricLights', tipo: 'bool01', etiqueta: 'Luces volumétricas' },
   cockpitGI: { seccion: ['graphics'], clave: 'cockpitGI', tipo: 'bool01', etiqueta: 'Iluminación global de cabina' },
   motionBlur: { seccion: ['graphics'], clave: 'motionBlur', tipo: 'bool01', etiqueta: 'Difuminación por movimiento' },
   DOF: { seccion: ['graphics'], clave: 'DOF', tipo: 'bool01', etiqueta: 'Profundidad de campo' },
-  // VR
   vrEnable: { seccion: ['VR'], clave: 'enable', tipo: 'bool', etiqueta: 'Habilitar visor de realidad virtual' },
   vrPixelDensity: { seccion: ['VR'], clave: 'pixel_density', tipo: 'num', min: 0.5, max: 2.5, paso: 0.1, etiqueta: 'Densidad de píxeles (VR)' },
-  // Varios
   launcherDcs: { seccion: ['miscellaneous'], clave: 'launcher', tipo: 'bool', etiqueta: 'Abrir el launcher de DCS al iniciar' },
 };
 
-// Presets (como los botones Bajo/Medio/Alta/VR de DCS). Solo cambian calidad y efectos, no la pantalla.
 const PRESETS = {
   bajo: { textures: 1, terrainTextures: 'min', visibRange: 'Low', shadows: 2, clouds: 0, water: 0, civTraffic: 'low', anisotropy: 2, SSAO: 0, heatBlr: 0, clutterMaxDistance: 400, forestDistanceFactor: 0.5, SSLR: 0, volumetricLights: 0, cockpitGI: 0, motionBlur: 0, DOF: 0 },
   medio: { textures: 2, terrainTextures: 'max', visibRange: 'Medium', shadows: 3, clouds: 1, water: 1, civTraffic: 'medium', anisotropy: 3, SSAO: 0, heatBlr: 1, clutterMaxDistance: 800, forestDistanceFactor: 0.75, SSLR: 0, volumetricLights: 1, cockpitGI: 1, motionBlur: 0, DOF: 0 },
@@ -57,7 +42,6 @@ const PRESETS = {
 
 const rutaOptions = (savedGames) => path.join(savedGames, 'Config', 'options.lua');
 
-// Nivel de anidamiento al principio de cada línea (0 = fuera de "options = {").
 function niveles(lineas) {
   const out = [];
   let d = 0;
@@ -69,12 +53,11 @@ function niveles(lineas) {
 }
 const nivelEn = (lineas, i) => niveles(lineas)[i];
 
-// Busca el bloque de una sección (p. ej. ['views', 'cockpit']) → { inicio, fin } (líneas que abren y cierran).
 function buscarBloque(lineas, seccion) {
   const nivel = niveles(lineas);
   let desde = 0;
   let hasta = lineas.length;
-  let profundidad = 1; // dentro de "options = {"
+  let profundidad = 1;
   let bloque = null;
   for (const nombre of seccion) {
     const re = new RegExp(`^\\s*\\["${nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"\\]\\s*=\\s*\\{\\s*$`);
@@ -108,7 +91,6 @@ function serializar(valor) {
 
 const RE_ENTRADA = /^(\s*)\["([^"]+)"\]\s*=\s*(.*?),\s*$/;
 
-// Valores (directos) de una sección.
 function leerSeccion(lineas, seccion) {
   const b = buscarBloque(lineas, seccion);
   if (!b) return {};
@@ -137,7 +119,6 @@ function leerTexto(texto) {
   return valores;
 }
 
-// Aplica cambios {campo: valor} sobre el texto y devuelve el texto nuevo.
 function aplicarTexto(texto, cambios) {
   const fin = texto.includes('\r\n') ? '\r\n' : '\n';
   const lineas = texto.split(/\r?\n/);
@@ -152,7 +133,6 @@ function aplicarTexto(texto, cambios) {
         return;
       }
     }
-    // No existía: se añade antes del cierre del bloque, con la misma sangría que el resto.
     const sangria = (lineas[b.fin].match(/^\s*/) || [''])[0] + '\t';
     lineas.splice(b.fin, 0, `${sangria}["${clave}"] = ${serializar(valor)},`);
   };
@@ -196,11 +176,10 @@ async function escribir(savedGames, cambios) {
   const archivo = rutaOptions(savedGames);
   const texto = await fsp.readFile(archivo, 'utf8');
   const nuevo = aplicarTexto(texto, cambios);
-  // Comprobación: lo escrito se vuelve a leer igual.
   const releido = leerTexto(nuevo);
   for (const [id, v] of Object.entries(cambios)) {
     const esperado = CAMPOS[id].tipo === 'bool01' ? Boolean(v) : v;
-    if (String(releido[id]) !== String(esperado)) throw new Error(`No se pudo comprobar el cambio de ${id}; no se ha tocado nada.`);
+    if (String(releido[id]) !== String(esperado)) throw new Error(`Error al guardar ${id}`);
   }
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
@@ -222,13 +201,12 @@ async function copias(savedGames) {
 
 async function podarCopias(archivo) {
   const lista = await copias(path.dirname(path.dirname(archivo)));
-  for (const f of lista.slice(10)) await fsp.rm(f, { force: true }); // se guardan las 10 últimas
+  for (const f of lista.slice(10)) await fsp.rm(f, { force: true });
 }
 
-// Deja options.lua como estaba antes del primer cambio de esta tanda (la copia más reciente).
 async function restaurar(savedGames) {
   const [ultima] = await copias(savedGames);
-  if (!ultima) throw new Error('No hay ninguna copia que restaurar.');
+  if (!ultima) throw new Error('No hay cambios que deshacer.');
   const archivo = rutaOptions(savedGames);
   await fsp.copyFile(ultima, archivo);
   await fsp.rm(ultima, { force: true });

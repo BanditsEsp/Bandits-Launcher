@@ -11,7 +11,6 @@ const { detectarSavedGames, detectarDcsExe } = require('./core/rutas');
 const { lanzarDcs, dcsEnEjecucion } = require('./core/lanzador');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
-// Solo para desarrollo: probar contra un servidor local en vez de GitHub.
 if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) config.urlBase = process.env.LAUNCHER_URL_BASE;
 const dirDatos = app.getPath('userData');
 const archivoAjustes = path.join(dirDatos, 'ajustes.json');
@@ -23,7 +22,6 @@ let manifest = { mods: [], errores: [] };
 let noticias = { launcher: [], escuadron: [] };
 let sinConexion = false;
 let dcsAbierto = false;
-// Actividad en Discord
 const inicioLauncher = Date.now();
 const discord = new PresenciaDiscord({ ...(config.discord || {}), log: (m) => console.log('[discord]', m) });
 function presenciaHangar() {
@@ -36,11 +34,9 @@ let fondos = config.recursos?.fondos || [];
 let enlaces = config.enlaces || [];
 const hostWeb = new URL(config.web || 'https://banditsesp.com').hostname.replace(/^www\./, '');
 const recursos = new Recursos({ dirDatos, hostsPermitidos: [hostWeb] });
-// Solo desarrollo: permitir recursos del servidor local de pruebas.
 if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) recursos.permitido = () => true;
 const gestor = new GestorMods({ dirDatos, log: (m) => console.log('[mods]', m) });
 
-// Una sola operación a la vez (descargas, activar, lanzar...).
 let cola = Promise.resolve();
 const enCola = (fn) => (cola = cola.then(fn, fn));
 
@@ -73,7 +69,6 @@ async function refrescarRepositorio() {
     try { manifest = JSON.parse(await fsp.readFile(archivoCacheManifest, 'utf8')); } catch { /* sin caché */ }
   }
   const nuevas = await obtenerNoticias(config);
-  // Si GitHub no respondió, se conservan las noticias que ya había en vez de dejarlas vacías.
   if (!nuevas.fallo || !(noticias.launcher.length || noticias.escuadron.length)) noticias = nuevas;
   const media = await obtenerMedia(config);
   if (media?.fondos.length) fondos = media.fondos.filter((f) => recursos.permitido(f.url));
@@ -91,7 +86,7 @@ function estadoParaInterfaz(extra = {}) {
     const decidido = m.obligatorio || gestor.decidido(m.id);
     return {
       ...m,
-      pendiente: !decidido, // nuevo: esperando a que el piloto lo acepte
+      pendiente: !decidido,
       seleccionado: m.obligatorio || (decidido && e.seleccionado !== false),
       activo: Boolean(e.activo),
       versionLocal: e.version || null,
@@ -139,7 +134,6 @@ async function alCerrarDcs() {
   });
 }
 
-// Si el launcher se cerró a la fuerza en plena sesión, limpia al arrancar (o espera a que DCS se cierre).
 async function recuperarSesion() {
   if (!gestor.estado.sesionActiva) return;
   if (await dcsEnEjecucion()) {
@@ -155,10 +149,7 @@ async function recuperarSesion() {
   }
 }
 
-// ---------- Actualizaciones del launcher ----------
-// Se comprueba al abrir y cada 30 minutos. Si hay versión nueva, la interfaz muestra el botón
-// «Actualización disponible»; al pulsarlo se descarga y el launcher se reinicia actualizado.
-let actualizacion = { estado: 'nada' }; // nada | disponible | descargando | lista | error
+let actualizacion = { estado: 'nada' };
 let actualizador = null;
 
 function cambiarActualizacion(nuevo) {
@@ -167,18 +158,6 @@ function cambiarActualizacion(nuevo) {
 }
 
 function configurarActualizador() {
-  // Solo desarrollo: simular una actualización para ver el botón.
-  if (!app.isPackaged && process.env.SIMULAR_ACTUALIZACION) {
-    actualizacion = { estado: 'disponible', version: process.env.SIMULAR_ACTUALIZACION };
-    actualizador = {
-      downloadUpdate: async () => {
-        for (let p = 0; p <= 100; p += 10) { cambiarActualizacion({ ...actualizacion, estado: 'descargando', porcentaje: p }); await new Promise((r) => setTimeout(r, 300)); }
-        cambiarActualizacion({ ...actualizacion, estado: 'lista' });
-      },
-      quitAndInstall: () => app.quit(),
-    };
-    return;
-  }
   if (!app.isPackaged) return;
   try {
     const { autoUpdater } = require('electron-updater');
@@ -204,8 +183,8 @@ function configurarActualizador() {
 }
 
 function instalarActualizacion() {
-  if (dcsAbierto) return; // se instalará al cerrar el launcher
-  setTimeout(() => actualizador.quitAndInstall(true, true), 800); // instala en silencio y vuelve a abrir
+  if (dcsAbierto) return;
+  setTimeout(() => actualizador.quitAndInstall(true, true), 800);
 }
 
 function registrarIpc() {
@@ -225,16 +204,13 @@ function registrarIpc() {
 
   ipcMain.handle('estado', () => estadoParaInterfaz());
 
-  // Reiniciar el launcher entero (vuelve a cargar noticias, skins, fotos y busca actualizaciones).
-  // Si DCS está abierto, al volver a arrancar el launcher lo detecta y sigue vigilándolo.
   ipcMain.handle('reiniciar', () => {
     app.relaunch();
     app.exit(0);
   });
 
-  // ---------- Gráficos de DCS (options.lua) ----------
   const dcsCerrado = async () => {
-    if (dcsAbierto || (await dcsEnEjecucion())) throw new Error('Cierra DCS antes de cambiar los gráficos (DCS reescribe sus ajustes al salir).');
+    if (dcsAbierto || (await dcsEnEjecucion())) throw new Error('Cierra DCS antes de cambiar los gráficos.');
   };
   ipcMain.handle('graficos-leer', async () => ({
     ...(await opcionesDcs.leer(ajustes.savedGames)),
@@ -290,7 +266,6 @@ function registrarIpc() {
     }
     dcsAbierto = true;
     presenciaVolando();
-    // --no-launcher: entra directo al juego sin la pantalla del launcher de DCS.
     const argumentos = [ajustes.saltarLauncherDcs && !/--no-launcher/.test(ajustes.argumentos) ? '--no-launcher' : '', ajustes.argumentos].filter(Boolean).join(' ');
     lanzarDcs({ exe: ajustes.dcsExe, argumentos }, alCerrarDcs);
     ventana?.minimize();
@@ -382,7 +357,7 @@ function crearVentana() {
       dialog.showMessageBox(ventana, {
         type: 'info',
         message: 'DCS sigue abierto',
-        detail: 'El launcher se queda minimizado para quitar los mods cuando cierres DCS.',
+        detail: 'El launcher seguirá abierto hasta que cierres DCS.',
       });
     }
   });
@@ -402,8 +377,6 @@ if (!app.requestSingleInstanceLock()) {
     await refrescarRepositorio();
     registrarIpc();
     crearVentana();
-    // Las noticias nuevas aparecen solas aunque el launcher esté abierto (cada 10 minutos).
-    // Noticias y skins/mods nuevos aparecen solos aunque el launcher esté abierto (cada 15 minutos).
     setInterval(() => enCola(async () => {
       await refrescarRepositorio();
       enviar('estado', estadoParaInterfaz());

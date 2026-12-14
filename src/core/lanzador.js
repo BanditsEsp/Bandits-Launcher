@@ -1,4 +1,3 @@
-// Lanza DCS y avisa cuando se cierra (para desactivar los mods en modo sesión).
 const { spawn, execFile } = require('child_process');
 const path = require('path');
 
@@ -11,7 +10,6 @@ function dcsEnEjecucion() {
   });
 }
 
-// Separa argumentos respetando comillas: --algo "C:\ruta con espacios"
 function separarArgumentos(texto = '') {
   return (texto.match(/"[^"]*"|\S+/g) || []).map((a) => a.replace(/^"|"$/g, ''));
 }
@@ -35,8 +33,6 @@ function lanzarDcs({ exe, argumentos, intervaloMs = 5000, esperaInicialMs = 1200
     alCerrar?.();
   };
   hijo.on('error', fin);
-  // DCS puede reiniciarse a sí mismo (p. ej. al cambiar ajustes), por eso se vigila el proceso
-  // por nombre en vez de fiarse solo del proceso que hemos abierto.
   const timer = setInterval(async () => {
     const corriendo = await dcsEnEjecucion();
     if (corriendo) visto = true;

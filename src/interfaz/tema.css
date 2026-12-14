@@ -1,8 +1,3 @@
-/* ==========================================================
-   TEMA BANDITS SQUAD — colores y letras de banditsesp.com
-   Horizon y Krinkes se cargan desde la web del escuadrón
-   (y se guardan en el PC). Oswald va incluida en el launcher.
-   ========================================================== */
 @font-face { font-family: "Oswald"; font-weight: 400; src: url("fuentes/oswald-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Oswald"; font-weight: 500; src: url("fuentes/oswald-latin-500-normal.woff2") format("woff2"); }
 @font-face { font-family: "Oswald"; font-weight: 700; src: url("fuentes/oswald-latin-700-normal.woff2") format("woff2"); }

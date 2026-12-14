@@ -1,4 +1,3 @@
-/* global launcher */
 const $ = (id) => document.getElementById(id);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 let estado = null;
@@ -29,7 +28,6 @@ function avisar(texto, tipo = 'error') {
   setTimeout(() => a.remove(), tipo === 'error' ? 9000 : 4000);
 }
 
-// El estado de abajo (texto + barra) solo se ve cuando hay algo que contar.
 function mostrarEstado(visible) {
   $('texto-progreso').classList.toggle('oculto', !visible);
   document.querySelector('.barra').classList.toggle('oculto', !visible);
@@ -41,7 +39,6 @@ function ponerProgreso(texto, fraccion = null) {
   $('barra-relleno').style.width = fraccion == null ? '0' : `${Math.round(fraccion * 100)}%`;
 }
 
-// ---------- Navegación (barra lateral) ----------
 function irA(vista) {
   vistaActual = vista;
   for (const b of $$('.rail-btn[data-vista]')) b.classList.toggle('activo', b.dataset.vista === vista);
@@ -52,22 +49,21 @@ function irA(vista) {
 }
 for (const b of $$('.rail-btn[data-vista]')) b.addEventListener('click', () => irA(b.dataset.vista));
 $('rail-recargar').addEventListener('click', () => {
-  if (ocupado) return avisar('Espera a que termine la descarga en curso y vuelve a pulsar Recargar.', 'info');
+  if (ocupado) return avisar('Espera a que termine la descarga', 'info');
   launcher.reiniciar();
 });
 $('rail-web').addEventListener('click', () => {
   if (estado?.web) launcher.abrirEnlace(estado.web);
 });
 
-// ---------- Novedades del launcher (arriba) ----------
 function pintarNovedad() {
   const lista = estado.noticias.launcher;
   const hay = lista.length > 0;
   $('novedad-siguiente').style.visibility = lista.length > 1 ? 'visible' : 'hidden';
   $('novedad-todas').style.visibility = hay ? 'visible' : 'hidden';
   if (!hay) {
-    $('novedad-titulo').textContent = `Bienvenido al launcher de ${estado.nombreEscuadron}`;
-    $('novedad-cuerpo').textContent = estado.sinConexion ? 'Sin conexión: no se pudieron cargar las novedades.' : 'Skins y mods del escuadrón con un clic.';
+    $('novedad-titulo').textContent = estado.nombreEscuadron;
+    $('novedad-cuerpo').textContent = '';
     return;
   }
   const n = lista[indiceNovedad % lista.length];
@@ -77,8 +73,6 @@ function pintarNovedad() {
 $('novedad-siguiente').addEventListener('click', () => { indiceNovedad++; pintarNovedad(); });
 $('novedad-todas').addEventListener('click', () => abrirNoticias('Novedades del launcher', 'Todas las novedades', estado.noticias.launcher));
 
-// ---------- Noticias de Bandits (abajo) ----------
-// La rueda del ratón mueve las tarjetas de lado (sin barra de desplazamiento visible).
 $('lista-noticias').addEventListener('wheel', (e) => {
   if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); }
 }, { passive: false });
@@ -87,7 +81,7 @@ function pintarNoticias() {
   cont.replaceChildren();
   const lista = estado.noticias.escuadron;
   if (!lista.length) {
-    cont.appendChild(el('div', 'tira-vacia', estado.sinConexion ? 'Sin conexión: no se pudieron cargar las noticias.' : 'Todavía no hay noticias.'));
+    cont.appendChild(el('div', 'tira-vacia', estado.sinConexion ? 'Sin conexión' : 'Sin noticias'));
     return;
   }
   lista.forEach((n) => {
@@ -115,7 +109,6 @@ function abrirNoticias(kicker, titulo, lista, sola = false) {
 $('dialogo-cerrar').addEventListener('click', () => $('dialogo-noticias').close());
 $('dialogo-noticias').addEventListener('click', (e) => { if (e.target.id === 'dialogo-noticias') e.target.close(); });
 
-// ---------- Skins y mods ----------
 function etiquetaMod(m) {
   const p = progresoPorMod[m.id];
   if (p?.fase === 'error') return ['Error', 'error'];
@@ -136,10 +129,9 @@ function detalleMod(m) {
 function pintarLista(contenedor, mods, vacio) {
   contenedor.replaceChildren();
   if (!mods.length) {
-    contenedor.appendChild(el('div', 'lista-vacia', estado.sinConexion ? 'Sin conexión con el repositorio del escuadrón.' : vacio));
+    contenedor.appendChild(el('div', 'lista-vacia', estado.sinConexion ? 'Sin conexión' : vacio));
     return;
   }
-  // Primero lo nuevo (pendiente de aceptar), luego el resto.
   const ordenados = [...mods.filter((m) => m.pendiente), ...mods.filter((m) => !m.pendiente)];
   for (const m of ordenados) {
     const fila = el('div', `mod${m.activo ? ' activo' : ''}${m.pendiente ? ' nuevo' : ''}`);
@@ -151,7 +143,6 @@ function pintarLista(contenedor, mods, vacio) {
     if (m.descripcion) info.appendChild(el('div', 'mod-desc', m.descripcion));
 
     if (m.pendiente) {
-      // El piloto decide: instalar o no
       const acciones = el('div', 'mod-acciones');
       const si = el('button', 'btn-primario', 'Instalar');
       const no = el('button', 'btn-texto', 'No, gracias');
@@ -177,7 +168,6 @@ function pintarLista(contenedor, mods, vacio) {
   }
 }
 
-// Acepta de golpe todo lo nuevo de una lista.
 async function instalarTodoNuevo(tipo) {
   const nuevos = estado.mods.filter((m) => m.pendiente && (tipo === 'mod' ? m.tipo === 'mod' : m.tipo !== 'mod'));
   for (const m of nuevos) await launcher.seleccionar(m.id, true);
@@ -187,14 +177,9 @@ async function instalarTodoNuevo(tipo) {
 function pintarMods() {
   const skins = estado.mods.filter((m) => m.tipo !== 'mod');
   const mods = estado.mods.filter((m) => m.tipo === 'mod');
-  pintarLista($('lista-skins'), skins, 'El escuadrón todavía no ha publicado skins.');
-  pintarLista($('lista-mods'), mods, 'El escuadrón todavía no ha publicado mods.');
-  const nota = estado.ajustes.modoSesion
-    ? 'Se activan al lanzar DCS desde aquí y se quitan al cerrarlo.'
-    : 'Los activados se quedan instalados en Saved Games\\DCS.';
-  for (const n of $$('.nota-modo')) n.textContent = nota;
+  pintarLista($('lista-skins'), skins, 'No hay skins');
+  pintarLista($('lista-mods'), mods, 'No hay mods');
 
-  // Avisos de novedades: botón "Instalar todo lo nuevo", puntos en la barra lateral y aviso en Inicio
   const nSkins = skins.filter((m) => m.pendiente).length;
   const nMods = mods.filter((m) => m.pendiente).length;
   for (const [vista, n] of [['skins', nSkins], ['mods', nMods]]) {
@@ -211,7 +196,6 @@ function pintarMods() {
   aviso.onclick = () => irA(nSkins ? 'skins' : 'mods');
 }
 
-// ---------- Actualización del launcher ----------
 const versionCorta = (v) => String(v || '').replace(/\.0$/, '');
 
 function pintarActualizacion() {
@@ -230,7 +214,6 @@ $('btn-actualizacion').addEventListener('click', async () => {
 });
 launcher.alActualizacion((a) => { if (estado) { estado.actualizacion = a; pintarActualizacion(); } });
 
-// ---------- Pintar todo ----------
 function pintar() {
   $('nombre-escuadron').textContent = estado.nombreEscuadron;
   $('lema').textContent = estado.lema;
@@ -273,7 +256,6 @@ async function accion(fn, textoInicio) {
   }
 }
 
-// ---------- Ajustes ----------
 function rellenarAjustes() {
   const a = estado.ajustes;
   $('aj-saved').value = a.savedGames || '';
@@ -290,7 +272,7 @@ $('aj-exe-elegir').addEventListener('click', async () => { const r = await launc
 $('aj-abrir-saved').addEventListener('click', () => launcher.abrirCarpeta('savedGames'));
 $('aj-desactivar').addEventListener('click', () => accion(async () => {
   const r = await launcher.desactivarTodo();
-  avisar('Mods quitados de Saved Games.', 'info');
+  avisar('Mods desactivados', 'info');
   return r;
 }));
 $('form-ajustes').addEventListener('submit', (e) => {
@@ -305,12 +287,11 @@ $('form-ajustes').addEventListener('submit', (e) => {
       saltarLauncherDcs: $('aj-saltar').checked,
       discord: $('aj-discord').checked,
     });
-    if (!r.errores?.length) avisar('Ajustes guardados.', 'info');
+    if (!r.errores?.length) avisar('Ajustes guardados', 'info');
     return r;
   });
 });
 
-// ---------- Botones ----------
 for (const b of $$('.btn-refrescar')) {
   b.addEventListener('click', () => accion(async () => {
     const r = await launcher.refrescar();
@@ -337,7 +318,6 @@ launcher.alProgreso((p) => {
 
 launcher.alEstado((nuevo) => { estado = nuevo; pintar(); });
 
-// ---------- Identidad visual: fuentes, emblema y fotos de la web ----------
 async function cargarIdentidad() {
   const r = estado.recursos || {};
   const nav = $('enlaces');
@@ -373,7 +353,7 @@ function iniciarFondos(fondos) {
       const otra = capas[1 - actual];
       capa.onload = () => {
         capa.classList.remove('visible');
-        void capa.offsetWidth; // reinicia la animación
+        void capa.offsetWidth;
         capa.classList.add('visible');
         otra.classList.remove('visible');
         const vieja = otra.src;

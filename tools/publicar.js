@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-// Publica (o actualiza) una skin/mod en el repositorio de skins del escuadrón.
-//
-// Ejemplo:
-//   node tools/publicar.js --repo-local "C:\GitHub\Bandits-Launcher" ^
-//     --carpeta "C:\Users\yo\Saved Games\DCS\Liveries\FA-18C_hornet\Escuadron 2026" ^
-//     --destino "Liveries/FA-18C_hornet" --nombre "F/A-18C · Escuadrón 2026" ^
-//     --avion "F/A-18C" --version 1.0.0 --obligatorio --subir
-//
-// Hace: crea el .zip, calcula su huella (sha256), actualiza manifest.json y,
-// con --subir, lo sube a la release "skins" de GitHub usando la herramienta gh.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -40,7 +30,7 @@ function comprimir(carpeta, zipDestino) {
     salida.on('close', resolve);
     zip.on('error', reject);
     zip.pipe(salida);
-    zip.directory(carpeta, path.basename(carpeta)); // el zip contiene la carpeta de la skin con su nombre
+    zip.directory(carpeta, path.basename(carpeta));
     zip.finalize();
   });
 }
@@ -110,7 +100,6 @@ function fallar(msg) {
       try {
         execFileSync('gh', ['release', 'view', 'skins'], { cwd: repoLocal, stdio: 'ignore' });
       } catch {
-        // Pre-release: así no se confunde con las versiones del launcher (actualizaciones automáticas).
         gh('release', 'create', 'skins', '--prerelease', '--title', 'Skins del escuadrón', '--notes', 'Archivos que descarga el launcher. No borrar.');
       }
       console.log('→ Subiendo a GitHub…');

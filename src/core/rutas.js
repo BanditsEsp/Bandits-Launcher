@@ -1,5 +1,3 @@
-// Detección de carpetas de DCS en Windows (Saved Games y DCS.exe).
-// Nada de este módulo escribe en la instalación de DCS: solo la busca para poder lanzarla.
 const { execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -34,7 +32,6 @@ async function detectarSavedGames() {
     GUID_SAVED_GAMES
   );
   if (!base || !existe(base)) base = path.join(os.homedir(), 'Saved Games');
-  // DCS 2.9+ usa "DCS"; versiones antiguas usaban "DCS.openbeta".
   for (const nombre of ['DCS', 'DCS.openbeta']) {
     const p = path.join(base, nombre);
     if (existe(p)) return p;

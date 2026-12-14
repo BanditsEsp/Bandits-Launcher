@@ -15,7 +15,6 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .kicker { font-size: 11.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--acento); }
 .nota { color: var(--texto-suave); font-size: 13px; margin: 6px 0 0; }
 
-/* ---------- Fondo ---------- */
 .fondo { position: fixed; inset: 0; z-index: -2; overflow: hidden; background: radial-gradient(ellipse at 70% 30%, #1e3a6e 0%, var(--fondo) 70%); }
 .capa-fondo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; }
 .capa-fondo.visible { opacity: 1; animation: deriva 7s ease-out forwards; }
@@ -29,7 +28,6 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 }
 .velo.denso { background: linear-gradient(180deg, rgba(15, 23, 46, 0.90), rgba(15, 23, 46, 0.96)); }
 
-/* ---------- Barra lateral ---------- */
 .rail {
   position: fixed; left: 0; top: 0; bottom: 0; width: 76px; z-index: 5;
   display: flex; flex-direction: column; align-items: center; padding: 16px 0;
@@ -47,11 +45,9 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .rail-btn.activo { color: var(--acento); }
 .rail-btn.activo::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--acento); }
 
-/* ---------- Vistas ---------- */
 .vista { position: fixed; left: 76px; right: 0; top: 0; bottom: 0; display: none; }
 .vista.visible { display: grid; }
 
-/* INICIO */
 .vista-inicio { grid-template-columns: 1fr auto; grid-template-rows: auto 1fr auto; padding: 26px 34px 26px 36px; gap: 0 30px; }
 .novedades { grid-column: 1; grid-row: 1; max-width: 600px; }
 .novedad-fila { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
@@ -108,7 +104,6 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .btn-lanzar-icono svg { fill: #fff; stroke: none; width: 20px; height: 20px; margin-left: 3px; }
 .btn-lanzar:hover:not(:disabled) { filter: brightness(1.12); }
 
-/* LISTAS (Skins, Mods, Ajustes) */
 .vista-lista { grid-template-rows: auto 1fr; padding: 30px 36px 24px; min-height: 0; }
 .vista-cabecera { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 16px; margin-bottom: 18px; border-bottom: 2px solid rgba(96, 165, 250, 0.35); }
 .vista-cabecera h1 { font-size: 32px; letter-spacing: 0.06em; margin-top: 6px; }
@@ -141,13 +136,11 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .interruptor input:checked + span::after { transform: translateX(18px); }
 .interruptor input:disabled + span { opacity: 0.55; cursor: default; }
 
-/* Botones */
 .btn-primario { background: linear-gradient(135deg, var(--acento-fuerte), var(--acento-oscuro)); color: #fff; border: 0; border-radius: 999px; padding: 10px 22px; font-family: var(--fuente-titulos); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; }
 .btn-primario:hover:not(:disabled) { filter: brightness(1.12); }
 .btn-contorno { background: rgba(8, 13, 28, 0.45); color: var(--texto-fuerte); border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 999px; padding: 9px 20px; font-family: var(--fuente-titulos); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
 .btn-contorno:hover:not(:disabled) { border-color: var(--acento); color: var(--acento); }
 
-/* Ajustes */
 .ajustes { max-width: 720px; overflow-y: auto; }
 .ajustes label { display: block; margin-bottom: 16px; font-size: 12px; color: var(--texto-suave); letter-spacing: 0.1em; text-transform: uppercase; }
 .ajustes input[type="text"] { width: 100%; margin-top: 7px; padding: 10px 12px; background: rgba(5, 10, 25, 0.6); color: var(--texto-fuerte); border: 1px solid var(--borde); border-radius: 10px; font: inherit; font-size: 13.5px; letter-spacing: normal; text-transform: none; }
@@ -161,7 +154,6 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .fila-botones { display: flex; gap: 10px; align-items: center; margin-top: 22px; }
 .espaciador { flex: 1; }
 
-/* Ventana de noticias */
 .dialogo { background: linear-gradient(160deg, #1e2948, #0f172e); color: var(--texto); border: 1px solid var(--borde); border-radius: 16px; width: 640px; max-height: 80vh; padding: 0; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65); }
 .dialogo::backdrop { background: rgba(5, 10, 25, 0.72); backdrop-filter: blur(4px); }
 .dialogo-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 22px 24px 16px; border-bottom: 2px solid rgba(96, 165, 250, 0.35); }
@@ -173,7 +165,6 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .dialogo-contenido h3 { margin: 4px 0 0; font-family: var(--fuente-titulos); font-size: 12.5px; color: var(--texto-fuerte); text-transform: uppercase; letter-spacing: 0.03em; }
 .dialogo-contenido p { margin: 8px 0 0; line-height: 1.6; white-space: pre-line; }
 
-/* Avisos */
 .avisos { position: fixed; left: calc(50% + 38px); transform: translateX(-50%); top: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 420px; z-index: 10; }
 .aviso { background: #1e2948; border: 1px solid var(--borde); border-left: 3px solid var(--error); padding: 11px 15px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); user-select: text; }
 .aviso.info { border-left-color: var(--acento); }
@@ -192,7 +183,6 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .btn-actualizacion:disabled { opacity: 1; animation: none; cursor: default; }
 @keyframes latido { 0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.0); } 50% { box-shadow: 0 0 18px 2px rgba(251, 191, 36, 0.35); } }
 
-/* ---------- Gráficos ---------- */
 .graficos { overflow-y: auto; min-height: 0; padding-right: 6px; }
 .graficos::-webkit-scrollbar { width: 6px; }
 .graficos::-webkit-scrollbar-thumb { background: var(--borde-fuerte); border-radius: 3px; }
@@ -218,11 +208,9 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .deslizador input[type="range"] { flex: 1; accent-color: var(--acento-fuerte); }
 .deslizador-valor { width: 48px; text-align: right; font-size: 12.5px; color: var(--acento-claro); }
 
-/* ---------- Skins/mods nuevos (pendientes de aceptar) ---------- */
 .mod.nuevo { border-color: rgba(96, 165, 250, 0.45); border-left-color: var(--acento); box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.15), 0 6px 20px rgba(37, 99, 235, 0.15); }
 .mod > div { min-width: 0; }
 .mod-nombre, .mod-detalle, .mod-desc { overflow-wrap: anywhere; }
-/* Tarjeta nueva: nombre arriba y los botones Instalar / No, gracias debajo */
 .mod.sin-interruptor { grid-template-columns: 1fr; gap: 10px; }
 .mod.sin-interruptor .mod-acciones { justify-content: flex-end; }
 .mod-acciones button, .etiqueta { white-space: nowrap; }

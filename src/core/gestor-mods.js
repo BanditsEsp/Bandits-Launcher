@@ -1,9 +1,3 @@
-// Descarga, guarda y activa/desactiva skins y mods.
-//
-// Idea clave: los archivos descargados viven en la carpeta del launcher (almacén),
-// nunca en la instalación de DCS. "Activar" un mod = enlazarlo/copiarlo dentro de
-// Saved Games\DCS y apuntar cada archivo puesto. "Desactivar" = quitar exactamente esos
-// archivos y restaurar lo que hubiera antes. Así DCS queda limpio cuando el mod está apagado.
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
@@ -44,7 +38,6 @@ class GestorMods {
       this.estado = JSON.parse(await fsp.readFile(this.archivoEstado, 'utf8'));
       this.estado.mods ||= {};
     } catch { /* primera vez */ }
-    // Limpiar descargas a medias de una ejecución anterior.
     for (const f of await fsp.readdir(this.tmp)) await fsp.rm(path.join(this.tmp, f), { recursive: true, force: true });
   }
 
@@ -58,14 +51,11 @@ class GestorMods {
     return this.estado.mods[id];
   }
 
-  // ¿El piloto ya ha dicho sí o no a este mod? (las instalaciones de antes de esta función cuentan como decididas)
   decidido(id) {
     const e = this.estado.mods[id];
     if (!e) return false;
     return 'decidido' in e ? Boolean(e.decidido) : true;
   }
-
-  // ---------- Descarga ----------
 
   async descargar(mod, onProgreso = () => {}) {
     const marca = `${mod.id}-${crypto.randomBytes(4).toString('hex')}`;
@@ -94,11 +84,11 @@ class GestorMods {
     const digest = hash.digest('hex');
     if (mod.sha256 && digest !== mod.sha256) {
       await fsp.rm(zip, { force: true });
-      throw new Error(`${mod.nombre}: el archivo descargado está dañado (sha256 no coincide). Vuelve a intentarlo.`);
+      throw new Error(`${mod.nombre}: descarga dañada, vuelve a intentarlo.`);
     }
 
     onProgreso({ id: mod.id, fase: 'descomprimiendo' });
-    await extract(zip, { dir: carpetaTmp }); // extract-zip bloquea rutas que intenten salir de la carpeta
+    await extract(zip, { dir: carpetaTmp });
     await fsp.rm(zip, { force: true });
     await fsp.rm(final, { recursive: true, force: true });
     await fsp.mkdir(path.dirname(final), { recursive: true });
@@ -119,8 +109,6 @@ class GestorMods {
     }
   }
 
-  // ---------- Activar / desactivar ----------
-
   async activar(id, savedGames) {
     const e = this.entrada(id);
     if (!e || !e.version) throw new Error(`El mod ${id} no está descargado`);
@@ -133,11 +121,10 @@ class GestorMods {
     e.archivos = [];
     e.dirsCreados = [];
     e.respaldos = [];
-    e.activo = true; // se marca antes para que un fallo a medias se pueda deshacer
+    e.activo = true;
     await this.guardar();
 
     try {
-      // Crear carpetas que falten, apuntando cuáles creamos nosotros.
       const crearDir = async (absDir) => {
         const rel = path.relative(savedGames, absDir);
         const partes = rel.split(path.sep);
@@ -157,7 +144,6 @@ class GestorMods {
         const dst = path.join(raizDestino, rel);
         await crearDir(path.dirname(dst));
         if (await existe(dst)) {
-          // Ya había un archivo con ese nombre (p. ej. la skin instalada a mano antes): se guarda y se restaura al desactivar.
           let respaldo = dst + SUFIJO_RESPALDO;
           let n = 1;
           while (await existe(respaldo)) respaldo = `${dst}${SUFIJO_RESPALDO}${n++}`;
@@ -165,9 +151,9 @@ class GestorMods {
           e.respaldos.push({ archivo: path.relative(savedGames, dst), respaldo: path.relative(savedGames, respaldo) });
         }
         try {
-          await fsp.link(src, dst); // enlace: instantáneo y sin duplicar espacio
+          await fsp.link(src, dst);
         } catch {
-          await fsp.copyFile(src, dst); // otra unidad u otro sistema de archivos
+          await fsp.copyFile(src, dst);
         }
         e.archivos.push(path.relative(savedGames, dst));
       }
@@ -189,7 +175,7 @@ class GestorMods {
       if (await existe(resp)) await fsp.rename(resp, path.join(raiz, r.archivo)).catch(() => {});
     }
     const dirs = (e.dirsCreados || []).slice().sort((a, b) => b.length - a.length);
-    for (const rel of dirs) await fsp.rmdir(path.join(raiz, rel)).catch(() => {}); // solo si quedó vacía
+    for (const rel of dirs) await fsp.rmdir(path.join(raiz, rel)).catch(() => {});
     e.activo = false;
     e.archivos = [];
     e.respaldos = [];
@@ -202,14 +188,10 @@ class GestorMods {
     for (const id of Object.keys(this.estado.mods)) await this.desactivar(id);
   }
 
-  // ---------- Sincronizar con el manifest ----------
-
-  // Deja el almacén igual que el manifest: descarga lo nuevo/actualizado y quita lo retirado.
   async sincronizar(mods, { savedGames, onProgreso = () => {} } = {}) {
     const ids = new Set(mods.map((m) => m.id));
     const errores = [];
 
-    // Mods retirados del repositorio: se desactivan y se borran.
     for (const id of Object.keys(this.estado.mods)) {
       if (!ids.has(id)) {
         await this.desactivar(id);
@@ -220,7 +202,6 @@ class GestorMods {
     }
 
     for (const mod of mods) {
-      // Lo nuevo queda pendiente hasta que el piloto lo acepte (salvo lo obligatorio).
       const e = (this.estado.mods[mod.id] ||= { seleccionado: false, decidido: false, activo: false, version: null });
       e.destino = mod.destino;
       if (mod.obligatorio) { e.seleccionado = true; e.decidido = true; }
@@ -245,7 +226,6 @@ class GestorMods {
     return { errores };
   }
 
-  // Activa los seleccionados y desactiva el resto.
   async aplicarSeleccion(savedGames) {
     for (const [id, e] of Object.entries(this.estado.mods)) {
       if (e.seleccionado && e.version) await this.activar(id, savedGames);
@@ -254,7 +234,6 @@ class GestorMods {
   }
 
   async seleccionar(id, valor) {
-    // Si el mod es nuevo todavía no tiene entrada: se crea (sincronizar rellenará el resto).
     const e = (this.estado.mods[id] ||= { activo: false, version: null });
     e.seleccionado = Boolean(valor);
     e.decidido = true;

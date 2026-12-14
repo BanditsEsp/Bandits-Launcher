@@ -1,7 +1,5 @@
-/* global launcher, $, el, avisar, limpiarError */
-// Pestaña «Gráficos»: cambia los ajustes de DCS (options.lua) como la pantalla de ajustes de DCS.
-let gr = null; // { existe, archivo, valores, campos, presets, perfiles, copias }
-let grPendiente = {}; // cambios sin aplicar {campo: valor}
+let gr = null;
+let grPendiente = {};
 let grOcupado = false;
 
 const GRUPOS = [
@@ -14,7 +12,6 @@ const RESOLUCIONES = ['1280x720', '1600x900', '1920x1080', '2560x1080', '2560x14
 
 const valorGr = (id) => (id in grPendiente ? grPendiente[id] : gr.valores[id]);
 const igualesGr = (a, b) => String(a) === String(b);
-// Los presets y perfiles guardan 0/1 en los interruptores: se pasan a true/false para comparar bien.
 const normalizarGr = (id, v) => (gr.campos[id]?.tipo === 'bool01' ? Boolean(v) : v);
 
 function cambiarGr(id, valor) {
@@ -87,11 +84,10 @@ function pintarGraficos() {
 
   if (!gr) return;
   if (!gr.existe) {
-    cont.appendChild(el('div', 'lista-vacia', `No encuentro los ajustes de DCS en ${gr.archivo}. Abre DCS una vez para que los cree, o revisa la carpeta Saved Games en Ajustes.`));
+    cont.appendChild(el('div', 'lista-vacia', `No se encontró ${gr.archivo}`));
     return;
   }
 
-  // Preajustes y perfiles (como en el launcher de DCS)
   const barra = el('div', 'gr-barra');
   const presets = el('div', 'gr-bloque');
   presets.appendChild(el('div', 'kicker', 'Preajustes'));
@@ -106,7 +102,7 @@ function pintarGraficos() {
         if (igualesGr(v, gr.valores[k])) delete grPendiente[k]; else grPendiente[k] = v;
       }
       pintarGraficos();
-      avisar(`Preajuste «${txt}» preparado. Pulsa Aplicar para guardarlo.`, 'info');
+      avisar(`Preajuste ${txt} cargado`, 'info');
     });
     filaP.appendChild(b);
   }
@@ -120,7 +116,7 @@ function pintarGraficos() {
     const caja = el('div', 'gr-perfil');
     const cargar = el('button', 'btn-contorno', `Perfil ${n}`);
     cargar.disabled = grOcupado || !guardado;
-    cargar.title = guardado ? 'Cargar este perfil' : 'Vacío';
+    cargar.title = guardado ? 'Cargar' : 'Vacío';
     cargar.addEventListener('click', () => {
       for (const [k, v0] of Object.entries(guardado)) {
         if (!(k in gr.campos) || gr.valores[k] === undefined) continue;
@@ -128,17 +124,17 @@ function pintarGraficos() {
         if (igualesGr(v, gr.valores[k])) delete grPendiente[k]; else grPendiente[k] = v;
       }
       pintarGraficos();
-      avisar(`Perfil ${n} preparado. Pulsa Aplicar para guardarlo.`, 'info');
+      avisar(`Perfil ${n} cargado`, 'info');
     });
     const guardar = el('button', 'btn-texto', 'Guardar');
     guardar.disabled = grOcupado;
-    guardar.title = 'Guardar aquí los ajustes que ves ahora';
+    guardar.title = 'Guardar';
     guardar.addEventListener('click', async () => {
       const valores = {};
       for (const id of Object.keys(gr.campos)) if (valorGr(id) !== undefined) valores[id] = valorGr(id);
       gr.perfiles = await launcher.graficosPerfil(n, valores);
       pintarGraficos();
-      avisar(`Guardado en el perfil ${n}.`, 'info');
+      avisar(`Perfil ${n} guardado`, 'info');
     });
     caja.append(cargar, guardar);
     filaPf.appendChild(caja);
@@ -184,5 +180,5 @@ async function accionGr(fn, mensajeOk) {
   }
 }
 
-$('gr-aplicar').addEventListener('click', () => accionGr(() => launcher.graficosGuardar(grPendiente), 'Ajustes de DCS guardados. Se usarán la próxima vez que abras DCS.'));
-$('gr-restaurar').addEventListener('click', () => accionGr(() => launcher.graficosRestaurar(), 'Se ha deshecho el último cambio.'));
+$('gr-aplicar').addEventListener('click', () => accionGr(() => launcher.graficosGuardar(grPendiente), 'Ajustes guardados'));
+$('gr-restaurar').addEventListener('click', () => accionGr(() => launcher.graficosRestaurar(), 'Cambio deshecho'));

@@ -1,5 +1,3 @@
-// Descarga y guarda en el PC las fotos, fuentes y emblema de la web del escuadrón.
-// La primera vez se bajan de internet; después se usan desde la caché (también sin conexión).
 const fsp = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -9,7 +7,7 @@ const MAX_BYTES = 25 * 1024 * 1024;
 class Recursos {
   constructor({ dirDatos, hostsPermitidos }) {
     this.dir = path.join(dirDatos, 'recursos');
-    this.hosts = hostsPermitidos; // p. ej. ['banditsesp.com']
+    this.hosts = hostsPermitidos;
   }
 
   permitido(url) {

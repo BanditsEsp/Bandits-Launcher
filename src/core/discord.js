@@ -1,12 +1,9 @@
-// Actividad en Discord (Rich Presence): «Jugando a Bandits Squad · Volando en DCS World».
-// Habla con la app de Discord del propio PC. Si Discord no está abierto, lo vuelve a intentar
-// cada 30 segundos sin molestar. No necesita ninguna contraseña ni token.
 class PresenciaDiscord {
   constructor({ clientId, imagen, textoImagen, botones = [], log = () => {} }) {
     this.clientId = clientId;
     this.imagen = imagen;
     this.textoImagen = textoImagen;
-    this.botones = botones.slice(0, 2); // Discord admite como mucho 2 botones
+    this.botones = botones.slice(0, 2);
     this.log = log;
     this.activo = false;
     this.listo = false;
@@ -50,7 +47,6 @@ class PresenciaDiscord {
       });
       await cliente.login();
     } catch {
-      // Discord cerrado o no instalado
       const c = this.cliente;
       this.cliente = null;
       this.listo = false;
@@ -68,7 +64,6 @@ class PresenciaDiscord {
     this.reintento.unref?.();
   }
 
-  // estado: { detalles, estado, desde (ms) }
   poner({ detalles, estado, desde }) {
     this.actividad = {
       details: detalles,
