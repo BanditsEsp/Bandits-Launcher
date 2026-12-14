@@ -45,6 +45,7 @@ async function cargarAjustes() {
   ajustes.argumentos ??= '';
   ajustes.modoSesion ??= true;
   ajustes.autoActualizar ??= true;
+  ajustes.saltarLauncherDcs ??= true;
   await guardarAjustes();
 }
 
@@ -235,7 +236,9 @@ function registrarIpc() {
       await gestor.guardar();
     }
     dcsAbierto = true;
-    lanzarDcs({ exe: ajustes.dcsExe, argumentos: ajustes.argumentos }, alCerrarDcs);
+    // --no-launcher: entra directo al juego sin la pantalla del launcher de DCS.
+    const argumentos = [ajustes.saltarLauncherDcs && !/--no-launcher/.test(ajustes.argumentos) ? '--no-launcher' : '', ajustes.argumentos].filter(Boolean).join(' ');
+    lanzarDcs({ exe: ajustes.dcsExe, argumentos }, alCerrarDcs);
     ventana?.minimize();
     return estadoParaInterfaz({ errores });
   }));
@@ -250,6 +253,7 @@ function registrarIpc() {
       argumentos: String(nuevos.argumentos ?? ''),
       modoSesion: Boolean(nuevos.modoSesion),
       autoActualizar: Boolean(nuevos.autoActualizar),
+      saltarLauncherDcs: Boolean(nuevos.saltarLauncherDcs),
     };
     await guardarAjustes();
     if (antes.savedGames !== ajustes.savedGames || ajustes.modoSesion) await gestor.desactivarTodos();

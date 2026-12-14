@@ -16,6 +16,7 @@ function el(tag, clase, texto) {
 
 function tamano(bytes) {
   if (!bytes) return '';
+  if (bytes < 1048576) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   const mb = bytes / 1048576;
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb.toFixed(mb < 10 ? 1 : 0)} MB`;
 }
@@ -138,7 +139,9 @@ function pintarLista(contenedor, mods, vacio) {
 
     const info = el('div');
     info.appendChild(el('div', 'mod-nombre', m.nombre));
-    const partes = [m.avion, `v${m.version}`, tamano(m.tamano), m.obligatorio ? 'obligatorio' : ''].filter(Boolean);
+    const fecha = m.actualizado ? new Date(m.actualizado) : null;
+    const cuando = fecha && !isNaN(fecha) ? `actualizada el ${fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : `v${m.version}`;
+    const partes = [m.avion, cuando, tamano(m.tamano), m.obligatorio ? 'obligatorio' : ''].filter(Boolean);
     info.appendChild(el('div', 'mod-detalle', partes.join(' · ')));
     if (m.descripcion) info.appendChild(el('div', 'mod-desc', m.descripcion));
 
@@ -227,6 +230,7 @@ function rellenarAjustes() {
   $('aj-args').value = a.argumentos || '';
   $('aj-sesion').checked = a.modoSesion;
   $('aj-auto').checked = a.autoActualizar;
+  $('aj-saltar').checked = a.saltarLauncherDcs !== false;
   $('aj-version').textContent = `Launcher v${versionCorta(estado.version)}`;
 }
 $('aj-saved-elegir').addEventListener('click', async () => { const r = await launcher.elegirCarpeta(); if (r) $('aj-saved').value = r; });
@@ -246,6 +250,7 @@ $('form-ajustes').addEventListener('submit', (e) => {
       argumentos: $('aj-args').value.trim(),
       modoSesion: $('aj-sesion').checked,
       autoActualizar: $('aj-auto').checked,
+      saltarLauncherDcs: $('aj-saltar').checked,
     });
     if (!r.errores?.length) avisar('Ajustes guardados.', 'info');
     return r;

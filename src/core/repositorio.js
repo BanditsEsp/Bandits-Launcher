@@ -46,6 +46,7 @@ function validarManifest(datos) {
       tamano: Number(m.tamano) || 0,
       descripcion: String(m.descripcion || ''),
       obligatorio: Boolean(m.obligatorio),
+      actualizado: typeof m.actualizado === 'string' ? m.actualizado : '',
     });
   }
   return { mods: validos, errores };
