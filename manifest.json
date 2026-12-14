@@ -35,6 +35,22 @@
       "obligatorio": false
     },
     {
+      "id": "ah-6l-little-bird",
+      "nombre": "AH-6L Little Bird",
+      "tipo": "mod",
+      "avion": "",
+      "avionCarpeta": "",
+      "destino": "Mods/aircraft",
+      "version": "ah-6l-v.0.2.1",
+      "actualizado": "2026-12-12T13:46:57Z",
+      "origen": "NettoZer0/AH-6L/AH-6L-v0.2.1.zip",
+      "url": "https://github.com/NettoZer0/AH-6L/releases/download/ah-6l-v.0.2.1/AH-6L-v0.2.1.zip",
+      "sha256": "bb7e8c957d15564086848aea4b8f9b79f2302dcf8185380dce1eb0eeab19cbe4",
+      "tamano": 484295329,
+      "descripcion": "Mod de NettoZer0",
+      "obligatorio": false
+    },
+    {
       "id": "bhelma-x-290",
       "nombre": "BHELMA X 290",
       "tipo": "livery",
@@ -220,6 +236,25 @@
       "tamano": 88385729,
       "descripcion": "",
       "obligatorio": false
+    }
+  ],
+  "instaladores": [
+    {
+      "id": "f-16v-pobit",
+      "nombre": "F-16V PoBit",
+      "tipo": "instalador",
+      "avion": "",
+      "avionCarpeta": "",
+      "destino": ".",
+      "version": "v3.1",
+      "actualizado": "2026-12-11T12:03:33Z",
+      "origen": "Jonitane/F16V-PoBit-Downloads/POBIT_F16V-V3.1.zip",
+      "url": "https://github.com/Jonitane/F16V-PoBit-Downloads/releases/download/v3.1/POBIT_F16V-V3.1.zip",
+      "sha256": "f82f3ea1b17a71e8084a7b67e95a695282cf54faca78d5e78e601644a12a21d0",
+      "tamano": 911806245,
+      "descripcion": "Se instala con su propio programa",
+      "obligatorio": false,
+      "ejecutable": "F16V-PoBit/F16V-PoBit.exe"
     }
   ]
 }
