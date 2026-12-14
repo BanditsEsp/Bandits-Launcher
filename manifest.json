@@ -18,6 +18,23 @@
       "obligatorio": false
     },
     {
+      "id": "spain-161th-c-16-72-qh-high-vis",
+      "nombre": "Spain 161th c 16-72 QH HIGH VIS",
+      "tipo": "livery",
+      "avion": "F/A-18C Hornet",
+      "avionCarpeta": "FA-18C_hornet",
+      "cfgAvion": "null",
+      "destino": ".",
+      "version": "2026.12.14.1929",
+      "actualizado": "2026-12-14T19:29:09Z",
+      "origen": "Spain.161th.c.16-72.QH.HIGH.VIS.zip",
+      "url": "https://github.com/catalindenesalin-gif/Bandits-Launcher/releases/download/skins-launcher/spain-161th-c-16-72-qh-high-vis.zip",
+      "sha256": "86013d71dbbb5000ce52cd96024123c6f02e7aaefef59fb7149c0c8a0e236998",
+      "tamano": 87551322,
+      "descripcion": "",
+      "obligatorio": false
+    },
+    {
       "id": "usaf-41st-tms-iron-titans",
       "nombre": "USAF 41st TMS Iron Titans",
       "tipo": "livery",
