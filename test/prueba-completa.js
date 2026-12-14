@@ -142,7 +142,8 @@ function publicar(version, extra = []) {
 
   const zipMalo = path.join(repo, '_zips', 'malo.zip');
   // archiver limpia los "../", así que el zip malicioso se fabrica con Python.
-  execFileSync('python3', ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],"w"); z.writestr("../../fuera.txt","x"); z.close()', zipMalo]);
+  const py = ['python3', 'python'].find((c) => { try { execFileSync(c, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } });
+  execFileSync(py, ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],"w"); z.writestr("../../fuera.txt","x"); z.close()', zipMalo]);
   const r4 = await g.sincronizar([...manifest.mods, { ...manifest.mods[0], id: 'zipslip', url: `${base}/releases/malo.zip`, sha256: null }], { savedGames: saved });
   assert.strictEqual(r4.errores.length, 1);
   assert.ok(!existe(path.join(datos, 'fuera.txt')) && !existe(path.join(datos, 'almacen', 'fuera.txt')));
