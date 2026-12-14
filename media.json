@@ -1,4 +1,18 @@
 {
+  "enlaces": [
+    {
+      "texto": "Operaciones",
+      "url": "https://banditsesp.com/operations"
+    },
+    {
+      "texto": "SOP",
+      "url": "https://banditsesp.com/sop"
+    },
+    {
+      "texto": "Media",
+      "url": "https://banditsesp.com/media"
+    }
+  ],
   "fondos": [
     {
       "url": "https://s3.banditsesp.com/bandits-media/gallery/1797199722_1581795027389128845_Screen_261213_225658.png",

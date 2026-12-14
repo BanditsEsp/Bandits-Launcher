@@ -125,7 +125,12 @@ async function obtenerMedia(config) {
       .filter((f) => typeof f?.url === 'string')
       .slice(0, 100)
       .map((f) => ({ url: f.url, autor: String(f.autor || '') }));
-    return fondos.length ? { fondos } : null;
+    // Enlaces de arriba a la derecha (Operaciones, SOP…): solo https y como mucho 6.
+    const enlaces = (Array.isArray(datos?.enlaces) ? datos.enlaces : [])
+      .filter((e) => typeof e?.texto === 'string' && typeof e?.url === 'string' && /^https:\/\//.test(e.url))
+      .slice(0, 6)
+      .map((e) => ({ texto: e.texto.slice(0, 20), url: e.url }));
+    return { fondos, enlaces };
   } catch {
     return null;
   }

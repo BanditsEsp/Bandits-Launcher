@@ -23,6 +23,7 @@ let noticias = { launcher: [], escuadron: [] };
 let sinConexion = false;
 let dcsAbierto = false;
 let fondos = config.recursos?.fondos || [];
+let enlaces = config.enlaces || [];
 const hostWeb = new URL(config.web || 'https://banditsesp.com').hostname.replace(/^www\./, '');
 const recursos = new Recursos({ dirDatos, hostsPermitidos: [hostWeb] });
 // Solo desarrollo: permitir recursos del servidor local de pruebas.
@@ -62,7 +63,8 @@ async function refrescarRepositorio() {
   }
   noticias = await obtenerNoticias(config);
   const media = await obtenerMedia(config);
-  if (media) fondos = media.fondos.filter((f) => recursos.permitido(f.url));
+  if (media?.fondos.length) fondos = media.fondos.filter((f) => recursos.permitido(f.url));
+  if (media?.enlaces.length) enlaces = media.enlaces;
 }
 
 function urlsDeRecursos() {
@@ -87,7 +89,7 @@ function estadoParaInterfaz(extra = {}) {
     nombreEscuadron: config.nombreEscuadron,
     lema: config.lema || '',
     web: config.web,
-    enlaces: (config.enlaces || []).map((e) => ({ texto: e.texto, url: e.url })),
+    enlaces: enlaces.map((e) => ({ texto: e.texto, url: e.url })),
     recursos: { emblema: config.recursos?.emblema, fuentes: config.recursos?.fuentes || {}, fondos },
     version: app.getVersion(),
     actualizacion,
@@ -318,7 +320,7 @@ function registrarIpc() {
   });
 
   ipcMain.handle('abrir-enlace', (_e, url) => {
-    if (url === config.web || (config.enlaces || []).some((e) => e.url === url)) return shell.openExternal(url);
+    if (url === config.web || enlaces.some((e) => e.url === url)) return shell.openExternal(url);
   });
 
   ipcMain.handle('abrir-carpeta', (_e, cual) => {
