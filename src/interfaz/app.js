@@ -51,6 +51,10 @@ function irA(vista) {
   if (vista === 'graficos') cargarGraficos();
 }
 for (const b of $$('.rail-btn[data-vista]')) b.addEventListener('click', () => irA(b.dataset.vista));
+$('rail-recargar').addEventListener('click', () => {
+  if (ocupado) return avisar('Espera a que termine la descarga en curso y vuelve a pulsar Recargar.', 'info');
+  launcher.reiniciar();
+});
 $('rail-web').addEventListener('click', () => {
   if (estado?.web) launcher.abrirEnlace(estado.web);
 });

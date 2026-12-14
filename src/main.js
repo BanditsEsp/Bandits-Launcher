@@ -223,6 +223,13 @@ function registrarIpc() {
 
   ipcMain.handle('estado', () => estadoParaInterfaz());
 
+  // Reiniciar el launcher entero (vuelve a cargar noticias, skins, fotos y busca actualizaciones).
+  // Si DCS está abierto, al volver a arrancar el launcher lo detecta y sigue vigilándolo.
+  ipcMain.handle('reiniciar', () => {
+    app.relaunch();
+    app.exit(0);
+  });
+
   // ---------- Gráficos de DCS (options.lua) ----------
   const dcsCerrado = async () => {
     if (dcsAbierto || (await dcsEnEjecucion())) throw new Error('Cierra DCS antes de cambiar los gráficos (DCS reescribe sus ajustes al salir).');

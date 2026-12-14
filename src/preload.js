@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('launcher', {
   graficosGuardar: (cambios) => ipcRenderer.invoke('graficos-guardar', cambios),
   graficosRestaurar: () => ipcRenderer.invoke('graficos-restaurar'),
   graficosPerfil: (n, valores) => ipcRenderer.invoke('graficos-perfil', n, valores),
+  reiniciar: () => ipcRenderer.invoke('reiniciar'),
   abrirCarpeta: (cual) => ipcRenderer.invoke('abrir-carpeta', cual),
   alProgreso: (fn) => ipcRenderer.on('progreso', (_e, d) => fn(d)),
   actualizar: () => ipcRenderer.invoke('actualizar'),
