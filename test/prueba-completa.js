@@ -180,6 +180,10 @@ function publicar(version, extra = []) {
   // Estructura de Saved Games
   assert.strictEqual(caso('m.zip', { 'Mods/aircraft/Algo/entry.lua': 'x', 'Kneeboard/F-16C_50/1.png': 'x' }).tipo, 'mod');
   assert.throws(() => caso('c.zip', { 'Config/options.lua': 'x' }), /Config/);
+  // Helicópteros (skins sueltas como las de BHELMA, BHELTRA y Nomads)
+  assert.strictEqual(caso('a.zip', { 'description.lua': '{"AH-64D_bottom_1", 0, "x", false};' }).copias[0].destino, 'Liveries/AH-64D_BLK_II/a');
+  assert.strictEqual(caso('BHELMA.X.290.zip', { 'description.lua': '{"uh1_main", 0, "x", false};' }).copias[0].destino, 'Liveries/UH-1H/BHELMA X 290');
+  assert.strictEqual(caso('b.zip', { 'description.lua': '{"ch-47f_tex01", 0, "x", false};' }).copias[0].destino, 'Liveries/CH-47F/b');
   assert.throws(() => caso('s.zip', { 'Bandits/description.lua': 'livery = {}' }), /no sé de qué avión/);
   paso('GitHub deduce el avión y ordena skins sueltas, carpetas y mods (y rechaza Config/)');
 

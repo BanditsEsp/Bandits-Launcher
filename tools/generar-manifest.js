@@ -49,7 +49,7 @@ const AVIONES = {
   'M-2000C': 'Mirage 2000C',
   'F-5E-3': 'F-5E Tiger II',
   'OH58D': 'OH-58D Kiowa',
-  'CH-47Fbl1': 'CH-47F Chinook',
+  'CH-47F': 'CH-47F Chinook',
   'AJS37': 'AJS-37 Viggen',
   'JF-17': 'JF-17 Thunder',
 };
@@ -61,10 +61,14 @@ const PISTAS = [
   [/["']c-130j_ext/i, 'C-130J-30'],
   [/["']hb_f14_ext/i, 'F-14B'],
   [/["']av8bna/i, 'AV8BNA'],
+  [/["']AH-64D_/i, 'AH-64D_BLK_II'],
+  [/["'](uh1_main|uh1_tail|UH1-cpt)/i, 'UH-1H'],
+  [/["']ch-47f_tex/i, 'CH-47F'],
 ];
 
 const resumen = [];
 const anota = (t) => { console.log(t); resumen.push(t); };
+const fallos = [];
 
 async function api(ruta, opciones = {}) {
   const url = ruta.startsWith('http') ? ruta : `https://api.github.com${ruta}`;
@@ -268,6 +272,7 @@ async function main() {
         anota(`✔ ${asset.name}: ${datos.tipo === 'mod' ? 'mod' : `skin de ${datos.aviones.join(', ')}`}`);
       } catch (err) {
         anota(`✖ ${asset.name}: ${err.message}. No se publica.`);
+        fallos.push(`- **${asset.name}**: ${err.message}.`);
         continue;
       }
     }
@@ -301,8 +306,34 @@ async function main() {
   mods.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   fs.writeFileSync(ARCHIVO_MANIFEST, JSON.stringify({ mods }, null, 2) + '\n');
   anota(`manifest.json: ${mods.length} skin(s)/mod(s) publicados.`);
+  await avisarFallos();
   if (process.env.GITHUB_STEP_SUMMARY) {
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Skins y mods\n\n${resumen.map((l) => `- ${l}`).join('\n')}\n`);
+  }
+}
+
+// Abre (o actualiza) una issue «⚠ Skins sin publicar» para que los administradores se enteren.
+// Lleva la etiqueta "aviso-skins", que el launcher no muestra a los pilotos. Se cierra sola cuando todo va bien.
+async function avisarFallos() {
+  const ETIQUETA = 'aviso-skins';
+  if (!(await api(`/repos/${REPO}/labels/${ETIQUETA}`))) {
+    await api(`/repos/${REPO}/labels`, { method: 'POST', body: JSON.stringify({ name: ETIQUETA, color: 'd29922', description: 'Skins o mods que no se han podido publicar (no sale en el launcher)' }) });
+  }
+  const abiertas = (await api(`/repos/${REPO}/issues?labels=${ETIQUETA}&state=open`)) || [];
+  if (!fallos.length) {
+    for (const i of abiertas) {
+      await api(`/repos/${REPO}/issues/${i.number}/comments`, { method: 'POST', body: JSON.stringify({ body: '✔ Ya se han publicado todas. Cierro el aviso.' }) });
+      await api(`/repos/${REPO}/issues/${i.number}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed' }) });
+    }
+    return;
+  }
+  const cuerpo = `Estos archivos de la release «Skins y mods» **no se han publicado** en el launcher:\n\n${fallos.join('\n')}\n\n`
+    + '**Cómo arreglarlo:** si es una skin y no se sabe de qué avión es, mete la carpeta de la skin dentro de otra con el nombre del avión (p. ej. `F-16C_50`, `FA-18C_hornet`, `AH-64D_BLK_II`, `UH-1H`, `CH-47F`) y vuelve a subir el zip con el mismo nombre. O añade el avión en `skins.json`.\n\n'
+    + '_Este aviso lo actualiza GitHub solo y se cierra cuando todo se publica bien._';
+  if (abiertas.length) {
+    if (abiertas[0].body !== cuerpo) await api(`/repos/${REPO}/issues/${abiertas[0].number}`, { method: 'PATCH', body: JSON.stringify({ body: cuerpo }) });
+  } else {
+    await api(`/repos/${REPO}/issues`, { method: 'POST', body: JSON.stringify({ title: '⚠ Skins o mods sin publicar', body: cuerpo, labels: [ETIQUETA] }) });
   }
 }
 
