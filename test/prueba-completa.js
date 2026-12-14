@@ -6,7 +6,7 @@ const http = require('http');
 const { execFileSync } = require('child_process');
 const archiver = require('archiver');
 const { GestorMods } = require('../src/core/gestor-mods');
-const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = require('../src/core/repositorio');
+const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues, convertirOperaciones, leerFecha } = require('../src/core/repositorio');
 const { separarArgumentos } = require('../src/core/lanzador');
 const { planificar } = require('../tools/generar-manifest');
 const opcionesDcs = require('../src/core/opciones-dcs');
@@ -247,6 +247,19 @@ function publicar(version, extra = []) {
 
   assert.deepStrictEqual(separarArgumentos('--force_enable_VR --ruta "C:\\Mi carpeta"'), ['--force_enable_VR', '--ruta', 'C:\\Mi carpeta']);
   paso('argumentos de lanzamiento con comillas');
+
+  const hoy = Date.parse('2026-12-14T20:00:00Z');
+  assert.strictEqual(new Date(leerFecha('Op. Tormenta 20/12/2026 21:00', hoy).inicio).toISOString(), '2026-12-20T20:00:00.000Z');
+  assert.strictEqual(new Date(leerFecha('3/7 20h30', hoy).inicio).toISOString(), '2027-07-03T18:30:00.000Z', 'verano');
+  assert.strictEqual(leerFecha('sin fecha', hoy), null);
+  const ops = convertirOperaciones([
+    { title: 'Operación Tormenta — 20/12/2026 21:00', body: 'Briefing', author_association: 'OWNER' },
+    { title: 'Falsa 21/12/2026 21:00', author_association: 'NONE' },
+    { title: 'Sin fecha', author_association: 'MEMBER' },
+  ], hoy);
+  assert.strictEqual(ops.length, 1);
+  assert.strictEqual(ops[0].titulo, 'Operación Tormenta');
+  paso('operaciones: fecha en hora de España y solo de miembros');
 
   servidor.close();
   fs.rmSync(raiz, { recursive: true, force: true });

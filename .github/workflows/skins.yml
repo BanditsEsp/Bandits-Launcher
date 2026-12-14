@@ -29,6 +29,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Etiquetas
+        run: gh label create operacion --color e11d48 --description "Próxima operación (pon la fecha en el título)" -R "$GITHUB_REPOSITORY" || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Instalar 7-Zip
         run: sudo apt-get update -qq && sudo apt-get install -y -qq 7zip 7zip-rar
       - run: node tools/generar-manifest.js

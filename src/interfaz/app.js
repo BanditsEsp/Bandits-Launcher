@@ -36,13 +36,22 @@ function mostrarEstado(visible) {
 function ponerProgreso(texto, fraccion = null) {
   mostrarEstado(true);
   $('texto-progreso').textContent = texto;
+  document.querySelector('.barra').classList.toggle('indeterminada', fraccion == null && ocupado);
   $('barra-relleno').style.width = fraccion == null ? '0' : `${Math.round(fraccion * 100)}%`;
 }
 
 function irA(vista) {
   vistaActual = vista;
   for (const b of $$('.rail-btn[data-vista]')) b.classList.toggle('activo', b.dataset.vista === vista);
-  for (const v of $$('.vista')) v.classList.toggle('visible', v.id === `vista-${vista}`);
+  for (const v of $$('.vista')) {
+    const toca = v.id === `vista-${vista}`;
+    v.classList.toggle('visible', toca);
+    if (toca) {
+      animar(v, 'entrando');
+      clearTimeout(v._fin);
+      v._fin = setTimeout(() => v.classList.remove('entrando'), 900);
+    }
+  }
   $('velo').classList.toggle('denso', vista !== 'inicio');
   if (vista === 'ajustes') rellenarAjustes();
   if (vista === 'graficos') cargarGraficos();
@@ -55,6 +64,23 @@ $('rail-recargar').addEventListener('click', () => {
 $('rail-web').addEventListener('click', () => {
   if (estado?.web) launcher.abrirEnlace(estado.web);
 });
+
+$('v-min').addEventListener('click', () => launcher.ventana('minimizar'));
+$('v-max').addEventListener('click', () => launcher.ventana('maximizar'));
+$('v-cerrar').addEventListener('click', () => launcher.ventana('cerrar'));
+launcher.alMaximizar((max) => {
+  document.body.classList.toggle('maximizada', max);
+  $('v-max').title = max ? 'Restaurar' : 'Maximizar';
+  $('v-max').innerHTML = max
+    ? '<svg viewBox="0 0 12 12"><rect x="2" y="3.5" width="6.5" height="6.5" rx="1"/><path d="M4 3.5V2.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-.5.5H8.5"/></svg>'
+    : '<svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1"/></svg>';
+});
+
+function animar(nodo, clase) {
+  nodo.classList.remove(clase);
+  void nodo.offsetWidth;
+  nodo.classList.add(clase);
+}
 
 function pintarNovedad() {
   const lista = estado.noticias.launcher;
@@ -70,7 +96,11 @@ function pintarNovedad() {
   $('novedad-titulo').textContent = n.titulo;
   $('novedad-cuerpo').textContent = n.texto;
 }
-$('novedad-siguiente').addEventListener('click', () => { indiceNovedad++; pintarNovedad(); });
+$('novedad-siguiente').addEventListener('click', () => {
+  indiceNovedad++;
+  pintarNovedad();
+  animar(document.querySelector('.novedad-texto'), 'cambia');
+});
 $('novedad-todas').addEventListener('click', () => abrirNoticias('Novedades del launcher', 'Todas las novedades', estado.noticias.launcher));
 
 $('lista-noticias').addEventListener('wheel', (e) => {
@@ -84,8 +114,9 @@ function pintarNoticias() {
     cont.appendChild(el('div', 'tira-vacia', estado.sinConexion ? 'Sin conexión' : 'Sin noticias'));
     return;
   }
-  lista.forEach((n) => {
+  lista.forEach((n, i) => {
     const t = el('button', 'tarjeta-noticia');
+    t.style.setProperty('--i', i);
     t.append(el('time', null, n.fecha), el('h3', null, n.titulo), el('p', null, n.texto));
     t.addEventListener('click', () => abrirNoticias('Noticias de Bandits', n.titulo, [n], true));
     cont.appendChild(t);
@@ -121,11 +152,70 @@ function etiquetaMod(m) {
   return [estado.ajustes.modoSesion ? 'Listo (al lanzar)' : 'Listo', 'listo'];
 }
 
-function detalleMod(m) {
+function detalleMod(m, conAvion = true) {
   const fecha = m.actualizado ? new Date(m.actualizado) : null;
   const cuando = fecha && !isNaN(fecha) ? `actualizada el ${fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : `v${m.version}`;
-  return [m.avion, cuando, tamano(m.tamano), m.obligatorio ? 'obligatorio' : ''].filter(Boolean).join(' · ');
+  return [conAvion ? m.avion : '', cuando, tamano(m.tamano), m.obligatorio ? 'obligatorio' : ''].filter(Boolean).join(' · ');
 }
+
+function crearTarjeta(m, conAvion = true) {
+  const fila = el('div', `mod${m.activo ? ' activo' : ''}${m.pendiente ? ' nuevo' : ''}`);
+  const info = el('div');
+  const nombre = el('div', 'mod-nombre', m.nombre);
+  if (m.pendiente) nombre.prepend(el('span', 'insignia-nuevo', 'Nueva'));
+  info.appendChild(nombre);
+  info.appendChild(el('div', 'mod-detalle', detalleMod(m, conAvion)));
+  if (m.descripcion) info.appendChild(el('div', 'mod-desc', m.descripcion));
+
+  if (m.pendiente) {
+    const acciones = el('div', 'mod-acciones');
+    const si = el('button', 'btn-primario', 'Instalar');
+    const no = el('button', 'btn-texto', 'No, gracias');
+    si.disabled = no.disabled = ocupado || estado.dcsAbierto;
+    si.addEventListener('click', () => accion(() => launcher.seleccionar(m.id, true), `Instalando ${m.nombre}…`));
+    no.addEventListener('click', () => accion(() => launcher.seleccionar(m.id, false)));
+    acciones.append(no, si);
+    fila.classList.add('sin-interruptor');
+    fila.append(info, acciones);
+    return fila;
+  }
+
+  const inter = el('label', 'interruptor');
+  const chk = document.createElement('input');
+  chk.type = 'checkbox';
+  chk.checked = m.seleccionado;
+  chk.disabled = m.obligatorio || ocupado || estado.dcsAbierto;
+  chk.title = m.obligatorio ? 'Obligatorio para el escuadrón' : '';
+  chk.addEventListener('change', () => accion(() => launcher.seleccionar(m.id, chk.checked)));
+  inter.append(chk, el('span'));
+  const [txt, clase] = etiquetaMod(m);
+  const derecha = el('div', 'mod-derecha');
+  if (m.tipo === 'instalador' && m.seleccionado && m.versionLocal && m.alDia && !progresoPorMod[m.id]) {
+    const abrir = el('button', 'btn-primario', 'Abrir instalador');
+    abrir.disabled = ocupado || estado.dcsAbierto;
+    abrir.addEventListener('click', async () => {
+      try { await launcher.abrirInstalador(m.id); } catch (err) { avisar(limpiarError(err)); }
+    });
+    derecha.appendChild(abrir);
+  } else {
+    derecha.appendChild(el('span', `etiqueta ${clase}`, txt));
+  }
+  if (m.versionLocal && !m.obligatorio && !progresoPorMod[m.id]) {
+    const borrar = el('button', 'btn-borrar');
+    borrar.title = 'Borrar del PC';
+    borrar.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+    borrar.disabled = ocupado || estado.dcsAbierto;
+    borrar.addEventListener('click', () => {
+      if (!confirm(`¿Borrar «${m.nombre}» del PC?\n\nSe puede volver a instalar activando su interruptor.`)) return;
+      accion(() => launcher.borrar(m.id));
+    });
+    derecha.appendChild(borrar);
+  }
+  fila.append(inter, info, derecha);
+  return fila;
+}
+
+const ordenarNuevasPrimero = (mods) => [...mods.filter((m) => m.pendiente), ...mods.filter((m) => !m.pendiente)];
 
 function pintarLista(contenedor, mods, vacio) {
   contenedor.replaceChildren();
@@ -133,61 +223,90 @@ function pintarLista(contenedor, mods, vacio) {
     contenedor.appendChild(el('div', 'lista-vacia', estado.sinConexion ? 'Sin conexión' : vacio));
     return;
   }
-  const ordenados = [...mods.filter((m) => m.pendiente), ...mods.filter((m) => !m.pendiente)];
-  for (const m of ordenados) {
-    const fila = el('div', `mod${m.activo ? ' activo' : ''}${m.pendiente ? ' nuevo' : ''}`);
-    const info = el('div');
-    const nombre = el('div', 'mod-nombre', m.nombre);
-    if (m.pendiente) nombre.prepend(el('span', 'insignia-nuevo', 'Nueva'));
-    info.appendChild(nombre);
-    info.appendChild(el('div', 'mod-detalle', detalleMod(m)));
-    if (m.descripcion) info.appendChild(el('div', 'mod-desc', m.descripcion));
+  ordenarNuevasPrimero(mods).forEach((m, i) => {
+    const t = crearTarjeta(m);
+    t.style.setProperty('--i', i);
+    contenedor.appendChild(t);
+  });
+}
 
-    if (m.pendiente) {
-      const acciones = el('div', 'mod-acciones');
-      const si = el('button', 'btn-primario', 'Instalar');
-      const no = el('button', 'btn-texto', 'No, gracias');
-      si.disabled = no.disabled = ocupado || estado.dcsAbierto;
-      si.addEventListener('click', () => accion(() => launcher.seleccionar(m.id, true), `Instalando ${m.nombre}…`));
-      no.addEventListener('click', () => accion(() => launcher.seleccionar(m.id, false)));
-      acciones.append(no, si);
-      fila.classList.add('sin-interruptor');
-      fila.append(info, acciones);
-    } else {
-      const inter = el('label', 'interruptor');
-      const chk = document.createElement('input');
-      chk.type = 'checkbox';
-      chk.checked = m.seleccionado;
-      chk.disabled = m.obligatorio || ocupado || estado.dcsAbierto;
-      chk.title = m.obligatorio ? 'Obligatorio para el escuadrón' : '';
-      chk.addEventListener('change', () => accion(() => launcher.seleccionar(m.id, chk.checked)));
-      inter.append(chk, el('span'));
-      const [txt, clase] = etiquetaMod(m);
-      const derecha = el('div', 'mod-derecha');
-      if (m.tipo === 'instalador' && m.seleccionado && m.versionLocal && m.alDia && !progresoPorMod[m.id]) {
-        const abrir = el('button', 'btn-primario', 'Abrir instalador');
-        abrir.disabled = ocupado || estado.dcsAbierto;
-        abrir.addEventListener('click', async () => {
-          try { await launcher.abrirInstalador(m.id); } catch (err) { avisar(limpiarError(err)); }
-        });
-        derecha.appendChild(abrir);
-      } else {
-        derecha.appendChild(el('span', `etiqueta ${clase}`, txt));
-      }
-      if (m.versionLocal && !m.obligatorio && !progresoPorMod[m.id]) {
-        const borrar = el('button', 'btn-borrar');
-        borrar.title = 'Borrar del PC';
-        borrar.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
-        borrar.disabled = ocupado || estado.dcsAbierto;
-        borrar.addEventListener('click', () => {
-          if (!confirm(`¿Borrar «${m.nombre}» del PC?\n\nSe puede volver a instalar activando su interruptor.`)) return;
-          accion(() => launcher.borrar(m.id));
-        });
-        derecha.appendChild(borrar);
-      }
-      fila.append(inter, info, derecha);
+const plegados = new Set((() => {
+  try { return JSON.parse(localStorage.getItem('grupos-plegados') || '[]'); } catch { return []; }
+})());
+function guardarPlegados() {
+  try { localStorage.setItem('grupos-plegados', JSON.stringify([...plegados])); } catch { /* da igual */ }
+}
+
+function pintarGrupos(contenedor, mods, vacio) {
+  contenedor.replaceChildren();
+  if (!mods.length) {
+    contenedor.appendChild(el('div', 'lista-vacia', estado.sinConexion ? 'Sin conexión' : vacio));
+    return;
+  }
+  const grupos = new Map();
+  for (const m of mods) {
+    const avion = m.avion || 'Otras';
+    if (!grupos.has(avion)) grupos.set(avion, []);
+    grupos.get(avion).push(m);
+  }
+  const orden = [...grupos.entries()].sort(([a, la], [b, lb]) => {
+    const na = la.some((m) => m.pendiente);
+    const nb = lb.some((m) => m.pendiente);
+    if (na !== nb) return na ? -1 : 1;
+    if (a === 'Otras' || b === 'Otras') return a === 'Otras' ? 1 : -1;
+    return a.localeCompare(b, 'es');
+  });
+
+  let i = 0;
+  for (const [avion, lista] of orden) {
+    const instaladas = lista.filter((m) => m.seleccionado).length;
+    const nuevas = lista.filter((m) => m.pendiente).length;
+    const grupo = el('section', `grupo-avion${plegados.has(avion) && !nuevas ? ' plegado' : ''}`);
+    grupo.style.setProperty('--i', i);
+
+    const cab = el('div', 'grupo-cabecera');
+    const titulo = el('button', 'grupo-titulo');
+    titulo.innerHTML = '<svg class="grupo-flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
+    titulo.appendChild(el('h2', null, avion));
+    const resumen = `${lista.length} ${lista.length === 1 ? 'skin' : 'skins'} · ${instaladas} instalada${instaladas === 1 ? '' : 's'}`;
+    titulo.appendChild(el('span', 'grupo-resumen', resumen));
+    if (nuevas) titulo.appendChild(el('span', 'insignia-nuevo', nuevas === 1 ? '1 nueva' : `${nuevas} nuevas`));
+    titulo.addEventListener('click', () => {
+      grupo.classList.toggle('plegado');
+      if (grupo.classList.contains('plegado')) plegados.add(avion); else plegados.delete(avion);
+      guardarPlegados();
+    });
+    cab.appendChild(titulo);
+
+    const sinActivar = lista.filter((m) => !m.seleccionado && !m.pendiente);
+    const medidor = el('div', 'grupo-medidor');
+    const relleno = el('div');
+    relleno.style.width = `${Math.round((instaladas / lista.length) * 100)}%`;
+    medidor.appendChild(relleno);
+    cab.appendChild(medidor);
+    if (sinActivar.length) {
+      const todas = el('button', 'btn-texto', 'Instalar todas');
+      todas.disabled = ocupado || estado.dcsAbierto;
+      todas.addEventListener('click', () => accion(async () => {
+        let r;
+        for (const m of sinActivar) r = await launcher.seleccionar(m.id, true);
+        return r;
+      }, `Instalando skins del ${avion}…`));
+      cab.appendChild(todas);
     }
-    contenedor.appendChild(fila);
+    grupo.appendChild(cab);
+
+    const cuerpo = el('div', 'grupo-cuerpo');
+    const rejilla = el('div', 'grupo-rejilla');
+    ordenarNuevasPrimero(lista).forEach((m, j) => {
+      const t = crearTarjeta(m, false);
+      t.style.setProperty('--i', i + j);
+      rejilla.appendChild(t);
+    });
+    cuerpo.appendChild(rejilla);
+    grupo.appendChild(cuerpo);
+    contenedor.appendChild(grupo);
+    i++;
   }
 }
 
@@ -200,7 +319,7 @@ async function instalarTodoNuevo(tipo) {
 function pintarMods() {
   const skins = estado.mods.filter((m) => m.tipo === 'livery');
   const mods = estado.mods.filter((m) => m.tipo !== 'livery');
-  pintarLista($('lista-skins'), skins, 'No hay skins');
+  pintarGrupos($('lista-skins'), skins, 'No hay skins');
   pintarLista($('lista-mods'), mods, 'No hay mods');
 
   const nSkins = skins.filter((m) => m.pendiente).length;
@@ -229,6 +348,68 @@ function pintarMods() {
   $('aviso-hangar-texto').textContent = total === 1 ? '1 novedad en el hangar · Ver' : `${total} novedades en el hangar · Ver`;
   aviso.onclick = () => irA(nSkins ? 'skins' : 'mods');
 }
+
+const DURACION_OP = 3 * 3600 * 1000;
+let opActual = null;
+
+function proximaOperacion() {
+  const ahora = Date.now();
+  return (estado?.noticias?.operaciones || []).find((o) => o.inicio + DURACION_OP > ahora) || null;
+}
+
+const dos = (n) => String(n).padStart(2, '0');
+
+function pintarOperacion() {
+  const op = proximaOperacion();
+  const caja = $('operacion');
+  caja.classList.toggle('oculto-total', !op);
+  if (!op) { opActual = null; return; }
+  if (opActual?.inicio !== op.inicio || opActual?.titulo !== op.titulo) {
+    opActual = op;
+    $('op-titulo').textContent = op.titulo;
+    const f = new Date(op.inicio);
+    const dia = f.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('op-fecha').textContent = op.conHora ? `${dia} · ${f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}` : dia;
+  }
+  const falta = op.inicio - Date.now();
+  const enCurso = falta <= 0;
+  caja.classList.toggle('en-curso', enCurso);
+  $('op-kicker').textContent = enCurso ? 'Operación en curso' : 'Próxima operación';
+  const cuenta = $('op-cuenta');
+  if (enCurso) {
+    if (!cuenta.classList.contains('vivo')) {
+      cuenta.replaceChildren(el('span', 'op-vivo', 'En el aire'));
+      cuenta.classList.add('vivo');
+    }
+    return;
+  }
+  cuenta.classList.remove('vivo');
+  const s = Math.floor(falta / 1000);
+  const partes = [[Math.floor(s / 86400), 'días'], [Math.floor(s / 3600) % 24, 'horas'], [Math.floor(s / 60) % 60, 'min'], [s % 60, 'seg']];
+  if (cuenta.children.length !== 4 || cuenta.querySelector('.op-vivo')) {
+    cuenta.replaceChildren(...partes.map(() => {
+      const c = el('span', 'op-celda');
+      c.append(el('b'), el('i'));
+      return c;
+    }));
+  }
+  partes.forEach(([v, txt], k) => {
+    const c = cuenta.children[k];
+    const b = c.querySelector('b');
+    const nuevo = dos(v);
+    if (b.textContent !== nuevo) {
+      b.textContent = nuevo;
+      if (k === 3 || b.dataset.listo) animar(b, 'tic');
+      b.dataset.listo = '1';
+    }
+    c.querySelector('i').textContent = txt;
+  });
+}
+$('operacion').addEventListener('click', () => {
+  const op = proximaOperacion();
+  if (op) abrirNoticias('Próxima operación', op.titulo, [{ fecha: $('op-fecha').textContent, titulo: op.titulo, texto: op.texto }], true);
+});
+setInterval(() => { if (estado) pintarOperacion(); }, 1000);
 
 const versionCorta = (v) => String(v || '').replace(/\.0$/, '');
 
@@ -262,6 +443,7 @@ function pintar() {
   pintarActualizacion();
   pintarNovedad();
   pintarNoticias();
+  pintarOperacion();
   pintarMods();
   if (!ocupado) {
     const pendientes = estado.mods.filter((m) => m.seleccionado && !m.alDia).length;
@@ -405,6 +587,8 @@ function iniciarFondos(fondos) {
 (async () => {
   estado = await launcher.estado();
   pintar();
+  document.body.classList.add('arrancando');
+  setTimeout(() => document.body.classList.remove('arrancando'), 1600);
   cargarIdentidad();
   for (const a of estado.avisosManifest || []) console.warn('manifest:', a);
   if (estado.ajustes.autoActualizar && estado.mods.some((m) => m.seleccionado && !m.alDia)) {

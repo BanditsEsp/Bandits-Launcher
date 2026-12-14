@@ -23,5 +23,7 @@ contextBridge.exposeInMainWorld('launcher', {
   alProgreso: (fn) => ipcRenderer.on('progreso', (_e, d) => fn(d)),
   actualizar: () => ipcRenderer.invoke('actualizar'),
   alActualizacion: (fn) => ipcRenderer.on('actualizacion', (_e, d) => fn(d)),
+  ventana: (accion) => ipcRenderer.send('ventana', accion),
+  alMaximizar: (fn) => ipcRenderer.on('ventana-max', (_e, v) => fn(v)),
   alEstado: (fn) => ipcRenderer.on('estado', (_e, d) => fn(d)),
 });

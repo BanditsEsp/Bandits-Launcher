@@ -19,7 +19,7 @@ const archivoCacheManifest = path.join(dirDatos, 'manifest-cache.json');
 let ventana;
 let ajustes = {};
 let manifest = { mods: [], errores: [] };
-let noticias = { launcher: [], escuadron: [] };
+let noticias = { launcher: [], escuadron: [], operaciones: [] };
 let sinConexion = false;
 let dcsAbierto = false;
 const inicioLauncher = Date.now();
@@ -344,6 +344,13 @@ function registrarIpc() {
     if (error) throw new Error(error);
   });
 
+  ipcMain.on('ventana', (_e, accion) => {
+    if (!ventana) return;
+    if (accion === 'minimizar') ventana.minimize();
+    else if (accion === 'maximizar') ventana.isMaximized() ? ventana.unmaximize() : ventana.maximize();
+    else if (accion === 'cerrar') ventana.close();
+  });
+
   ipcMain.handle('abrir-carpeta', (_e, cual) => {
     const destino = cual === 'almacen' ? gestor.almacen : ajustes.savedGames;
     return shell.openPath(destino);
@@ -357,6 +364,7 @@ function crearVentana() {
     minWidth: 900,
     minHeight: 600,
     backgroundColor: '#0f172e',
+    frame: false,
     title: config.nombreEscuadron,
     autoHideMenuBar: true,
     icon: path.join(__dirname, 'interfaz', 'emblema.png'),
@@ -370,6 +378,10 @@ function crearVentana() {
   ventana.loadFile(path.join(__dirname, 'interfaz', 'index.html'));
   ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   ventana.webContents.on('will-navigate', (e) => e.preventDefault());
+
+  const avisarMax = () => enviar('ventana-max', ventana.isMaximized());
+  ventana.on('maximize', avisarMax);
+  ventana.on('unmaximize', avisarMax);
 
   ventana.on('close', (e) => {
     if (dcsAbierto && ajustes.modoSesion) {
