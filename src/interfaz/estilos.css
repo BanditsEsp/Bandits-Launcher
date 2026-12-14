@@ -320,3 +320,6 @@ body.arrancando .rail-btn { animation: fundido 0.5s both; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.ajustes { padding-right: 10px; }
+.ajustes::-webkit-scrollbar { width: 6px; }
+.ajustes::-webkit-scrollbar-thumb { background: var(--borde-fuerte); border-radius: 3px; }

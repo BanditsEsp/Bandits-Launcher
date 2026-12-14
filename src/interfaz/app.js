@@ -423,6 +423,16 @@ function rellenarAjustes() {
 $('aj-saved-elegir').addEventListener('click', async () => { const r = await launcher.elegirCarpeta(); if (r) $('aj-saved').value = r; });
 $('aj-exe-elegir').addEventListener('click', async () => { const r = await launcher.elegirExe(); if (r) $('aj-exe').value = r; });
 $('aj-abrir-saved').addEventListener('click', () => launcher.abrirCarpeta('savedGames'));
+$('aj-reparar').addEventListener('click', async () => {
+  if (estado.dcsAbierto) return avisar('Cierra DCS antes de repararlo.');
+  if (!confirm('¿Reparar DCS?\n\nSe abre la reparación oficial de DCS: revisa todos los archivos del juego y vuelve a descargar los que estén dañados o falten. Puede tardar bastante.\n\nLo que está en Saved Games (skins, mods del launcher y tus ajustes) no se toca.')) return;
+  try {
+    const r = await launcher.repararDcs();
+    avisar(r === 'steam' ? 'Steam está verificando los archivos de DCS' : 'Reparación de DCS abierta. Sigue los pasos en su ventana.', 'info');
+  } catch (err) {
+    avisar(limpiarError(err));
+  }
+});
 $('aj-desactivar').addEventListener('click', () => accion(async () => {
   const r = await launcher.desactivarTodo();
   avisar('Mods desactivados', 'info');

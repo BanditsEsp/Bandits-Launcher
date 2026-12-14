@@ -248,6 +248,13 @@ function publicar(version, extra = []) {
   assert.deepStrictEqual(separarArgumentos('--force_enable_VR --ruta "C:\\Mi carpeta"'), ['--force_enable_VR', '--ruta', 'C:\\Mi carpeta']);
   paso('argumentos de lanzamiento con comillas');
 
+  const { reparacionDcs } = require('../src/core/lanzador');
+  const st = reparacionDcs('C:\\Program Files\\Eagle Dynamics\\DCS World\\bin-mt\\DCS.exe');
+  assert.strictEqual(st.tipo, 'updater');
+  assert.ok(/DCS World[\\/]bin[\\/]DCS_updater\.exe$/.test(st.exe), st.exe);
+  assert.strictEqual(reparacionDcs('D:\\SteamLibrary\\steamapps\\common\\DCSWorld\\bin\\DCS.exe').tipo, 'steam');
+  paso('reparar DCS: updater oficial o verificación de Steam');
+
   servidor.close();
   fs.rmSync(raiz, { recursive: true, force: true });
   console.log(`\n${ok} comprobaciones OK`);

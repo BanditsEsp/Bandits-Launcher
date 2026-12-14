@@ -41,4 +41,23 @@ function lanzarDcs({ exe, argumentos, intervaloMs = 5000, esperaInicialMs = 1200
   return hijo;
 }
 
-module.exports = { lanzarDcs, dcsEnEjecucion, separarArgumentos };
+// Reparación oficial de DCS: el DCS_updater de la versión standalone o «Verificar archivos» de Steam.
+function reparacionDcs(exe) {
+  if (/[\\/]steamapps[\\/]/i.test(exe)) return { tipo: 'steam', url: 'steam://validate/223750' };
+  const p = exe.includes('\\') ? path.win32 : path;
+  const raiz = p.dirname(p.dirname(exe));
+  return { tipo: 'updater', exe: p.join(raiz, 'bin', 'DCS_updater.exe'), raiz };
+}
+
+function abrirReparacion(updater) {
+  return new Promise((resolve, reject) => {
+    const comillas = (t) => `'${t.replace(/'/g, "''")}'`;
+    const orden = `Start-Process -FilePath ${comillas(updater)} -ArgumentList 'repair' -WorkingDirectory ${comillas(path.dirname(updater))}`;
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', orden], { windowsHide: true }, (err) => {
+      if (err) reject(new Error('No se pudo abrir la reparación (¿cancelaste el permiso de Windows?).'));
+      else resolve();
+    });
+  });
+}
+
+module.exports = { lanzarDcs, dcsEnEjecucion, separarArgumentos, reparacionDcs, abrirReparacion };

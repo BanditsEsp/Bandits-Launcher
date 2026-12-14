@@ -8,7 +8,7 @@ const { Recursos } = require('./core/recursos');
 const opcionesDcs = require('./core/opciones-dcs');
 const { PresenciaDiscord } = require('./core/discord');
 const { detectarSavedGames, detectarDcsExe } = require('./core/rutas');
-const { lanzarDcs, dcsEnEjecucion } = require('./core/lanzador');
+const { lanzarDcs, dcsEnEjecucion, reparacionDcs, abrirReparacion } = require('./core/lanzador');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
 if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) config.urlBase = process.env.LAUNCHER_URL_BASE;
@@ -350,6 +350,19 @@ function registrarIpc() {
     else if (accion === 'maximizar') ventana.isMaximized() ? ventana.unmaximize() : ventana.maximize();
     else if (accion === 'cerrar') ventana.close();
   });
+
+  ipcMain.handle('reparar-dcs', () => enCola(async () => {
+    if (dcsAbierto || await dcsEnEjecucion()) throw new Error('Cierra DCS antes de repararlo.');
+    if (!ajustes.dcsExe || !fs.existsSync(ajustes.dcsExe)) throw new Error('Indica en Ajustes dónde está DCS.exe.');
+    const r = reparacionDcs(ajustes.dcsExe);
+    if (r.tipo === 'steam') {
+      await shell.openExternal(r.url);
+      return 'steam';
+    }
+    if (!fs.existsSync(r.exe)) throw new Error(`No se encuentra DCS_updater.exe en ${path.join(r.raiz, 'bin')}.`);
+    await abrirReparacion(r.exe);
+    return 'updater';
+  }));
 
   ipcMain.handle('abrir-carpeta', (_e, cual) => {
     const destino = cual === 'almacen' ? gestor.almacen : ajustes.savedGames;
