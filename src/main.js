@@ -86,6 +86,7 @@ function estadoParaInterfaz(extra = {}) {
     enlaces: (config.enlaces || []).map((e) => ({ texto: e.texto, url: e.url })),
     recursos: { emblema: config.recursos?.emblema, fuentes: config.recursos?.fuentes || {}, fondos },
     version: app.getVersion(),
+    actualizacion,
     ajustes,
     mods,
     noticias,
@@ -133,7 +134,74 @@ async function recuperarSesion() {
   }
 }
 
+// ---------- Actualizaciones del launcher ----------
+// Se comprueba al abrir y cada 30 minutos. Si hay versión nueva, la interfaz muestra el botón
+// «Actualización disponible»; al pulsarlo se descarga y el launcher se reinicia actualizado.
+let actualizacion = { estado: 'nada' }; // nada | disponible | descargando | lista | error
+let actualizador = null;
+
+function cambiarActualizacion(nuevo) {
+  actualizacion = nuevo;
+  enviar('actualizacion', actualizacion);
+}
+
+function configurarActualizador() {
+  // Solo desarrollo: simular una actualización para ver el botón.
+  if (!app.isPackaged && process.env.SIMULAR_ACTUALIZACION) {
+    actualizacion = { estado: 'disponible', version: process.env.SIMULAR_ACTUALIZACION };
+    actualizador = {
+      downloadUpdate: async () => {
+        for (let p = 0; p <= 100; p += 10) { cambiarActualizacion({ ...actualizacion, estado: 'descargando', porcentaje: p }); await new Promise((r) => setTimeout(r, 300)); }
+        cambiarActualizacion({ ...actualizacion, estado: 'lista' });
+      },
+      quitAndInstall: () => app.quit(),
+    };
+    return;
+  }
+  if (!app.isPackaged) return;
+  try {
+    const { autoUpdater } = require('electron-updater');
+    actualizador = autoUpdater;
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.on('update-available', (info) => {
+      if (actualizacion.estado === 'nada' || actualizacion.estado === 'error') cambiarActualizacion({ estado: 'disponible', version: info.version });
+    });
+    autoUpdater.on('download-progress', (p) => cambiarActualizacion({ ...actualizacion, estado: 'descargando', porcentaje: Math.round(p.percent) }));
+    autoUpdater.on('update-downloaded', () => {
+      cambiarActualizacion({ ...actualizacion, estado: 'lista' });
+      instalarActualizacion();
+    });
+    autoUpdater.on('error', (err) => {
+      console.warn('Actualizador:', err?.message);
+      if (actualizacion.estado === 'descargando') cambiarActualizacion({ ...actualizacion, estado: 'error' });
+    });
+    const comprobar = () => autoUpdater.checkForUpdates().catch(() => {});
+    comprobar();
+    setInterval(comprobar, 30 * 60 * 1000);
+  } catch { /* sin actualizador */ }
+}
+
+function instalarActualizacion() {
+  if (dcsAbierto) return; // se instalará al cerrar el launcher
+  setTimeout(() => actualizador.quitAndInstall(true, true), 800); // instala en silencio y vuelve a abrir
+}
+
 function registrarIpc() {
+  ipcMain.handle('actualizar', async () => {
+    if (!actualizador) return actualizacion;
+    if (dcsAbierto) throw new Error('Cierra DCS antes de actualizar el launcher.');
+    if (actualizacion.estado === 'lista') instalarActualizacion();
+    else if (actualizacion.estado === 'disponible' || actualizacion.estado === 'error') {
+      cambiarActualizacion({ ...actualizacion, estado: 'descargando', porcentaje: 0 });
+      actualizador.downloadUpdate().catch((err) => {
+        console.warn('Descarga de actualización:', err?.message);
+        cambiarActualizacion({ ...actualizacion, estado: 'error' });
+      });
+    }
+    return actualizacion;
+  });
+
   ipcMain.handle('estado', () => estadoParaInterfaz());
 
   ipcMain.handle('refrescar', () => enCola(async () => {
@@ -278,12 +346,7 @@ if (!app.requestSingleInstanceLock()) {
       enviar('estado', estadoParaInterfaz());
     }, 10 * 60 * 1000);
 
-    if (app.isPackaged) {
-      try {
-        const { autoUpdater } = require('electron-updater');
-        autoUpdater.checkForUpdatesAndNotify().catch(() => {});
-      } catch { /* sin actualizador */ }
-    }
+    configurarActualizador();
   });
 
   app.on('window-all-closed', () => app.quit());

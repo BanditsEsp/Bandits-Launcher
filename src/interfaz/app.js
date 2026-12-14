@@ -157,6 +157,25 @@ function pintarMods() {
   for (const n of $$('.nota-modo')) n.textContent = nota;
 }
 
+// ---------- Actualización del launcher ----------
+const versionCorta = (v) => String(v || '').replace(/\.0$/, '');
+
+function pintarActualizacion() {
+  const a = estado?.actualizacion || { estado: 'nada' };
+  const b = $('btn-actualizacion');
+  const t = $('btn-actualizacion-texto');
+  b.classList.toggle('oculto-total', a.estado === 'nada');
+  b.disabled = a.estado === 'descargando' || a.estado === 'lista';
+  if (a.estado === 'disponible') t.textContent = `Actualización disponible · v${versionCorta(a.version)}`;
+  else if (a.estado === 'descargando') t.textContent = `Descargando actualización… ${a.porcentaje || 0}%`;
+  else if (a.estado === 'lista') t.textContent = 'Reiniciando para actualizar…';
+  else if (a.estado === 'error') t.textContent = 'Falló la actualización · reintentar';
+}
+$('btn-actualizacion').addEventListener('click', async () => {
+  try { await launcher.actualizar(); } catch (err) { avisar(err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
+});
+launcher.alActualizacion((a) => { if (estado) { estado.actualizacion = a; pintarActualizacion(); } });
+
 // ---------- Pintar todo ----------
 function pintar() {
   $('nombre-escuadron').textContent = estado.nombreEscuadron;
@@ -169,6 +188,7 @@ function pintar() {
   $('btn-lanzar-texto').textContent = estado.dcsAbierto ? 'DCS en marcha' : 'Lanzar DCS';
   for (const b of $$('.btn-actualizar')) b.disabled = ocupado || estado.dcsAbierto;
   for (const b of $$('.btn-refrescar')) b.disabled = ocupado;
+  pintarActualizacion();
   pintarNovedad();
   pintarNoticias();
   pintarMods();
@@ -207,7 +227,7 @@ function rellenarAjustes() {
   $('aj-args').value = a.argumentos || '';
   $('aj-sesion').checked = a.modoSesion;
   $('aj-auto').checked = a.autoActualizar;
-  $('aj-version').textContent = `Launcher v${estado.version}`;
+  $('aj-version').textContent = `Launcher v${versionCorta(estado.version)}`;
 }
 $('aj-saved-elegir').addEventListener('click', async () => { const r = await launcher.elegirCarpeta(); if (r) $('aj-saved').value = r; });
 $('aj-exe-elegir').addEventListener('click', async () => { const r = await launcher.elegirExe(); if (r) $('aj-exe').value = r; });

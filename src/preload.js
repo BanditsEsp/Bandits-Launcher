@@ -14,5 +14,7 @@ contextBridge.exposeInMainWorld('launcher', {
   abrirEnlace: (url) => ipcRenderer.invoke('abrir-enlace', url),
   abrirCarpeta: (cual) => ipcRenderer.invoke('abrir-carpeta', cual),
   alProgreso: (fn) => ipcRenderer.on('progreso', (_e, d) => fn(d)),
+  actualizar: () => ipcRenderer.invoke('actualizar'),
+  alActualizacion: (fn) => ipcRenderer.on('actualizacion', (_e, d) => fn(d)),
   alEstado: (fn) => ipcRenderer.on('estado', (_e, d) => fn(d)),
 });

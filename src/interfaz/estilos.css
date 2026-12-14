@@ -179,3 +179,15 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .aviso.info { border-left-color: var(--acento); }
 
 .oculto { visibility: hidden; }
+
+.oculto-total { display: none !important; }
+.btn-actualizacion {
+  display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px;
+  background: rgba(251, 191, 36, 0.14); color: var(--aviso); border: 1px solid rgba(251, 191, 36, 0.55); border-radius: 999px;
+  padding: 10px 18px; font-family: var(--fuente-titulos); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  backdrop-filter: blur(8px); animation: latido 2.4s ease-in-out infinite;
+}
+.btn-actualizacion svg { width: 18px; height: 18px; }
+.btn-actualizacion:hover:not(:disabled) { background: rgba(251, 191, 36, 0.24); }
+.btn-actualizacion:disabled { opacity: 1; animation: none; cursor: default; }
+@keyframes latido { 0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.0); } 50% { box-shadow: 0 0 18px 2px rgba(251, 191, 36, 0.35); } }
