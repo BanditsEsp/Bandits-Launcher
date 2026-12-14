@@ -202,8 +202,16 @@ function publicar(version, extra = []) {
   assert.ok(existe(g.carpetaAlmacen('pobit', inst.version)), 'se descarga');
   assert.ok(!existe(path.join(saved, 'Kneeboard')), 'pero no se copia a Saved Games');
   assert.strictEqual(g.entrada('pobit').activo, false);
+  await g.borrarDescarga('pobit');
+  assert.ok(!existe(path.join(datos, 'almacen', 'pobit')), 'borrado del PC');
+  assert.strictEqual(g.entrada('pobit').seleccionado, false);
+  await g.sincronizar([inst], { savedGames: saved });
+  assert.ok(!existe(path.join(datos, 'almacen', 'pobit')), 'no se vuelve a bajar solo');
+  await g.seleccionar('pobit', true);
+  await g.sincronizar([inst], { savedGames: saved });
+  assert.ok(existe(g.carpetaAlmacen('pobit', inst.version)), 'se puede volver a instalar');
   await g.sincronizar([], { savedGames: saved });
-  paso('instaladores externos: se descargan pero nunca se instalan solos');
+  paso('instaladores externos: se descargan pero nunca se instalan solos; borrar y reinstalar');
 
   const optOriginal = fs.readFileSync(path.join(__dirname, 'fixtures', 'options.lua'), 'utf8');
   const vg = opcionesDcs.leerTexto(optOriginal);

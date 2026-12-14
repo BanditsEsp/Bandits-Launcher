@@ -1,7 +1,7 @@
 {
   "name": "bandits-launcher",
   "productName": "Bandits Launcher",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Launcher de Bandits Squad para DCS World",
   "main": "src/main.js",
   "scripts": {

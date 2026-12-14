@@ -292,6 +292,16 @@ function registrarIpc() {
     return estadoParaInterfaz();
   }));
 
+  ipcMain.handle('borrar', (_e, ids) => enCola(async () => {
+    if (dcsAbierto) return estadoParaInterfaz({ errores: ['Cierra DCS antes de borrar.'] });
+    for (const id of [].concat(ids)) {
+      const mod = manifest.mods.find((m) => m.id === id);
+      if (mod?.obligatorio) continue;
+      await gestor.borrarDescarga(id);
+    }
+    return estadoParaInterfaz();
+  }));
+
   ipcMain.handle('desactivar-todo', () => enCola(async () => {
     if (!dcsAbierto) await gestor.desactivarTodos();
     return estadoParaInterfaz();

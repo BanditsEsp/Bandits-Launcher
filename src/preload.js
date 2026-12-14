@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('launcher', {
   graficosPerfil: (n, valores) => ipcRenderer.invoke('graficos-perfil', n, valores),
   reiniciar: () => ipcRenderer.invoke('reiniciar'),
   abrirInstalador: (id) => ipcRenderer.invoke('abrir-instalador', id),
+  borrar: (ids) => ipcRenderer.invoke('borrar', ids),
   abrirCarpeta: (cual) => ipcRenderer.invoke('abrir-carpeta', cual),
   alProgreso: (fn) => ipcRenderer.on('progreso', (_e, d) => fn(d)),
   actualizar: () => ipcRenderer.invoke('actualizar'),

@@ -113,7 +113,7 @@ function etiquetaMod(m) {
   const p = progresoPorMod[m.id];
   if (p?.fase === 'error') return ['Error', 'error'];
   if (p && p.fase !== 'listo') return [p.fase === 'descomprimiendo' ? 'Descomprimiendo…' : 'Descargando…', 'pendiente'];
-  if (!m.seleccionado) return ['No instalada', ''];
+  if (!m.seleccionado) return m.versionLocal ? ['Desactivada', ''] : ['No instalada', ''];
   if (m.tipo === 'instalador') return m.versionLocal ? (m.alDia ? ['Descargado', 'listo'] : ['Actualización', 'pendiente']) : ['Sin descargar', 'pendiente'];
   if (!m.versionLocal) return ['Sin descargar', 'pendiente'];
   if (!m.alDia) return ['Actualización', 'pendiente'];
@@ -163,16 +163,29 @@ function pintarLista(contenedor, mods, vacio) {
       chk.addEventListener('change', () => accion(() => launcher.seleccionar(m.id, chk.checked)));
       inter.append(chk, el('span'));
       const [txt, clase] = etiquetaMod(m);
+      const derecha = el('div', 'mod-derecha');
       if (m.tipo === 'instalador' && m.seleccionado && m.versionLocal && m.alDia && !progresoPorMod[m.id]) {
         const abrir = el('button', 'btn-primario', 'Abrir instalador');
         abrir.disabled = ocupado || estado.dcsAbierto;
         abrir.addEventListener('click', async () => {
           try { await launcher.abrirInstalador(m.id); } catch (err) { avisar(limpiarError(err)); }
         });
-        fila.append(inter, info, abrir);
+        derecha.appendChild(abrir);
       } else {
-        fila.append(inter, info, el('span', `etiqueta ${clase}`, txt));
+        derecha.appendChild(el('span', `etiqueta ${clase}`, txt));
       }
+      if (m.versionLocal && !m.obligatorio && !progresoPorMod[m.id]) {
+        const borrar = el('button', 'btn-borrar');
+        borrar.title = 'Borrar del PC';
+        borrar.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+        borrar.disabled = ocupado || estado.dcsAbierto;
+        borrar.addEventListener('click', () => {
+          if (!confirm(`¿Borrar «${m.nombre}» del PC?\n\nSe puede volver a instalar activando su interruptor.`)) return;
+          accion(() => launcher.borrar(m.id));
+        });
+        derecha.appendChild(borrar);
+      }
+      fila.append(inter, info, derecha);
     }
     contenedor.appendChild(fila);
   }
@@ -198,6 +211,17 @@ function pintarMods() {
     b.classList.toggle('oculto-total', n < 2);
     b.textContent = `Instalar las ${n} nuevas`;
     b.disabled = ocupado || estado.dcsAbierto;
+  }
+  for (const [vista, lista] of [['skins', skins], ['mods', mods]]) {
+    const noUsadas = lista.filter((m) => m.versionLocal && !m.seleccionado && !m.obligatorio);
+    const b = document.querySelector(`#vista-${vista} .btn-borrar-no-usadas`);
+    b.classList.toggle('oculto-total', noUsadas.length === 0);
+    b.textContent = `Borrar no usadas (${tamano(noUsadas.reduce((t, m) => t + (m.tamano || 0), 0)) || noUsadas.length})`;
+    b.disabled = ocupado || estado.dcsAbierto;
+    b.onclick = () => {
+      if (!confirm(`¿Borrar del PC ${noUsadas.length === 1 ? '1 desactivada' : `las ${noUsadas.length} desactivadas`}?\n\nSe pueden volver a instalar activando su interruptor.`)) return;
+      accion(() => launcher.borrar(noUsadas.map((m) => m.id)));
+    };
   }
   const total = nSkins + nMods;
   const aviso = $('aviso-hangar');

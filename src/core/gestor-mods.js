@@ -245,7 +245,11 @@ class GestorMods {
     await this.desactivar(id);
     await fsp.rm(path.join(this.almacen, id), { recursive: true, force: true });
     const e = this.entrada(id);
-    if (e) e.version = null;
+    if (e) {
+      e.version = null;
+      e.seleccionado = false;
+      e.decidido = true;
+    }
     await this.guardar();
   }
 }
