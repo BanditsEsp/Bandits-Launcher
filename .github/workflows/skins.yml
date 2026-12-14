@@ -25,7 +25,10 @@ jobs:
     if: github.event_name != 'release' || github.event.release.tag_name == 'skins'
     runs-on: ubuntu-latest
     steps:
+      # Siempre la versión actual de main (en los eventos de release GitHub daría la del tag «skins», que es vieja).
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
