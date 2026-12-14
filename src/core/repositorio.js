@@ -115,66 +115,12 @@ function convertirIssues(issues) {
     .map((i) => ({ titulo: String(i.title || ''), fecha: fechaCorta(i.created_at), texto: limpiarMarkdown(i.body) }));
 }
 
-const ZONA = 'Europe/Madrid';
-const formatoZona = new Intl.DateTimeFormat('en-US', {
-  timeZone: ZONA, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
-});
-
-// Hora de España (peninsular) a instante real, con cambio de horario incluido.
-function horaEspana(anio, mes, dia, hora, minuto) {
-  const buscado = Date.UTC(anio, mes - 1, dia, hora, minuto);
-  let t = buscado;
-  for (let i = 0; i < 3; i++) {
-    const p = Object.fromEntries(formatoZona.formatToParts(t).map((x) => [x.type, Number(x.value)]));
-    const visto = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
-    if (visto === buscado) break;
-    t += buscado - visto;
-  }
-  return t;
-}
-
-const RE_FECHA = /(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?(?:\D{1,12}?(\d{1,2})[:.h](\d{2}))?/;
-
-function leerFecha(texto, ahora = Date.now()) {
-  const m = RE_FECHA.exec(texto || '');
-  if (!m) return null;
-  const dia = Number(m[1]);
-  const mes = Number(m[2]);
-  const hora = m[4] != null ? Number(m[4]) : 0;
-  const minuto = m[5] != null ? Number(m[5]) : 0;
-  if (dia < 1 || dia > 31 || mes < 1 || mes > 12 || hora > 23 || minuto > 59) return null;
-  let anio;
-  if (m[3]) {
-    anio = Number(m[3]);
-    if (anio < 100) anio += 2000;
-  } else {
-    anio = new Date(ahora).getFullYear();
-    if (horaEspana(anio, mes, dia, hora, minuto) < ahora - 60 * 86400000) anio++;
-  }
-  return { inicio: horaEspana(anio, mes, dia, hora, minuto), conHora: m[4] != null };
-}
-
-function convertirOperaciones(issues, ahora = Date.now()) {
-  return (Array.isArray(issues) ? issues : [])
-    .filter((i) => !i.pull_request && AUTORES_VALIDOS.has(i.author_association))
-    .map((i) => {
-      const cuerpo = limpiarMarkdown(i.body);
-      const f = leerFecha(i.title, ahora) || leerFecha(cuerpo, ahora);
-      if (!f) return null;
-      const titulo = String(i.title || '').replace(RE_FECHA, '').replace(/[\s·|—–-]+$/, '').replace(/^[\s·|—–-]+/, '').trim();
-      return { titulo: titulo || 'Operación', texto: cuerpo, inicio: f.inicio, conHora: f.conHora };
-    })
-    .filter(Boolean)
-    .sort((a, b) => a.inicio - b.inicio);
-}
-
 async function obtenerNoticias(config) {
-  const resultado = { launcher: [], escuadron: [], operaciones: [], fallo: false };
+  const resultado = { launcher: [], escuadron: [], fallo: false };
   try {
     const issues = await issuesAbiertas(config);
     resultado.launcher.push(...convertirIssues(conEtiqueta(issues, 'launcher')));
     resultado.escuadron.push(...convertirIssues(conEtiqueta(issues, 'noticia')));
-    resultado.operaciones = convertirOperaciones(conEtiqueta(issues, 'operacion')).slice(0, 10);
   } catch {
     resultado.fallo = true;
   }
@@ -205,4 +151,4 @@ async function obtenerMedia(config) {
   }
 }
 
-module.exports = { convertirIssues, convertirOperaciones, leerFecha, horaEspana, obtenerManifest, obtenerNoticias, obtenerMedia, validarManifest, destinoValido, urlBase };
+module.exports = { convertirIssues, obtenerManifest, obtenerNoticias, obtenerMedia, validarManifest, destinoValido, urlBase };

@@ -19,7 +19,7 @@ const archivoCacheManifest = path.join(dirDatos, 'manifest-cache.json');
 let ventana;
 let ajustes = {};
 let manifest = { mods: [], errores: [] };
-let noticias = { launcher: [], escuadron: [], operaciones: [] };
+let noticias = { launcher: [], escuadron: [] };
 let sinConexion = false;
 let dcsAbierto = false;
 const inicioLauncher = Date.now();

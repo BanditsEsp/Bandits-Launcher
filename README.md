@@ -37,8 +37,6 @@ En `fuentes.json`. Se usa la última release de cada repositorio y se actualiza 
 
 Issues con la etiqueta `noticia` (abajo) o `launcher` (arriba).
 
-Próxima operación: Issue con la etiqueta `operacion` y la fecha en el título, en hora de España (`Operación Tormenta 20/12/2026 21:00`). Se quita sola 3 horas después de empezar; cierra la Issue para quitarla antes.
-
 ## Desarrollo
 
 ```

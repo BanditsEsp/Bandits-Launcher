@@ -349,68 +349,6 @@ function pintarMods() {
   aviso.onclick = () => irA(nSkins ? 'skins' : 'mods');
 }
 
-const DURACION_OP = 3 * 3600 * 1000;
-let opActual = null;
-
-function proximaOperacion() {
-  const ahora = Date.now();
-  return (estado?.noticias?.operaciones || []).find((o) => o.inicio + DURACION_OP > ahora) || null;
-}
-
-const dos = (n) => String(n).padStart(2, '0');
-
-function pintarOperacion() {
-  const op = proximaOperacion();
-  const caja = $('operacion');
-  caja.classList.toggle('oculto-total', !op);
-  if (!op) { opActual = null; return; }
-  if (opActual?.inicio !== op.inicio || opActual?.titulo !== op.titulo) {
-    opActual = op;
-    $('op-titulo').textContent = op.titulo;
-    const f = new Date(op.inicio);
-    const dia = f.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-    $('op-fecha').textContent = op.conHora ? `${dia} · ${f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}` : dia;
-  }
-  const falta = op.inicio - Date.now();
-  const enCurso = falta <= 0;
-  caja.classList.toggle('en-curso', enCurso);
-  $('op-kicker').textContent = enCurso ? 'Operación en curso' : 'Próxima operación';
-  const cuenta = $('op-cuenta');
-  if (enCurso) {
-    if (!cuenta.classList.contains('vivo')) {
-      cuenta.replaceChildren(el('span', 'op-vivo', 'En el aire'));
-      cuenta.classList.add('vivo');
-    }
-    return;
-  }
-  cuenta.classList.remove('vivo');
-  const s = Math.floor(falta / 1000);
-  const partes = [[Math.floor(s / 86400), 'días'], [Math.floor(s / 3600) % 24, 'horas'], [Math.floor(s / 60) % 60, 'min'], [s % 60, 'seg']];
-  if (cuenta.children.length !== 4 || cuenta.querySelector('.op-vivo')) {
-    cuenta.replaceChildren(...partes.map(() => {
-      const c = el('span', 'op-celda');
-      c.append(el('b'), el('i'));
-      return c;
-    }));
-  }
-  partes.forEach(([v, txt], k) => {
-    const c = cuenta.children[k];
-    const b = c.querySelector('b');
-    const nuevo = dos(v);
-    if (b.textContent !== nuevo) {
-      b.textContent = nuevo;
-      if (k === 3 || b.dataset.listo) animar(b, 'tic');
-      b.dataset.listo = '1';
-    }
-    c.querySelector('i').textContent = txt;
-  });
-}
-$('operacion').addEventListener('click', () => {
-  const op = proximaOperacion();
-  if (op) abrirNoticias('Próxima operación', op.titulo, [{ fecha: $('op-fecha').textContent, titulo: op.titulo, texto: op.texto }], true);
-});
-setInterval(() => { if (estado) pintarOperacion(); }, 1000);
-
 const versionCorta = (v) => String(v || '').replace(/\.0$/, '');
 
 function pintarActualizacion() {
@@ -443,7 +381,6 @@ function pintar() {
   pintarActualizacion();
   pintarNovedad();
   pintarNoticias();
-  pintarOperacion();
   pintarMods();
   if (!ocupado) {
     const pendientes = estado.mods.filter((m) => m.seleccionado && !m.alDia).length;
