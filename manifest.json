@@ -18,6 +18,23 @@
       "obligatorio": false
     },
     {
+      "id": "476rangetargets",
+      "nombre": "476RangeTargets",
+      "tipo": "mod",
+      "avion": "",
+      "avionCarpeta": "",
+      "cfgAvion": "null",
+      "destino": ".",
+      "version": "2026.12.14.2011",
+      "actualizado": "2026-12-14T20:11:44Z",
+      "origen": "476RangeTargets.zip",
+      "url": "https://github.com/catalindenesalin-gif/Bandits-Launcher/releases/download/skins-launcher/476rangetargets.zip",
+      "sha256": "516955ae3b4e405d468e444645736c2ef933f77f4ea722e6d8df0c177b9d015f",
+      "tamano": 45154539,
+      "descripcion": "",
+      "obligatorio": false
+    },
+    {
       "id": "bhelma-x-290",
       "nombre": "BHELMA X 290",
       "tipo": "livery",
