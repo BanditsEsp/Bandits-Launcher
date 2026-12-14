@@ -12,6 +12,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: compilar
+  cancel-in-progress: false
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -23,15 +27,32 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: Crear la etiqueta de versión (v1.0.0, v1.0.1…)
+      - name: Fabricar el instalador
+        run: npx electron-builder --win nsis --publish never
+      - name: Publicar en Releases (una sola release por versión)
         shell: bash
-        run: |
-          V="v$(node -p "require('./package.json').version")"
-          if git ls-remote --exit-code --tags origin "refs/tags/$V" >/dev/null; then
-            echo "La etiqueta $V ya existe"
-          else
-            git tag "$V" && git push origin "$V"
-          fi
-      - run: npx electron-builder --win nsis --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          if gh release view "$V" >/dev/null 2>&1; then
+            gh release upload "$V" dist/*.exe dist/*.blockmap dist/latest.yml --clobber
+          else
+            gh release create "$V" dist/*.exe dist/*.blockmap dist/latest.yml --title "Bandits Launcher $V" --notes "Instalador: descarga el archivo .exe de abajo." --latest
+          fi
+      - name: Borrar releases duplicadas sin instalador
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node -e "
+          const r = JSON.parse(require('child_process').execSync('gh api repos/${{ github.repository }}/releases --paginate', { encoding: 'utf8' }));
+          const porTag = {};
+          for (const x of r) (porTag[x.tag_name] ||= []).push(x);
+          for (const [tag, lista] of Object.entries(porTag)) {
+            if (lista.length < 2) continue;
+            for (const x of lista) if (!x.assets.some((a) => a.name === 'latest.yml' || a.name.endsWith('.zip'))) {
+              console.log('Borrando release duplicada', tag, x.id);
+              require('child_process').execSync('gh api -X DELETE repos/${{ github.repository }}/releases/' + x.id);
+            }
+          }"
