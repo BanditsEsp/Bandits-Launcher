@@ -12,5 +12,9 @@
     "tipo": "instalador",
     "ejecutable": "F16V-PoBit/F16V-PoBit.exe",
     "descripcion": "Se instala con su propio programa"
+  },
+  {
+    "drive": "https://drive.google.com/file/d/1D0oqsYpNlDz03Y5u1nVIQbbpKfhvziZ0/view",
+    "nombre": "Desde mi cabina Simulation"
   }
 ]

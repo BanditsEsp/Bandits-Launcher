@@ -228,51 +228,110 @@ function listarArchivo(archivo) {
     .split('\n').filter((l) => l.startsWith('Path = ')).map((l) => l.slice(7).replace(/\\/g, '/'));
 }
 
-async function procesarExterno(f, launcher, id, previo) {
-  if (!f.github || !/^[\w.-]+\/[\w.-]+$/.test(f.github)) throw new Error('falta "github" (usuario/repositorio)');
-  const rel = await api(`/repos/${f.github}/releases/latest`);
-  if (!rel) throw new Error(`no hay releases en ${f.github}`);
-  const asset = rel.assets.find((a) => (f.archivo ? coincide(a.name, f.archivo) : EXTENSIONES.test(a.name)));
-  if (!asset) throw new Error(`no hay ningún ${f.archivo || 'zip'} en la última release de ${f.github}`);
-  const origenTxt = `${f.github}/${asset.name}`;
-  const base = { version: rel.tag_name, actualizado: rel.published_at || asset.updated_at, origen: origenTxt };
-  if (previo && previo.version === base.version && previo.origen === origenTxt && previo.sha256
-    && (previo.url === asset.browser_download_url || launcher.assets.some((a) => a.name === `${id}.zip`))) {
-    return { ...base, tipo: previo.tipo, aviones: previo.avionCarpeta ? previo.avionCarpeta.split(', ') : [], url: previo.url, sha256: previo.sha256, tamano: previo.tamano, destino: previo.destino, ejecutable: previo.ejecutable };
-  }
+function idDrive(valor) {
+  const m = String(valor).match(/(?:\/d\/|[?&]id=)([\w-]{20,})/);
+  return m ? m[1] : (/^[\w-]{20,}$/.test(valor) ? valor : null);
+}
 
-  anota(`Descargando ${origenTxt} (${(asset.size / 1048576).toFixed(0)} MB)…`);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'externo-'));
-  try {
+function nombreDeCabecera(cd) {
+  if (!cd) return null;
+  const utf = cd.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utf) return decodeURIComponent(utf[1]);
+  const m = cd.match(/filename="?([^";]+)"?/i);
+  return m ? m[1] : null;
+}
+
+async function pedirDrive(id, opciones = {}) {
+  let url = `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
+  for (let intento = 0; intento < 2; intento++) {
+    const res = await fetch(url, opciones);
+    if (!res.ok && res.status !== 206) throw new Error(`Drive respondió HTTP ${res.status}`);
+    if (!(res.headers.get('content-type') || '').includes('text/html')) return res;
+    const html = await res.text();
+    const campos = [...html.matchAll(/name="([^"]+)"\s+value="([^"]*)"/g)].map(([, k, v]) => `${k}=${encodeURIComponent(v)}`);
+    const accion = (html.match(/action="([^"]+)"/) || [])[1];
+    if (!accion || !campos.length) break;
+    url = `${accion.replace(/&amp;/g, '&')}?${campos.join('&')}`;
+  }
+  throw new Error('Drive no deja descargarlo (tiene que estar compartido como «Cualquier persona con el enlace»)');
+}
+
+async function obtenerFuente(f, tmp, previo, launcher, id) {
+  if (f.github) {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(f.github)) throw new Error('"github" debe ser usuario/repositorio');
+    const rel = await api(`/repos/${f.github}/releases/latest`);
+    if (!rel) throw new Error(`no hay releases en ${f.github}`);
+    const asset = rel.assets.find((a) => (f.archivo ? coincide(a.name, f.archivo) : EXTENSIONES.test(a.name)));
+    if (!asset) throw new Error(`no hay ningún ${f.archivo || 'zip'} en la última release de ${f.github}`);
+    const info = { nombre: asset.name, version: rel.tag_name, actualizado: rel.published_at || asset.updated_at, origen: `${f.github}/${asset.name}`, urlDirecta: asset.browser_download_url };
+    if (previo && previo.version === info.version && previo.origen === info.origen && previo.sha256
+      && (previo.url === info.urlDirecta || launcher.assets.some((a) => a.name === `${id}.zip`))) return { ...info, reutilizar: true };
+    anota(`Descargando ${info.origen} (${(asset.size / 1048576).toFixed(0)} MB)…`);
     const archivo = path.join(tmp, asset.name);
     const res = await fetch(asset.browser_download_url);
     if (!res.ok) throw new Error(`no se pudo descargar (HTTP ${res.status})`);
     await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(archivo));
-    const directo = { ...base, url: asset.browser_download_url, sha256: sha256(archivo), tamano: fs.statSync(archivo).size };
+    return { ...info, archivo };
+  }
+  if (f.drive) {
+    const idD = idDrive(f.drive);
+    if (!idD) throw new Error('enlace de Drive no válido');
+    const prueba = await pedirDrive(idD, { headers: { Range: 'bytes=0-0' } });
+    const total = Number(((prueba.headers.get('content-range') || '').split('/')[1]) || prueba.headers.get('content-length') || 0);
+    const nombre = nombreDeCabecera(prueba.headers.get('content-disposition')) || `${idD}.zip`;
+    const modificado = prueba.headers.get('last-modified') || '';
+    await prueba.body?.cancel().catch(() => {});
+    const version = `${total}${modificado ? `-${new Date(modificado).getTime()}` : ''}`;
+    const info = { nombre, version, origen: `drive:${idD}/${nombre}`, urlDirecta: null };
+    if (previo && previo.version === version && previo.origen === info.origen && previo.sha256 && launcher.assets.some((a) => a.name === `${id}.zip`)) {
+      return { ...info, actualizado: previo.actualizado, reutilizar: true };
+    }
+    anota(`Descargando de Drive ${nombre} (${(total / 1048576).toFixed(0)} MB)…`);
+    const res = await pedirDrive(idD);
+    const archivo = path.join(tmp, nombre.replace(/[\\/:*?"<>|]/g, '_'));
+    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(archivo));
+    return { ...info, actualizado: modificado ? new Date(modificado).toISOString() : new Date().toISOString(), archivo };
+  }
+  throw new Error('falta "github" o "drive"');
+}
+
+async function procesarExterno(f, launcher, id, previo) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'externo-'));
+  try {
+    const info = await obtenerFuente(f, tmp, previo, launcher, id);
+    const base = { version: info.version, actualizado: info.actualizado, origen: info.origen };
+    if (info.reutilizar) {
+      return { ...base, tipo: previo.tipo, aviones: previo.avionCarpeta ? previo.avionCarpeta.split(', ') : [], url: previo.url, sha256: previo.sha256, tamano: previo.tamano, destino: previo.destino, ejecutable: previo.ejecutable };
+    }
+    const archivo = info.archivo;
+    const esZip = /\.zip$/i.test(info.nombre);
+    const subir = async (ruta) => {
+      const subido = await subirAsset(launcher, ruta, `${id}.zip`);
+      return { url: subido.browser_download_url, sha256: sha256(ruta), tamano: fs.statSync(ruta).size };
+    };
+    const directo = () => ({ url: info.urlDirecta, sha256: sha256(archivo), tamano: fs.statSync(archivo).size });
 
     if (f.tipo === 'instalador') {
       const exe = String(f.ejecutable || '').replace(/\\/g, '/');
       if (!/\.exe$/i.test(exe) || exe.includes('..') || exe.startsWith('/')) throw new Error('falta "ejecutable" (ruta del .exe dentro del zip)');
-      if (!/\.zip$/i.test(asset.name)) throw new Error('los instaladores tienen que venir en .zip');
+      if (!esZip) throw new Error('los instaladores tienen que venir en .zip');
       if (!listarArchivo(archivo).includes(exe)) throw new Error(`no se encuentra ${exe} dentro del zip`);
-      return { ...directo, tipo: 'instalador', aviones: [], destino: '.', ejecutable: exe };
+      return { ...base, ...(info.urlDirecta ? directo() : await subir(archivo)), tipo: 'instalador', aviones: [], destino: '.', ejecutable: exe };
     }
 
     const extraido = path.join(tmp, 'x');
     execFileSync('7z', ['x', '-y', '-p-', `-o${extraido}`, archivo], { stdio: 'ignore' });
-    const plan = planificar(extraido, asset.name, f);
+    const plan = planificar(extraido, info.nombre, f);
     const c = plan.copias[0];
-    const archivos = listar(extraido);
-    if (/\.zip$/i.test(asset.name) && plan.copias.length === 1) {
-      if (c.origen === '' && c.destino === '') return { ...directo, tipo: plan.tipo, aviones: plan.aviones, destino: '.' };
-      if (c.origen && !c.origen.includes('/') && c.destino.endsWith(`/${c.origen}`) && archivos.every((a) => a.startsWith(`${c.origen}/`))) {
-        return { ...directo, tipo: plan.tipo, aviones: plan.aviones, destino: c.destino.slice(0, -(c.origen.length + 1)) };
+    if (info.urlDirecta && esZip && plan.copias.length === 1) {
+      if (c.origen === '' && c.destino === '') return { ...base, ...directo(), tipo: plan.tipo, aviones: plan.aviones, destino: '.' };
+      if (c.origen && !c.origen.includes('/') && c.destino.endsWith(`/${c.origen}`) && listar(extraido).every((a) => a.startsWith(`${c.origen}/`))) {
+        return { ...base, ...directo(), tipo: plan.tipo, aviones: plan.aviones, destino: c.destino.slice(0, -(c.origen.length + 1)) };
       }
     }
     const zip = path.join(tmp, `${id}.zip`);
     fabricarZip(extraido, plan, zip);
-    const subido = await subirAsset(launcher, zip, `${id}.zip`);
-    return { ...base, tipo: plan.tipo, aviones: plan.aviones, destino: '.', url: subido.browser_download_url, sha256: sha256(zip), tamano: fs.statSync(zip).size };
+    return { ...base, ...(await subir(zip)), tipo: plan.tipo, aviones: plan.aviones, destino: '.' };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -370,15 +429,15 @@ async function main() {
 
   const fuentes = fs.existsSync(ARCHIVO_FUENTES) ? JSON.parse(fs.readFileSync(ARCHIVO_FUENTES, 'utf8')) : [];
   for (const f of fuentes) {
-    let id = slug(f.nombre || f.github || 'externo');
+    let id = slug(f.nombre || f.github || idDrive(f.drive) || 'externo');
     while (usados.has(id)) id += '-2';
     usados.add(id);
     try {
       const d = await procesarExterno(f, launcher, id, previos.get(id));
-      if (d.version !== previos.get(id)?.version) anota(`✔ ${f.github}: ${d.version}`);
+      if (d.version !== previos.get(id)?.version) anota(`✔ ${f.nombre || f.github}: ${d.tipo}${d.aviones.length ? ` de ${d.aviones.join(', ')}` : ''}`);
       mods.push({
         id,
-        nombre: f.nombre || f.github,
+        nombre: f.nombre || f.github || d.origen.split('/').pop().replace(EXTENSIONES, ''),
         tipo: d.tipo,
         avion: d.aviones.map((a) => AVIONES[a] || a).join(', '),
         avionCarpeta: d.aviones.join(', '),
@@ -394,8 +453,8 @@ async function main() {
         ...(d.ejecutable ? { ejecutable: d.ejecutable } : {}),
       });
     } catch (err) {
-      anota(`✖ ${f.github || f.nombre}: ${err.message}`);
-      fallos.push(`- **${f.github || f.nombre}**: ${err.message}.`);
+      anota(`✖ ${f.nombre || f.github || f.drive}: ${err.message}`);
+      fallos.push(`- **${f.nombre || f.github || f.drive}**: ${err.message}.`);
       const previo = previos.get(id);
       if (previo) mods.push(previo);
     }
@@ -444,4 +503,4 @@ if (require.main === module) {
   main().catch((err) => { console.error(err); process.exit(1); });
 }
 
-module.exports = { planificar, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide };
+module.exports = { planificar, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide, idDrive, nombreDeCabecera };
