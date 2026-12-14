@@ -31,6 +31,10 @@
         <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>
         <span>Mods</span>
       </button>
+      <button class="rail-btn" data-vista="graficos" title="Gráficos de DCS">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>
+        <span>Gráficos</span>
+      </button>
     </nav>
     <nav class="rail-grupo rail-abajo">
       <button class="rail-btn" id="rail-web" title="Web del escuadrón">
@@ -122,6 +126,22 @@
     <div id="lista-mods" class="rejilla-mods"></div>
   </main>
 
+  <!-- ============ GRÁFICOS (options.lua de DCS) ============ -->
+  <main id="vista-graficos" class="vista vista-lista">
+    <header class="vista-cabecera">
+      <div>
+        <div class="kicker">Configuración de DCS</div>
+        <h1>Gráficos</h1>
+        <p class="nota">Cambia los ajustes de DCS sin abrirlo. Antes de guardar se hace una copia del archivo de ajustes.</p>
+      </div>
+      <div class="vista-acciones">
+        <button id="gr-restaurar" class="btn-contorno">Deshacer último cambio</button>
+        <button id="gr-aplicar" class="btn-primario" disabled>Aplicar</button>
+      </div>
+    </header>
+    <div id="gr-contenido" class="graficos"></div>
+  </main>
+
   <!-- ============ AJUSTES ============ -->
   <main id="vista-ajustes" class="vista vista-lista">
     <header class="vista-cabecera">
@@ -192,5 +212,6 @@
 
   <div id="avisos" class="avisos"></div>
   <script src="app.js"></script>
+  <script src="graficos.js"></script>
 </body>
 </html>

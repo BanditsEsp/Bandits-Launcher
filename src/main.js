@@ -5,6 +5,7 @@ const path = require('path');
 const { GestorMods } = require('./core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, obtenerMedia } = require('./core/repositorio');
 const { Recursos } = require('./core/recursos');
+const opcionesDcs = require('./core/opciones-dcs');
 const { detectarSavedGames, detectarDcsExe } = require('./core/rutas');
 const { lanzarDcs, dcsEnEjecucion } = require('./core/lanzador');
 
@@ -204,6 +205,32 @@ function registrarIpc() {
   });
 
   ipcMain.handle('estado', () => estadoParaInterfaz());
+
+  // ---------- Gráficos de DCS (options.lua) ----------
+  const dcsCerrado = async () => {
+    if (dcsAbierto || (await dcsEnEjecucion())) throw new Error('Cierra DCS antes de cambiar los gráficos (DCS reescribe sus ajustes al salir).');
+  };
+  ipcMain.handle('graficos-leer', async () => ({
+    ...(await opcionesDcs.leer(ajustes.savedGames)),
+    campos: opcionesDcs.CAMPOS,
+    presets: opcionesDcs.PRESETS,
+    perfiles: ajustes.perfilesGraficos || {},
+    copias: (await opcionesDcs.copias(ajustes.savedGames)).length,
+  }));
+  ipcMain.handle('graficos-guardar', (_e, cambios) => enCola(async () => {
+    await dcsCerrado();
+    return opcionesDcs.escribir(ajustes.savedGames, cambios);
+  }));
+  ipcMain.handle('graficos-restaurar', () => enCola(async () => {
+    await dcsCerrado();
+    return opcionesDcs.restaurar(ajustes.savedGames);
+  }));
+  ipcMain.handle('graficos-perfil', async (_e, numero, valores) => {
+    if (![1, 2, 3].includes(numero)) throw new Error('Perfil no válido');
+    ajustes.perfilesGraficos = { ...(ajustes.perfilesGraficos || {}), [numero]: valores };
+    await guardarAjustes();
+    return ajustes.perfilesGraficos;
+  });
 
   ipcMain.handle('refrescar', () => enCola(async () => {
     await refrescarRepositorio();

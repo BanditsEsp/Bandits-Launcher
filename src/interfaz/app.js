@@ -21,6 +21,8 @@ function tamano(bytes) {
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb.toFixed(mb < 10 ? 1 : 0)} MB`;
 }
 
+const limpiarError = (err) => String(err?.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+
 function avisar(texto, tipo = 'error') {
   const a = el('div', `aviso ${tipo}`, texto);
   $('avisos').appendChild(a);
@@ -46,6 +48,7 @@ function irA(vista) {
   for (const v of $$('.vista')) v.classList.toggle('visible', v.id === `vista-${vista}`);
   $('velo').classList.toggle('denso', vista !== 'inicio');
   if (vista === 'ajustes') rellenarAjustes();
+  if (vista === 'graficos') cargarGraficos();
 }
 for (const b of $$('.rail-btn[data-vista]')) b.addEventListener('click', () => irA(b.dataset.vista));
 $('rail-web').addEventListener('click', () => {
@@ -214,7 +217,7 @@ async function accion(fn, textoInicio) {
     for (const e of nuevo?.errores || []) avisar(e);
     if (nuevo?.abrirAjustes) irA('ajustes');
   } catch (err) {
-    avisar(err.message || String(err));
+    avisar(limpiarError(err));
   } finally {
     ocupado = false;
     for (const k of Object.keys(progresoPorMod)) if (progresoPorMod[k].fase !== 'error') delete progresoPorMod[k];

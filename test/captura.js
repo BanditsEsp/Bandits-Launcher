@@ -7,6 +7,7 @@ const salida = process.argv[process.argv.length - 1];
 app.on('browser-window-created', (_e, win) => {
   win.webContents.on('did-finish-load', () => setTimeout(async () => {
     if (process.env.VISTA) { await win.webContents.executeJavaScript(`document.querySelector('[data-vista=${process.env.VISTA}]').click()`); await new Promise((r) => setTimeout(r, 500)); }
+    if (process.env.JS) { await win.webContents.executeJavaScript(process.env.JS); await new Promise((r) => setTimeout(r, 600)); }
     const img = await win.webContents.capturePage();
     fs.writeFileSync(salida, img.toPNG());
     app.exit(0);

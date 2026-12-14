@@ -11,6 +11,7 @@ const { GestorMods } = require('../src/core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = require('../src/core/repositorio');
 const { separarArgumentos } = require('../src/core/lanzador');
 const { planificar } = require('../tools/generar-manifest');
+const opcionesDcs = require('../src/core/opciones-dcs');
 
 const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'prueba-launcher-'));
 const repo = path.join(raiz, 'repo-skins');
@@ -186,6 +187,31 @@ function publicar(version, extra = []) {
   assert.ok(!existe(path.join(saved, 'Kneeboard')));
   await g.sincronizar([], { savedGames: saved });
   paso('mods con la estructura de Saved Games se instalan y se quitan');
+
+  // ---------- Gráficos (options.lua real de DCS 2.9.33) ----------
+  const optOriginal = fs.readFileSync(path.join(__dirname, 'fixtures', 'options.lua'), 'utf8');
+  const vg = opcionesDcs.leerTexto(optOriginal);
+  assert.strictEqual(vg.textures, 2); assert.strictEqual(vg.shadows, 4); assert.strictEqual(vg.visibRange, 'High');
+  assert.strictEqual(vg.resolucion, '1920x1080'); assert.strictEqual(vg.launcherDcs, true); assert.strictEqual(vg.SSLR, true);
+  const optNuevo = opcionesDcs.aplicarTexto(optOriginal, { textures: 1, resolucion: '2560x1440', SSLR: false, launcherDcs: false });
+  const cambiadas = optNuevo.split('\n').filter((l, i) => l !== optOriginal.split('\n')[i]);
+  assert.strictEqual(cambiadas.length, 6, 'solo cambian textures, width, height, aspect, SSLR y launcher');
+  assert.ok(optNuevo.includes('["hmdEye"] = 1,') && optNuevo.includes('["volume"] = 50,'), 'el resto queda igual');
+  assert.throws(() => opcionesDcs.aplicarTexto(optOriginal, { shadows: 9 }), /no válido/);
+  assert.throws(() => opcionesDcs.aplicarTexto(optOriginal, { Config: 1 }), /desconocido/);
+  // Clave que no existía: se añade dentro de su sección
+  const sinSync = optOriginal.replace(/\t\t\["sync"\] = false,\n/, '');
+  assert.strictEqual(opcionesDcs.leerTexto(opcionesDcs.aplicarTexto(sinSync, { sync: true })).sync, true);
+  // Escribir con copia y deshacer
+  const sg = path.join(raiz, 'SG', 'DCS');
+  fs.mkdirSync(path.join(sg, 'Config'), { recursive: true });
+  fs.writeFileSync(opcionesDcs.rutaOptions(sg), optOriginal);
+  await opcionesDcs.escribir(sg, opcionesDcs.PRESETS.bajo);
+  assert.strictEqual((await opcionesDcs.leer(sg)).valores.visibRange, 'Low');
+  assert.strictEqual((await opcionesDcs.copias(sg)).length, 1);
+  await opcionesDcs.restaurar(sg);
+  assert.strictEqual(fs.readFileSync(opcionesDcs.rutaOptions(sg), 'utf8'), optOriginal);
+  paso('gráficos: cambia solo lo pedido, guarda copia y deshace exacto');
 
   assert.deepStrictEqual(separarArgumentos('--force_enable_VR --ruta "C:\\Mi carpeta"'), ['--force_enable_VR', '--ruta', 'C:\\Mi carpeta']);
   paso('argumentos de lanzamiento con comillas');
