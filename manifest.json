@@ -35,6 +35,23 @@
       "obligatorio": false
     },
     {
+      "id": "spain-161th-c-16-95-quebrantahuesos",
+      "nombre": "Spain 161th c 16-95 Quebrantahuesos",
+      "tipo": "livery",
+      "avion": "F/A-18C Hornet",
+      "avionCarpeta": "FA-18C_hornet",
+      "cfgAvion": "null",
+      "destino": ".",
+      "version": "2026.12.14.1930",
+      "actualizado": "2026-12-14T19:30:19Z",
+      "origen": "Spain.161th.c.16-95.Quebrantahuesos.zip",
+      "url": "https://github.com/catalindenesalin-gif/Bandits-Launcher/releases/download/skins-launcher/spain-161th-c-16-95-quebrantahuesos.zip",
+      "sha256": "264cfc361afe2bed01f8b7d75a337ae6d70d4c465a44cbc6310068b275b7540a",
+      "tamano": 82860605,
+      "descripcion": "",
+      "obligatorio": false
+    },
+    {
       "id": "usaf-41st-tms-iron-titans",
       "nombre": "USAF 41st TMS Iron Titans",
       "tipo": "livery",
