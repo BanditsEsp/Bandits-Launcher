@@ -29,16 +29,32 @@ jobs:
       - run: npm test
       - name: Fabricar el instalador
         run: npx electron-builder --win nsis --publish never
+      - name: Borrar las versiones de prueba (1.0.0, 1.0.1, 1.0.2 y 1.1.0 del 14/12/2026)
+        # Solo actúa sobre esas releases concretas (por su número interno). En las siguientes
+        # ejecuciones ya no existen y este paso no hace nada.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for par in 481897625:v1.0.0 482028755:v1.0.1 482034386:v1.0.2 482044648:v1.1.0; do
+            id="${par%%:*}"; tag="${par##*:}"
+            if gh api "repos/${{ github.repository }}/releases/$id" >/dev/null 2>&1; then
+              echo "Borrando versión de prueba $tag"
+              gh api -X DELETE "repos/${{ github.repository }}/releases/$id"
+              gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$tag" || true
+            fi
+          done
       - name: Publicar en Releases (una sola release por versión)
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V="v$(node -p "require('./package.json').version")"
+          CORTA="$(node -p "require('./package.json').version.replace(/\\.0$/, '')")"
           if gh release view "$V" >/dev/null 2>&1; then
             gh release upload "$V" dist/*.exe dist/*.blockmap dist/latest.yml --clobber
           else
-            gh release create "$V" dist/*.exe dist/*.blockmap dist/latest.yml --title "Bandits Launcher $V" --notes "Instalador: descarga el archivo .exe de abajo." --latest
+            gh release create "$V" dist/*.exe dist/*.blockmap dist/latest.yml --title "Bandits Launcher $CORTA" --notes "Instalador: descarga el archivo .exe de abajo." --latest
           fi
       - name: Borrar releases duplicadas sin instalador
         shell: bash
