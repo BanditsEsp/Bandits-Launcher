@@ -170,6 +170,10 @@ function publicar(version, extra = []) {
   assert.strictEqual(caso('y.zip', { 'F-16C_50/Bandits/description.lua': 'livery = {}' }).copias[0].destino, 'Liveries/F-16C_50/Bandits');
   assert.strictEqual(caso('m.zip', { 'Mods/aircraft/Algo/entry.lua': 'x', 'Kneeboard/F-16C_50/1.png': 'x' }).tipo, 'mod');
   assert.throws(() => caso('c.zip', { 'Config/options.lua': 'x' }), /Config/);
+  const rango = caso('476RangeTargets.zip', { 'entry.lua': 'declare_plugin("x", { shortName = \'476 vFG - Range Targets\', })', 'Shapes/a.edm': 'x' });
+  assert.deepStrictEqual(rango.copias, [{ origen: '', destino: 'Mods/tech/476 vFG - Range Targets' }]);
+  assert.strictEqual(rango.tipo, 'mod');
+  assert.strictEqual(caso('m.zip', { 'MiAvion/entry.lua': 'make_flyable("x")' }).copias[0].destino, 'Mods/aircraft/MiAvion');
   assert.strictEqual(caso('a.zip', { 'description.lua': '{"AH-64D_bottom_1", 0, "x", false};' }).copias[0].destino, 'Liveries/AH-64D_BLK_II/a');
   assert.strictEqual(caso('BHELMA.X.290.zip', { 'description.lua': '{"uh1_main", 0, "x", false};' }).copias[0].destino, 'Liveries/UH-1H/BHELMA X 290');
   assert.strictEqual(caso('b.zip', { 'description.lua': '{"ch-47f_tex01", 0, "x", false};' }).copias[0].destino, 'Liveries/CH-47F/b');

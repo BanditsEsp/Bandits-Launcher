@@ -16,7 +16,10 @@ Launcher de DCS World para Bandits Squad.
 Subir el archivo (.zip, .rar o .7z) a la release **Skins y mods**. Si no se reconoce el avión, añadirlo en `skins.json`:
 
 ```json
-{ "Archivo.zip": { "avion": "FA-18C_hornet", "nombre": "Nombre", "obligatorio": false } }
+{
+  "Skin.zip": { "avion": "FA-18C_hornet", "nombre": "Nombre", "obligatorio": false },
+  "Mod.zip": { "destino": "Mods/tech/Nombre del mod" }
+}
 ```
 
 ## Noticias

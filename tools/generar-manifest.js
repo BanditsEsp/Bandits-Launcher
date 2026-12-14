@@ -98,6 +98,23 @@ async function vaciarBandeja(release) {
   }
 }
 
+async function rescatarAjenos(launcher, origen) {
+  for (const a of [...launcher.assets]) {
+    if (/^[a-z0-9-]+\.zip$/.test(a.name) || !EXTENSIONES.test(a.name)) continue;
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mover-'));
+    try {
+      const archivo = path.join(tmp, a.name);
+      await descargar(a, archivo);
+      await subirAsset(origen, archivo, a.name);
+      await api(`/repos/${REPO}/releases/assets/${a.id}`, { method: 'DELETE' });
+      launcher.assets = launcher.assets.filter((x) => x.id !== a.id);
+      anota(`Movido a «Skins y mods»: ${a.name}`);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+}
+
 async function descargar(asset, destino) {
   const res = await fetch(asset.url, { headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/octet-stream' } });
   if (!res.ok) throw new Error(`no se pudo descargar (HTTP ${res.status})`);
@@ -148,6 +165,21 @@ function planificar(dir, nombreArchivo, config = {}) {
     return { tipo: soloSkins ? 'livery' : 'mod', aviones, copias: [{ origen: '', destino: '' }] };
   }
   if (primeras.has('Config') || primeras.has('MissionEditor')) throw new Error('contiene Config o MissionEditor (no permitido)');
+
+  if (config.destino) {
+    if (!/^(Mods|Liveries|Scripts|Kneeboard|Missions|Sounds|Tracks)\/[^.]/.test(config.destino) || config.destino.includes('..')) throw new Error('destino no válido en skins.json');
+    return { tipo: config.destino.startsWith('Liveries/') ? 'livery' : 'mod', aviones: config.avion ? [config.avion] : [], copias: [{ origen: '', destino: config.destino }] };
+  }
+
+  const entry = archivos.filter((a) => a.split('/').pop().toLowerCase() === 'entry.lua').sort((a, b) => a.split('/').length - b.split('/').length)[0];
+  if (entry && entry.split('/').length <= 2) {
+    const raizMod = entry.split('/').slice(0, -1).join('/');
+    const lua = fs.readFileSync(path.join(dir, ...entry.split('/')), 'latin1');
+    const categoria = /add_aircraft\s*\(|make_flyable\s*\(/.test(lua) ? 'aircraft' : 'tech';
+    const corto = (lua.match(/shortName\s*=\s*["']([^"']+)["']/) || [])[1];
+    const nombreMod = (raizMod || corto || nombreBonito(nombreArchivo)).replace(/[\\/:*?"<>|]/g, '').trim();
+    return { tipo: 'mod', aviones: [], copias: [{ origen: raizMod, destino: `Mods/${categoria}/${nombreMod}` }] };
+  }
 
   const skins = archivos.filter((a) => a.split('/').pop().toLowerCase() === 'description.lua').map((a) => a.split('/').slice(0, -1));
   if (!skins.length) {
@@ -218,6 +250,7 @@ async function main() {
   const launcher = await obtenerRelease(TAG_LAUNCHER, 'Archivos del launcher (automático, no tocar)',
     'Generado automáticamente.');
   await vaciarBandeja(origen);
+  await rescatarAjenos(launcher, origen);
 
   for (const a of origen.assets.filter((x) => x.name === 'Bandits-Prueba-Launcher.zip' && x.size === 340)) {
     await api(`/repos/${REPO}/releases/assets/${a.id}`, { method: 'DELETE' });
