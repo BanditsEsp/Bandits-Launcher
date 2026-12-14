@@ -157,6 +157,15 @@ function cambiarActualizacion(nuevo) {
   enviar('actualizacion', actualizacion);
 }
 
+let ultimaComprobacion = 0;
+function comprobarActualizacion(forzar = false) {
+  if (!actualizador) return;
+  if (!forzar && Date.now() - ultimaComprobacion < 2 * 60 * 1000) return;
+  if (actualizacion.estado === 'descargando' || actualizacion.estado === 'lista') return;
+  ultimaComprobacion = Date.now();
+  actualizador.checkForUpdates().catch(() => {});
+}
+
 function configurarActualizador() {
   if (!app.isPackaged) return;
   try {
@@ -165,7 +174,7 @@ function configurarActualizador() {
     autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.on('update-available', (info) => {
-      if (actualizacion.estado === 'nada' || actualizacion.estado === 'error') cambiarActualizacion({ estado: 'disponible', version: info.version });
+      if (['nada', 'error', 'disponible'].includes(actualizacion.estado)) cambiarActualizacion({ estado: 'disponible', version: info.version });
     });
     autoUpdater.on('download-progress', (p) => cambiarActualizacion({ ...actualizacion, estado: 'descargando', porcentaje: Math.round(p.percent) }));
     autoUpdater.on('update-downloaded', () => {
@@ -176,9 +185,9 @@ function configurarActualizador() {
       console.warn('Actualizador:', err?.message);
       if (actualizacion.estado === 'descargando') cambiarActualizacion({ ...actualizacion, estado: 'error' });
     });
-    const comprobar = () => autoUpdater.checkForUpdates().catch(() => {});
-    comprobar();
-    setInterval(comprobar, 30 * 60 * 1000);
+    comprobarActualizacion(true);
+    setInterval(() => comprobarActualizacion(true), 10 * 60 * 1000);
+    ventana?.on('focus', () => comprobarActualizacion());
   } catch { /* sin actualizador */ }
 }
 
@@ -235,6 +244,7 @@ function registrarIpc() {
   });
 
   ipcMain.handle('refrescar', () => enCola(async () => {
+    comprobarActualizacion(true);
     await refrescarRepositorio();
     return estadoParaInterfaz();
   }));
