@@ -496,6 +496,7 @@ async function cargarIdentidad() {
       const datos = await launcher.recurso(url);
       const fuente = new FontFace(nombre, datos.buffer.slice(datos.byteOffset, datos.byteOffset + datos.byteLength));
       document.fonts.add(await fuente.load());
+      document.body.classList.add(`fuente-${nombre.toLowerCase()}`);
     } catch { /* se queda con la fuente de respaldo */ }
   }));
 
