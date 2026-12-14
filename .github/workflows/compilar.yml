@@ -1,0 +1,27 @@
+# Compila el instalador de Windows y lo publica en Releases.
+# Se ejecuta al crear una etiqueta tipo v1.0.0 (git tag v1.0.0 && git push --tags).
+# Los launchers ya instalados se actualizan solos a la nueva versión.
+name: Compilar launcher
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx electron-builder --win nsis --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; style-src 'self'; script-src 'self'">
+  <title>Bandits Squad</title>
+  <link rel="stylesheet" href="tema.css">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <!-- Fotos de la galería del escuadrón, en bucle -->
+  <div class="fondo" aria-hidden="true">
+    <img id="fondo-a" class="capa-fondo" alt="">
+    <img id="fondo-b" class="capa-fondo" alt="">
+  </div>
+  <div id="velo" class="velo" aria-hidden="true"></div>
+
+  <!-- ============ Barra lateral (como la del launcher de DCS) ============ -->
+  <aside class="rail">
+    <img id="emblema" class="rail-emblema" src="logo.svg" alt="">
+    <nav class="rail-grupo">
+      <button class="rail-btn activo" data-vista="inicio" title="Inicio">
+        <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span>Inicio</span>
+      </button>
+      <button class="rail-btn" data-vista="skins" title="Skins">
+        <svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
+        <span>Skins</span>
+      </button>
+      <button class="rail-btn" data-vista="mods" title="Mods">
+        <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>
+        <span>Mods</span>
+      </button>
+    </nav>
+    <nav class="rail-grupo rail-abajo">
+      <button class="rail-btn" id="rail-web" title="Web del escuadrón">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        <span>Web</span>
+      </button>
+      <button class="rail-btn" data-vista="ajustes" title="Ajustes">
+        <svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        <span>Ajustes</span>
+      </button>
+    </nav>
+  </aside>
+
+  <!-- ============ INICIO ============ -->
+  <main id="vista-inicio" class="vista vista-inicio visible">
+    <section class="novedades">
+      <div class="kicker">Novedades del launcher</div>
+      <div class="novedad-fila">
+        <div class="novedad-texto">
+          <h2 id="novedad-titulo">Bienvenido al launcher</h2>
+          <p id="novedad-cuerpo"></p>
+        </div>
+        <button id="novedad-siguiente" class="btn-flecha" title="Siguiente">
+          <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button id="novedad-todas" class="btn-contorno">Todas</button>
+      </div>
+    </section>
+
+    <section class="marca">
+      <span id="nombre-escuadron" class="marca-nombre">Bandits Squad</span>
+      <span id="lema" class="kicker marca-lema">Task Force 51st Bandits</span>
+      <nav id="enlaces" class="enlaces"></nav>
+    </section>
+
+    <section class="inferior">
+      <div class="noticias-bloque">
+        <div class="bloque-cabecera">
+          <span class="kicker">Noticias de Bandits</span>
+          <span id="credito-foto" class="credito"></span>
+        </div>
+        <div id="lista-noticias" class="tira-noticias"></div>
+      </div>
+      <div class="lanzar-bloque">
+        <div id="chip-conexion" class="chip">Conectando…</div>
+        <div id="texto-progreso" class="texto-progreso">Listo</div>
+        <div class="barra"><div id="barra-relleno" class="barra-relleno"></div></div>
+        <button id="btn-lanzar" class="btn-lanzar">
+          <span id="btn-lanzar-texto">Lanzar DCS</span>
+          <span class="btn-lanzar-icono"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ SKINS ============ -->
+  <main id="vista-skins" class="vista vista-lista">
+    <header class="vista-cabecera">
+      <div>
+        <div class="kicker">Hangar</div>
+        <h1>Skins</h1>
+        <p class="nota nota-modo"></p>
+      </div>
+      <div class="vista-acciones">
+        <button class="btn-contorno btn-refrescar">Buscar novedades</button>
+        <button class="btn-primario btn-actualizar">Actualizar todo</button>
+      </div>
+    </header>
+    <div id="lista-skins" class="rejilla-mods"></div>
+  </main>
+
+  <!-- ============ MODS ============ -->
+  <main id="vista-mods" class="vista vista-lista">
+    <header class="vista-cabecera">
+      <div>
+        <div class="kicker">Hangar</div>
+        <h1>Mods</h1>
+        <p class="nota nota-modo"></p>
+      </div>
+      <div class="vista-acciones">
+        <button class="btn-contorno btn-refrescar">Buscar novedades</button>
+        <button class="btn-primario btn-actualizar">Actualizar todo</button>
+      </div>
+    </header>
+    <div id="lista-mods" class="rejilla-mods"></div>
+  </main>
+
+  <!-- ============ AJUSTES ============ -->
+  <main id="vista-ajustes" class="vista vista-lista">
+    <header class="vista-cabecera">
+      <div>
+        <div class="kicker">Configuración</div>
+        <h1>Ajustes</h1>
+      </div>
+    </header>
+    <form id="form-ajustes" class="ajustes">
+      <label>Carpeta Saved Games de DCS
+        <div class="fila-input">
+          <input id="aj-saved" type="text" spellcheck="false">
+          <button type="button" id="aj-saved-elegir" class="btn-contorno">Elegir…</button>
+        </div>
+      </label>
+
+      <label>DCS.exe
+        <div class="fila-input">
+          <input id="aj-exe" type="text" spellcheck="false">
+          <button type="button" id="aj-exe-elegir" class="btn-contorno">Elegir…</button>
+        </div>
+      </label>
+
+      <label>Argumentos al lanzar (opcional)
+        <input id="aj-args" type="text" placeholder="--force_enable_VR" spellcheck="false">
+      </label>
+
+      <label class="check">
+        <input id="aj-sesion" type="checkbox">
+        <span><strong>Mods solo al jugar desde el launcher</strong><br>
+        Se activan al pulsar «Lanzar DCS» y se quitan al cerrar DCS. Si abres DCS por su launcher normal, va limpio.</span>
+      </label>
+
+      <label class="check">
+        <input id="aj-auto" type="checkbox">
+        <span><strong>Descargar novedades al abrir</strong></span>
+      </label>
+
+      <div class="fila-botones">
+        <button type="button" id="aj-abrir-saved" class="btn-contorno">Abrir Saved Games</button>
+        <button type="button" id="aj-desactivar" class="btn-contorno">Quitar todos los mods ahora</button>
+        <span class="espaciador"></span>
+        <button type="submit" class="btn-primario">Guardar</button>
+      </div>
+      <p id="aj-version" class="nota"></p>
+    </form>
+  </main>
+
+  <!-- Ventana para leer noticias completas -->
+  <dialog id="dialogo-noticias" class="dialogo">
+    <div class="dialogo-cabecera">
+      <div>
+        <div id="dialogo-kicker" class="kicker"></div>
+        <h2 id="dialogo-titulo"></h2>
+      </div>
+      <button id="dialogo-cerrar" class="btn-flecha" title="Cerrar">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="dialogo-contenido" class="dialogo-contenido"></div>
+  </dialog>
+
+  <div id="avisos" class="avisos"></div>
+  <script src="app.js"></script>
+</body>
+</html>

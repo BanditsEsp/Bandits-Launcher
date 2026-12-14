@@ -1,0 +1,288 @@
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const fs = require('fs');
+const fsp = require('fs/promises');
+const path = require('path');
+const { GestorMods } = require('./core/gestor-mods');
+const { obtenerManifest, obtenerNoticias, obtenerMedia } = require('./core/repositorio');
+const { Recursos } = require('./core/recursos');
+const { detectarSavedGames, detectarDcsExe } = require('./core/rutas');
+const { lanzarDcs, dcsEnEjecucion } = require('./core/lanzador');
+
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
+// Solo para desarrollo: probar contra un servidor local en vez de GitHub.
+if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) config.urlBase = process.env.LAUNCHER_URL_BASE;
+const dirDatos = app.getPath('userData');
+const archivoAjustes = path.join(dirDatos, 'ajustes.json');
+const archivoCacheManifest = path.join(dirDatos, 'manifest-cache.json');
+
+let ventana;
+let ajustes = {};
+let manifest = { mods: [], errores: [] };
+let noticias = { launcher: [], escuadron: [] };
+let sinConexion = false;
+let dcsAbierto = false;
+let fondos = config.recursos?.fondos || [];
+const hostWeb = new URL(config.web || 'https://banditsesp.com').hostname.replace(/^www\./, '');
+const recursos = new Recursos({ dirDatos, hostsPermitidos: [hostWeb] });
+// Solo desarrollo: permitir recursos del servidor local de pruebas.
+if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) recursos.permitido = () => true;
+const gestor = new GestorMods({ dirDatos, log: (m) => console.log('[mods]', m) });
+
+// Una sola operación a la vez (descargas, activar, lanzar...).
+let cola = Promise.resolve();
+const enCola = (fn) => (cola = cola.then(fn, fn));
+
+const enviar = (canal, datos) => ventana?.webContents.send(canal, datos);
+
+async function guardarAjustes() {
+  await fsp.writeFile(archivoAjustes, JSON.stringify(ajustes, null, 2));
+}
+
+async function cargarAjustes() {
+  try { ajustes = JSON.parse(await fsp.readFile(archivoAjustes, 'utf8')); } catch { ajustes = {}; }
+  ajustes.savedGames ||= await detectarSavedGames();
+  if (!ajustes.dcsExe || !fs.existsSync(ajustes.dcsExe)) ajustes.dcsExe = (await detectarDcsExe()) || ajustes.dcsExe || '';
+  ajustes.argumentos ??= '';
+  ajustes.modoSesion ??= true;
+  ajustes.autoActualizar ??= true;
+  await guardarAjustes();
+}
+
+async function refrescarRepositorio() {
+  try {
+    manifest = await obtenerManifest(config);
+    await fsp.writeFile(archivoCacheManifest, JSON.stringify(manifest));
+    sinConexion = false;
+  } catch (err) {
+    console.warn('Sin conexión con el repositorio:', err.message);
+    sinConexion = true;
+    try { manifest = JSON.parse(await fsp.readFile(archivoCacheManifest, 'utf8')); } catch { /* sin caché */ }
+  }
+  noticias = await obtenerNoticias(config);
+  const media = await obtenerMedia(config);
+  if (media) fondos = media.fondos.filter((f) => recursos.permitido(f.url));
+}
+
+function urlsDeRecursos() {
+  const r = config.recursos || {};
+  return new Set([r.emblema, ...Object.values(r.fuentes || {}), ...fondos.map((f) => f.url)].filter(Boolean));
+}
+
+function estadoParaInterfaz(extra = {}) {
+  const mods = manifest.mods.map((m) => {
+    const e = gestor.entrada(m.id) || {};
+    return {
+      ...m,
+      seleccionado: m.obligatorio || e.seleccionado !== false,
+      activo: Boolean(e.activo),
+      versionLocal: e.version || null,
+      alDia: e.version === m.version,
+    };
+  });
+  return {
+    nombreEscuadron: config.nombreEscuadron,
+    lema: config.lema || '',
+    enlaces: (config.enlaces || []).map((e) => ({ texto: e.texto, url: e.url })),
+    recursos: { emblema: config.recursos?.emblema, fuentes: config.recursos?.fuentes || {}, fondos },
+    version: app.getVersion(),
+    ajustes,
+    mods,
+    noticias,
+    avisosManifest: manifest.errores,
+    sinConexion,
+    dcsAbierto,
+    ...extra,
+  };
+}
+
+async function sincronizar() {
+  const r = await gestor.sincronizar(manifest.mods, {
+    savedGames: ajustes.savedGames,
+    onProgreso: (p) => enviar('progreso', p),
+  });
+  if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
+  return r.errores;
+}
+
+async function alCerrarDcs() {
+  await enCola(async () => {
+    dcsAbierto = false;
+    if (ajustes.modoSesion) {
+      await gestor.desactivarTodos();
+      gestor.estado.sesionActiva = false;
+      await gestor.guardar();
+    }
+    enviar('estado', estadoParaInterfaz());
+    if (ventana) { ventana.show(); ventana.restore(); }
+  });
+}
+
+// Si el launcher se cerró a la fuerza en plena sesión, limpia al arrancar (o espera a que DCS se cierre).
+async function recuperarSesion() {
+  if (!gestor.estado.sesionActiva) return;
+  if (await dcsEnEjecucion()) {
+    dcsAbierto = true;
+    const t = setInterval(async () => {
+      if (!(await dcsEnEjecucion())) { clearInterval(t); alCerrarDcs(); }
+    }, 5000);
+  } else {
+    await gestor.desactivarTodos();
+    gestor.estado.sesionActiva = false;
+    await gestor.guardar();
+  }
+}
+
+function registrarIpc() {
+  ipcMain.handle('estado', () => estadoParaInterfaz());
+
+  ipcMain.handle('refrescar', () => enCola(async () => {
+    await refrescarRepositorio();
+    return estadoParaInterfaz();
+  }));
+
+  ipcMain.handle('sincronizar', () => enCola(async () => {
+    const errores = await sincronizar();
+    return estadoParaInterfaz({ errores });
+  }));
+
+  ipcMain.handle('seleccionar', (_e, id, valor) => enCola(async () => {
+    const mod = manifest.mods.find((m) => m.id === id);
+    if (!mod || (mod.obligatorio && !valor)) return estadoParaInterfaz();
+    await gestor.seleccionar(id, valor);
+    const errores = valor ? await sincronizar() : [];
+    if (!ajustes.modoSesion && !dcsAbierto) await gestor.aplicarSeleccion(ajustes.savedGames);
+    return estadoParaInterfaz({ errores });
+  }));
+
+  ipcMain.handle('lanzar', () => enCola(async () => {
+    if (dcsAbierto) return estadoParaInterfaz({ errores: ['DCS ya está abierto.'] });
+    if (!ajustes.dcsExe || !fs.existsSync(ajustes.dcsExe)) {
+      return estadoParaInterfaz({ errores: ['No encuentro DCS.exe. Elígelo en Ajustes.'], abrirAjustes: true });
+    }
+    const errores = await sincronizar();
+    await gestor.aplicarSeleccion(ajustes.savedGames);
+    if (ajustes.modoSesion) {
+      gestor.estado.sesionActiva = true;
+      await gestor.guardar();
+    }
+    dcsAbierto = true;
+    lanzarDcs({ exe: ajustes.dcsExe, argumentos: ajustes.argumentos }, alCerrarDcs);
+    ventana?.minimize();
+    return estadoParaInterfaz({ errores });
+  }));
+
+  ipcMain.handle('guardar-ajustes', (_e, nuevos) => enCola(async () => {
+    if (dcsAbierto) return estadoParaInterfaz({ errores: ['Cierra DCS antes de cambiar los ajustes.'] });
+    const antes = { ...ajustes };
+    ajustes = {
+      ...ajustes,
+      savedGames: String(nuevos.savedGames || ajustes.savedGames),
+      dcsExe: String(nuevos.dcsExe ?? ajustes.dcsExe),
+      argumentos: String(nuevos.argumentos ?? ''),
+      modoSesion: Boolean(nuevos.modoSesion),
+      autoActualizar: Boolean(nuevos.autoActualizar),
+    };
+    await guardarAjustes();
+    if (antes.savedGames !== ajustes.savedGames || ajustes.modoSesion) await gestor.desactivarTodos();
+    if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
+    return estadoParaInterfaz();
+  }));
+
+  ipcMain.handle('desactivar-todo', () => enCola(async () => {
+    if (!dcsAbierto) await gestor.desactivarTodos();
+    return estadoParaInterfaz();
+  }));
+
+  ipcMain.handle('elegir-exe', async () => {
+    const r = await dialog.showOpenDialog(ventana, {
+      title: 'Elige DCS.exe (carpeta bin de DCS World)',
+      filters: [{ name: 'DCS', extensions: ['exe'] }],
+      properties: ['openFile'],
+    });
+    return r.canceled ? null : r.filePaths[0];
+  });
+
+  ipcMain.handle('elegir-carpeta', async () => {
+    const r = await dialog.showOpenDialog(ventana, {
+      title: 'Elige la carpeta Saved Games\\DCS',
+      properties: ['openDirectory'],
+    });
+    return r.canceled ? null : r.filePaths[0];
+  });
+
+  ipcMain.handle('recurso', async (_e, url) => {
+    if (!urlsDeRecursos().has(url)) throw new Error('Recurso no permitido');
+    return new Uint8Array(await recursos.obtener(url));
+  });
+
+  ipcMain.handle('abrir-enlace', (_e, url) => {
+    if ((config.enlaces || []).some((e) => e.url === url)) return shell.openExternal(url);
+  });
+
+  ipcMain.handle('abrir-carpeta', (_e, cual) => {
+    const destino = cual === 'almacen' ? gestor.almacen : ajustes.savedGames;
+    return shell.openPath(destino);
+  });
+}
+
+function crearVentana() {
+  ventana = new BrowserWindow({
+    width: 1180,
+    height: 740,
+    minWidth: 900,
+    minHeight: 600,
+    backgroundColor: '#0f172e',
+    title: config.nombreEscuadron,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  ventana.loadFile(path.join(__dirname, 'interfaz', 'index.html'));
+  ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  ventana.webContents.on('will-navigate', (e) => e.preventDefault());
+
+  ventana.on('close', (e) => {
+    if (dcsAbierto && ajustes.modoSesion) {
+      e.preventDefault();
+      ventana.minimize();
+      dialog.showMessageBox(ventana, {
+        type: 'info',
+        message: 'DCS sigue abierto',
+        detail: 'El launcher se queda minimizado para quitar los mods cuando cierres DCS.',
+      });
+    }
+  });
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => { if (ventana) { ventana.show(); ventana.restore(); ventana.focus(); } });
+
+  app.whenReady().then(async () => {
+    await gestor.cargar();
+    await cargarAjustes();
+    await recuperarSesion();
+    await refrescarRepositorio();
+    registrarIpc();
+    crearVentana();
+    // Las noticias nuevas aparecen solas aunque el launcher esté abierto (cada 10 minutos).
+    setInterval(async () => {
+      noticias = await obtenerNoticias(config);
+      enviar('estado', estadoParaInterfaz());
+    }, 10 * 60 * 1000);
+
+    if (app.isPackaged) {
+      try {
+        const { autoUpdater } = require('electron-updater');
+        autoUpdater.checkForUpdatesAndNotify().catch(() => {});
+      } catch { /* sin actualizador */ }
+    }
+  });
+
+  app.on('window-all-closed', () => app.quit());
+}

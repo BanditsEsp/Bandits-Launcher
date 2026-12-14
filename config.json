@@ -1,0 +1,62 @@
+{
+  "nombreEscuadron": "Bandits Squad",
+  "lema": "Task Force 51st Bandits",
+  "repoSkins": "catalindenesalin-gif/Bandits-Launcher",
+  "rama": "main",
+  "web": "https://banditsesp.com",
+  "enlaces": [
+    {
+      "texto": "Web",
+      "url": "https://banditsesp.com"
+    },
+    {
+      "texto": "Operaciones",
+      "url": "https://banditsesp.com/operaciones"
+    },
+    {
+      "texto": "SOP",
+      "url": "https://banditsesp.com/sop"
+    },
+    {
+      "texto": "Media",
+      "url": "https://banditsesp.com/media"
+    }
+  ],
+  "recursos": {
+    "emblema": "https://banditsesp.com/images/opt/emblem.webp",
+    "fuentes": {
+      "Horizon": "https://banditsesp.com/fonts/horizon.woff2",
+      "Krinkes": "https://banditsesp.com/fonts/KrinkesRegularPERSONAL.woff2"
+    },
+    "fondos": [
+      {
+        "url": "https://s3.banditsesp.com/bandits-media/gallery/1797199722_1581795027389128845_Screen_261213_225658.png",
+        "autor": "Jorge (Dreig)"
+      },
+      {
+        "url": "https://s3.banditsesp.com/bandits-media/gallery/1796571686_1579160852471357653_image.png",
+        "autor": "Felipe (Flip)"
+      },
+      {
+        "url": "https://s3.banditsesp.com/bandits-media/gallery/1796122965_1577278779993104456_Screen_261130_135649.png",
+        "autor": "Jorge (Dreig)"
+      },
+      {
+        "url": "https://s3.banditsesp.com/bandits-media/gallery/1796894754_1580515895912955985_image.png",
+        "autor": "Alonso (Yurih)"
+      },
+      {
+        "url": "https://s3.banditsesp.com/bandits-media/gallery/1796340327_1578190462538358834_image.png",
+        "autor": "Juan (Pendo)"
+      },
+      {
+        "url": "https://s3.banditsesp.com/bandits-media/gallery/1796507634_1578892197875679423_Screen_261205_223324.png",
+        "autor": "Jorge (Dreig)"
+      },
+      {
+        "url": "https://s3.banditsesp.com/bandits-media/gallery/1797199722_1581795027389128845_Screen_261213_230626_2.png",
+        "autor": "Jorge (Dreig)"
+      }
+    ]
+  }
+}

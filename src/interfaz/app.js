@@ -1,0 +1,309 @@
+/* global launcher */
+const $ = (id) => document.getElementById(id);
+const $$ = (sel) => [...document.querySelectorAll(sel)];
+let estado = null;
+let ocupado = false;
+let vistaActual = 'inicio';
+let indiceNovedad = 0;
+const progresoPorMod = {};
+
+function el(tag, clase, texto) {
+  const n = document.createElement(tag);
+  if (clase) n.className = clase;
+  if (texto != null) n.textContent = texto;
+  return n;
+}
+
+function tamano(bytes) {
+  if (!bytes) return '';
+  const mb = bytes / 1048576;
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb.toFixed(mb < 10 ? 1 : 0)} MB`;
+}
+
+function avisar(texto, tipo = 'error') {
+  const a = el('div', `aviso ${tipo}`, texto);
+  $('avisos').appendChild(a);
+  setTimeout(() => a.remove(), tipo === 'error' ? 9000 : 4000);
+}
+
+function ponerProgreso(texto, fraccion = null) {
+  $('texto-progreso').textContent = texto;
+  $('barra-relleno').style.width = fraccion == null ? '0' : `${Math.round(fraccion * 100)}%`;
+}
+
+// ---------- Navegación (barra lateral) ----------
+function irA(vista) {
+  vistaActual = vista;
+  for (const b of $$('.rail-btn[data-vista]')) b.classList.toggle('activo', b.dataset.vista === vista);
+  for (const v of $$('.vista')) v.classList.toggle('visible', v.id === `vista-${vista}`);
+  $('velo').classList.toggle('denso', vista !== 'inicio');
+  if (vista === 'ajustes') rellenarAjustes();
+}
+for (const b of $$('.rail-btn[data-vista]')) b.addEventListener('click', () => irA(b.dataset.vista));
+$('rail-web').addEventListener('click', () => {
+  const web = (estado?.enlaces || [])[0];
+  if (web) launcher.abrirEnlace(web.url);
+});
+
+// ---------- Novedades del launcher (arriba) ----------
+function pintarNovedad() {
+  const lista = estado.noticias.launcher;
+  const hay = lista.length > 0;
+  $('novedad-siguiente').style.visibility = lista.length > 1 ? 'visible' : 'hidden';
+  $('novedad-todas').style.visibility = hay ? 'visible' : 'hidden';
+  if (!hay) {
+    $('novedad-titulo').textContent = `Bienvenido al launcher de ${estado.nombreEscuadron}`;
+    $('novedad-cuerpo').textContent = estado.sinConexion ? 'Sin conexión: no se pudieron cargar las novedades.' : 'Skins y mods del escuadrón con un clic.';
+    return;
+  }
+  const n = lista[indiceNovedad % lista.length];
+  $('novedad-titulo').textContent = n.titulo;
+  $('novedad-cuerpo').textContent = n.texto;
+}
+$('novedad-siguiente').addEventListener('click', () => { indiceNovedad++; pintarNovedad(); });
+$('novedad-todas').addEventListener('click', () => abrirNoticias('Novedades del launcher', 'Todas las novedades', estado.noticias.launcher));
+
+// ---------- Noticias de Bandits (abajo) ----------
+function pintarNoticias() {
+  const cont = $('lista-noticias');
+  cont.replaceChildren();
+  const lista = estado.noticias.escuadron;
+  if (!lista.length) {
+    cont.appendChild(el('div', 'tira-vacia', estado.sinConexion ? 'Sin conexión: no se pudieron cargar las noticias.' : 'Todavía no hay noticias.'));
+    return;
+  }
+  lista.forEach((n) => {
+    const t = el('button', 'tarjeta-noticia');
+    t.append(el('time', null, n.fecha), el('h3', null, n.titulo), el('p', null, n.texto));
+    t.addEventListener('click', () => abrirNoticias('Noticias de Bandits', n.titulo, [n], true));
+    cont.appendChild(t);
+  });
+}
+
+function abrirNoticias(kicker, titulo, lista, sola = false) {
+  $('dialogo-kicker').textContent = kicker;
+  $('dialogo-titulo').textContent = titulo;
+  const cont = $('dialogo-contenido');
+  cont.replaceChildren();
+  for (const n of lista) {
+    const a = el('article');
+    a.appendChild(el('time', null, n.fecha));
+    if (!sola) a.appendChild(el('h3', null, n.titulo));
+    a.appendChild(el('p', null, n.texto));
+    cont.appendChild(a);
+  }
+  $('dialogo-noticias').showModal();
+}
+$('dialogo-cerrar').addEventListener('click', () => $('dialogo-noticias').close());
+$('dialogo-noticias').addEventListener('click', (e) => { if (e.target.id === 'dialogo-noticias') e.target.close(); });
+
+// ---------- Skins y mods ----------
+function etiquetaMod(m) {
+  const p = progresoPorMod[m.id];
+  if (p?.fase === 'error') return ['Error', 'error'];
+  if (p && p.fase !== 'listo') return [p.fase === 'descomprimiendo' ? 'Descomprimiendo…' : 'Descargando…', 'pendiente'];
+  if (!m.seleccionado) return ['Desactivado', ''];
+  if (!m.versionLocal) return ['Sin descargar', 'pendiente'];
+  if (!m.alDia) return ['Actualización', 'pendiente'];
+  if (m.activo) return ['Activo en DCS', 'activo'];
+  return [estado.ajustes.modoSesion ? 'Listo (al lanzar)' : 'Listo', 'listo'];
+}
+
+function pintarLista(contenedor, mods, vacio) {
+  contenedor.replaceChildren();
+  if (!mods.length) {
+    contenedor.appendChild(el('div', 'lista-vacia', estado.sinConexion ? 'Sin conexión con el repositorio del escuadrón.' : vacio));
+    return;
+  }
+  for (const m of mods) {
+    const fila = el('div', `mod${m.activo ? ' activo' : ''}`);
+    const inter = el('label', 'interruptor');
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = m.seleccionado;
+    chk.disabled = m.obligatorio || ocupado || estado.dcsAbierto;
+    chk.title = m.obligatorio ? 'Obligatorio para el escuadrón' : '';
+    chk.addEventListener('change', () => accion(() => launcher.seleccionar(m.id, chk.checked)));
+    inter.append(chk, el('span'));
+
+    const info = el('div');
+    info.appendChild(el('div', 'mod-nombre', m.nombre));
+    const partes = [m.avion, `v${m.version}`, tamano(m.tamano), m.obligatorio ? 'obligatorio' : ''].filter(Boolean);
+    info.appendChild(el('div', 'mod-detalle', partes.join(' · ')));
+    if (m.descripcion) info.appendChild(el('div', 'mod-desc', m.descripcion));
+
+    const [txt, clase] = etiquetaMod(m);
+    fila.append(inter, info, el('span', `etiqueta ${clase}`, txt));
+    contenedor.appendChild(fila);
+  }
+}
+
+function pintarMods() {
+  pintarLista($('lista-skins'), estado.mods.filter((m) => m.tipo !== 'mod'), 'El escuadrón todavía no ha publicado skins.');
+  pintarLista($('lista-mods'), estado.mods.filter((m) => m.tipo === 'mod'), 'El escuadrón todavía no ha publicado mods.');
+  const nota = estado.ajustes.modoSesion
+    ? 'Se activan al lanzar DCS desde aquí y se quitan al cerrarlo.'
+    : 'Los activados se quedan instalados en Saved Games\\DCS.';
+  for (const n of $$('.nota-modo')) n.textContent = nota;
+}
+
+// ---------- Pintar todo ----------
+function pintar() {
+  $('nombre-escuadron').textContent = estado.nombreEscuadron;
+  $('lema').textContent = estado.lema;
+  document.title = estado.nombreEscuadron;
+  const chip = $('chip-conexion');
+  chip.textContent = estado.sinConexion ? 'Sin conexión' : 'Conectado';
+  chip.className = `chip ${estado.sinConexion ? 'mal' : 'ok'}`;
+  $('btn-lanzar').disabled = ocupado || estado.dcsAbierto;
+  $('btn-lanzar-texto').textContent = estado.dcsAbierto ? 'DCS en marcha' : 'Lanzar DCS';
+  for (const b of $$('.btn-actualizar')) b.disabled = ocupado || estado.dcsAbierto;
+  for (const b of $$('.btn-refrescar')) b.disabled = ocupado;
+  pintarNovedad();
+  pintarNoticias();
+  pintarMods();
+  if (!ocupado) {
+    const pendientes = estado.mods.filter((m) => m.seleccionado && !m.alDia).length;
+    ponerProgreso(estado.dcsAbierto ? 'DCS en marcha' : pendientes ? `${pendientes} pendiente(s) de descargar` : 'Todo al día', pendientes ? 0 : 1);
+  }
+}
+
+async function accion(fn, textoInicio) {
+  if (ocupado) return;
+  ocupado = true;
+  if (textoInicio) ponerProgreso(textoInicio, 0);
+  pintar();
+  try {
+    const nuevo = await fn();
+    if (nuevo) estado = nuevo;
+    for (const e of nuevo?.errores || []) avisar(e);
+    if (nuevo?.abrirAjustes) irA('ajustes');
+  } catch (err) {
+    avisar(err.message || String(err));
+  } finally {
+    ocupado = false;
+    for (const k of Object.keys(progresoPorMod)) if (progresoPorMod[k].fase !== 'error') delete progresoPorMod[k];
+    pintar();
+  }
+}
+
+// ---------- Ajustes ----------
+function rellenarAjustes() {
+  const a = estado.ajustes;
+  $('aj-saved').value = a.savedGames || '';
+  $('aj-exe').value = a.dcsExe || '';
+  $('aj-args').value = a.argumentos || '';
+  $('aj-sesion').checked = a.modoSesion;
+  $('aj-auto').checked = a.autoActualizar;
+  $('aj-version').textContent = `Launcher v${estado.version}`;
+}
+$('aj-saved-elegir').addEventListener('click', async () => { const r = await launcher.elegirCarpeta(); if (r) $('aj-saved').value = r; });
+$('aj-exe-elegir').addEventListener('click', async () => { const r = await launcher.elegirExe(); if (r) $('aj-exe').value = r; });
+$('aj-abrir-saved').addEventListener('click', () => launcher.abrirCarpeta('savedGames'));
+$('aj-desactivar').addEventListener('click', () => accion(async () => {
+  const r = await launcher.desactivarTodo();
+  avisar('Mods quitados de Saved Games.', 'info');
+  return r;
+}));
+$('form-ajustes').addEventListener('submit', (e) => {
+  e.preventDefault();
+  accion(async () => {
+    const r = await launcher.guardarAjustes({
+      savedGames: $('aj-saved').value.trim(),
+      dcsExe: $('aj-exe').value.trim(),
+      argumentos: $('aj-args').value.trim(),
+      modoSesion: $('aj-sesion').checked,
+      autoActualizar: $('aj-auto').checked,
+    });
+    if (!r.errores?.length) avisar('Ajustes guardados.', 'info');
+    return r;
+  });
+});
+
+// ---------- Botones ----------
+for (const b of $$('.btn-refrescar')) {
+  b.addEventListener('click', () => accion(async () => {
+    const r = await launcher.refrescar();
+    return r.mods.some((m) => m.seleccionado && !m.alDia) ? launcher.sincronizar() : r;
+  }, 'Buscando novedades…'));
+}
+for (const b of $$('.btn-actualizar')) b.addEventListener('click', () => accion(() => launcher.sincronizar(), 'Actualizando…'));
+$('btn-lanzar').addEventListener('click', () => accion(() => launcher.lanzar(), 'Preparando mods…'));
+
+launcher.alProgreso((p) => {
+  progresoPorMod[p.id] = p;
+  const mod = estado?.mods.find((m) => m.id === p.id);
+  const nombre = mod?.nombre || p.id;
+  if (p.fase === 'descomprimiendo') ponerProgreso(`Descomprimiendo ${nombre}…`, 1);
+  else if (p.fase === 'error') ponerProgreso(`Error con ${nombre}`, 0);
+  else if (p.fase === 'listo') ponerProgreso(`${nombre} listo`, 1);
+  else if (p.total) ponerProgreso(`Descargando ${nombre} · ${tamano(p.recibido)} de ${tamano(p.total)}`, p.recibido / p.total);
+  else ponerProgreso(`Descargando ${nombre} · ${tamano(p.recibido)}`, null);
+  pintarMods();
+});
+
+launcher.alEstado((nuevo) => { estado = nuevo; pintar(); });
+
+// ---------- Identidad visual: fuentes, emblema y fotos de la web ----------
+async function cargarIdentidad() {
+  const r = estado.recursos || {};
+  const nav = $('enlaces');
+  nav.replaceChildren();
+  for (const e of estado.enlaces || []) {
+    const b = el('button', null, e.texto);
+    b.addEventListener('click', () => launcher.abrirEnlace(e.url));
+    nav.appendChild(b);
+  }
+
+  await Promise.all(Object.entries(r.fuentes || {}).map(async ([nombre, url]) => {
+    try {
+      const datos = await launcher.recurso(url);
+      const fuente = new FontFace(nombre, datos.buffer.slice(datos.byteOffset, datos.byteOffset + datos.byteLength));
+      document.fonts.add(await fuente.load());
+    } catch { /* se queda con la fuente de respaldo */ }
+  }));
+
+  if (r.emblema) {
+    try { $('emblema').src = URL.createObjectURL(new Blob([await launcher.recurso(r.emblema)])); } catch { /* logo.svg */ }
+  }
+  iniciarFondos(r.fondos || []);
+}
+
+function iniciarFondos(fondos) {
+  if (!fondos.length) return;
+  const capas = [$('fondo-a'), $('fondo-b')];
+  let actual = 0;
+  let indice = Math.floor(Math.random() * fondos.length);
+  const mostrar = async () => {
+    const f = fondos[indice % fondos.length];
+    indice++;
+    try {
+      const url = URL.createObjectURL(new Blob([await launcher.recurso(f.url)]));
+      const capa = capas[actual];
+      const otra = capas[1 - actual];
+      capa.onload = () => {
+        capa.classList.remove('visible');
+        void capa.offsetWidth; // reinicia la animación
+        capa.classList.add('visible');
+        otra.classList.remove('visible');
+        const vieja = otra.src;
+        setTimeout(() => { if (vieja.startsWith('blob:')) URL.revokeObjectURL(vieja); }, 2000);
+        $('credito-foto').textContent = f.autor ? `Captura de ${f.autor}` : '';
+        actual = 1 - actual;
+      };
+      capa.src = url;
+    } catch { /* sin conexión y sin caché: se queda el fondo liso */ }
+  };
+  mostrar();
+  if (fondos.length > 1) setInterval(mostrar, 5000);
+}
+
+(async () => {
+  estado = await launcher.estado();
+  pintar();
+  cargarIdentidad();
+  for (const a of estado.avisosManifest || []) console.warn('manifest:', a);
+  if (estado.ajustes.autoActualizar && estado.mods.some((m) => m.seleccionado && !m.alDia)) {
+    accion(() => launcher.sincronizar(), 'Descargando novedades del escuadrón…');
+  }
+})();

@@ -1,0 +1,50 @@
+{
+  "name": "dcs-escuadron-launcher",
+  "productName": "Bandits Launcher",
+  "version": "1.0.0",
+  "description": "Launcher de DCS World para el escuadrón: skins y mods con un clic, sin tocar la instalación de DCS.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/prueba-completa.js",
+    "publicar": "node tools/publicar.js",
+    "build": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2",
+    "extract-zip": "^2.0.1"
+  },
+  "devDependencies": {
+    "archiver": "^7.0.1",
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.banditsesp.launcher",
+    "productName": "Bandits Launcher",
+    "files": [
+      "src/**/*",
+      "config.json",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Bandits Launcher"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "catalindenesalin-gif",
+        "repo": "Bandits-Launcher"
+      }
+    ],
+    "executableName": "Bandits Launcher"
+  },
+  "repository": "https://github.com/catalindenesalin-gif/Bandits-Launcher"
+}

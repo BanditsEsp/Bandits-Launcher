@@ -1,0 +1,163 @@
+// Prueba de punta a punta sin DCS ni GitHub: un servidor local hace de GitHub
+// y una carpeta temporal hace de "Saved Games\DCS".
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const { execFileSync } = require('child_process');
+const archiver = require('archiver');
+const { GestorMods } = require('../src/core/gestor-mods');
+const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = require('../src/core/repositorio');
+const { separarArgumentos } = require('../src/core/lanzador');
+
+const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'prueba-launcher-'));
+const repo = path.join(raiz, 'repo-skins');
+const saved = path.join(raiz, 'Saved Games', 'DCS');
+const datos = path.join(raiz, 'datos-launcher');
+const skin = path.join(raiz, 'trabajo', 'Escuadron 2026');
+fs.mkdirSync(repo, { recursive: true });
+fs.mkdirSync(skin, { recursive: true });
+fs.mkdirSync(path.join(saved, 'Liveries'), { recursive: true }); // ya existe en un DCS real
+fs.writeFileSync(path.join(skin, 'description.lua'), 'name = "Escuadron 2026"\n');
+fs.writeFileSync(path.join(skin, 'f16_fuselage.dds'), Buffer.alloc(300000, 7));
+
+let ok = 0;
+const paso = (t) => { ok++; console.log(`  ✔ ${t}`); };
+const existe = (p) => fs.existsSync(p);
+
+function publicar(version, extra = []) {
+  execFileSync('node', [path.join(__dirname, '..', 'tools', 'publicar.js'),
+    '--repo-local', repo, '--carpeta', skin, '--destino', 'Liveries/F-16C_50',
+    '--nombre', 'F-16C Escuadrón 2026', '--avion', 'F-16C', '--version', version, '--obligatorio', ...extra], { stdio: 'pipe' });
+}
+
+(async () => {
+  const servidor = http.createServer((req, res) => {
+    const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let archivo = path.join(repo, u);
+    if (u.startsWith('/releases/')) archivo = path.join(repo, '_zips', path.basename(u));
+    if (!archivo.startsWith(repo) || !existe(archivo)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-length': fs.statSync(archivo).size });
+    fs.createReadStream(archivo).pipe(res);
+  });
+  await new Promise((r) => servidor.listen(0, r));
+  const base = `http://127.0.0.1:${servidor.address().port}`;
+  const config = { urlBase: base };
+  const apuntarALocal = () => {
+    const f = path.join(repo, 'manifest.json');
+    const m = JSON.parse(fs.readFileSync(f, 'utf8'));
+    for (const mod of m.mods) mod.url = `${base}/releases/${path.basename(mod.url)}`;
+    fs.writeFileSync(f, JSON.stringify(m));
+  };
+
+  console.log('Publicar');
+  publicar('1.0.0');
+  apuntarALocal();
+  fs.writeFileSync(path.join(repo, 'news.json'), JSON.stringify({ noticias: [{ titulo: 'Misión del viernes', fecha: '2026-12-18', texto: 'Briefing 20:00' }] }));
+  let manifest = await obtenerManifest(config);
+  assert.strictEqual(manifest.mods.length, 1);
+  assert.strictEqual(manifest.mods[0].id, 'f-16c-escuadron-2026');
+  assert.ok(/^[0-9a-f]{64}$/.test(manifest.mods[0].sha256));
+  paso('publicar.js crea zip, sha256 y entrada en manifest');
+  assert.strictEqual((await obtenerNoticias(config)).escuadron[0].titulo, 'Misión del viernes');
+  paso('noticias leídas');
+  const issues = convertirIssues([
+    { title: 'Operación viernes', body: '## Briefing\r\nA las **20:00** en [Discord](https://x)', created_at: '2026-12-14T10:00:00Z', author_association: 'OWNER' },
+    { title: 'Spam', body: 'compra ya', created_at: '2026-12-14T10:00:00Z', author_association: 'NONE' },
+    { title: 'PR', pull_request: {}, created_at: '2026-12-14T10:00:00Z', author_association: 'OWNER' },
+  ]);
+  assert.strictEqual(issues.length, 1);
+  assert.strictEqual(issues[0].texto, 'Briefing\nA las 20:00 en Discord');
+  assert.ok(/14 dic/.test(issues[0].fecha));
+  paso('noticias desde Issues: solo administradores, texto limpio');
+
+  console.log('Descargar y activar');
+  // Un piloto ya tenía instalada a mano una versión vieja de la skin:
+  const dirSkinDcs = path.join(saved, 'Liveries', 'F-16C_50', 'Escuadron 2026');
+  fs.mkdirSync(dirSkinDcs, { recursive: true });
+  fs.writeFileSync(path.join(dirSkinDcs, 'description.lua'), 'VIEJA');
+
+  const g = new GestorMods({ dirDatos: datos });
+  await g.cargar();
+  const progresos = [];
+  const r1 = await g.sincronizar(manifest.mods, { savedGames: saved, onProgreso: (p) => progresos.push(p) });
+  assert.deepStrictEqual(r1.errores, []);
+  assert.ok(progresos.some((p) => p.recibido > 0));
+  assert.ok(!existe(path.join(dirSkinDcs, 'f16_fuselage.dds')), 'sincronizar no debe tocar Saved Games');
+  paso('descarga verificada, sin tocar DCS todavía');
+
+  await g.aplicarSeleccion(saved);
+  assert.strictEqual(fs.readFileSync(path.join(dirSkinDcs, 'description.lua'), 'utf8'), 'name = "Escuadron 2026"\n');
+  assert.ok(existe(path.join(dirSkinDcs, 'f16_fuselage.dds')));
+  assert.ok(existe(path.join(dirSkinDcs, 'description.lua.respaldo-launcher')));
+  paso('activada en Saved Games (y el archivo previo respaldado)');
+
+  await g.desactivarTodos();
+  assert.strictEqual(fs.readFileSync(path.join(dirSkinDcs, 'description.lua'), 'utf8'), 'VIEJA');
+  assert.ok(!existe(path.join(dirSkinDcs, 'f16_fuselage.dds')));
+  assert.ok(!existe(path.join(dirSkinDcs, 'description.lua.respaldo-launcher')));
+  paso('desactivada: DCS queda exactamente como estaba');
+
+  // Sin nada previo: al desactivar deben desaparecer también las carpetas creadas.
+  fs.rmSync(path.join(saved, 'Liveries', 'F-16C_50'), { recursive: true });
+  await g.aplicarSeleccion(saved);
+  assert.ok(existe(path.join(dirSkinDcs, 'f16_fuselage.dds')));
+  await g.desactivarTodos();
+  assert.ok(!existe(path.join(saved, 'Liveries', 'F-16C_50')));
+  assert.ok(existe(path.join(saved, 'Liveries')), 'no borra carpetas que ya existían');
+  paso('limpia las carpetas que creó y respeta las existentes');
+
+  console.log('Actualizar');
+  await g.aplicarSeleccion(saved);
+  fs.writeFileSync(path.join(skin, 'f16_fuselage.dds'), Buffer.alloc(300000, 9));
+  publicar('1.1.0');
+  apuntarALocal();
+  manifest = await obtenerManifest(config);
+  const r2 = await g.sincronizar(manifest.mods, { savedGames: saved });
+  assert.deepStrictEqual(r2.errores, []);
+  assert.strictEqual(fs.readFileSync(path.join(dirSkinDcs, 'f16_fuselage.dds'))[0], 9);
+  assert.deepStrictEqual(fs.readdirSync(path.join(datos, 'almacen', 'f-16c-escuadron-2026')), ['1.1.0']);
+  paso('nueva versión descargada, reactivada y la vieja borrada');
+
+  const g2 = new GestorMods({ dirDatos: datos });
+  await g2.cargar();
+  assert.strictEqual(g2.entrada('f-16c-escuadron-2026').activo, true);
+  paso('el estado sobrevive a reiniciar el launcher');
+
+  console.log('Seguridad');
+  const malo = { ...manifest.mods[0], id: 'dañado', version: '9', sha256: 'a'.repeat(64) };
+  malo.id = 'danado';
+  const r3 = await g.sincronizar([...manifest.mods, malo], { savedGames: saved });
+  assert.ok(r3.errores[0].includes('dañado'));
+  paso('rechaza descargas con sha256 incorrecto');
+
+  const v = validarManifest({ mods: [
+    { id: 'a', destino: '../../Windows', url: 'https://x/a.zip', version: '1' },
+    { id: 'b', destino: 'C:/DCS World/Mods', url: 'https://x/b.zip', version: '1' },
+    { id: 'c', destino: 'Liveries/A-10C', url: 'https://x/c.zip', version: '1' },
+  ] });
+  assert.deepStrictEqual(v.mods.map((m) => m.id), ['c']);
+  paso('destinos fuera de Saved Games\\DCS rechazados');
+
+  const zipMalo = path.join(repo, '_zips', 'malo.zip');
+  // archiver limpia los "../", así que el zip malicioso se fabrica con Python.
+  execFileSync('python3', ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],"w"); z.writestr("../../fuera.txt","x"); z.close()', zipMalo]);
+  const r4 = await g.sincronizar([...manifest.mods, { ...manifest.mods[0], id: 'zipslip', url: `${base}/releases/malo.zip`, sha256: null }], { savedGames: saved });
+  assert.strictEqual(r4.errores.length, 1);
+  assert.ok(!existe(path.join(datos, 'fuera.txt')) && !existe(path.join(datos, 'almacen', 'fuera.txt')));
+  paso('zip con rutas maliciosas bloqueado');
+
+  console.log('Retirar');
+  await g.sincronizar([], { savedGames: saved });
+  assert.ok(!existe(dirSkinDcs));
+  assert.ok(!existe(path.join(datos, 'almacen', 'f-16c-escuadron-2026')));
+  paso('skin retirada del repo → quitada de DCS y del disco');
+
+  assert.deepStrictEqual(separarArgumentos('--force_enable_VR --ruta "C:\\Mi carpeta"'), ['--force_enable_VR', '--ruta', 'C:\\Mi carpeta']);
+  paso('argumentos de lanzamiento con comillas');
+
+  servidor.close();
+  fs.rmSync(raiz, { recursive: true, force: true });
+  console.log(`\n${ok} comprobaciones OK`);
+})().catch((e) => { console.error(e); process.exit(1); });
