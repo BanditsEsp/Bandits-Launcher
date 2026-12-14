@@ -24,37 +24,19 @@ Todo vive en un único repositorio público: **github.com/catalindenesalin-gif/B
 
 **Sacar una versión nueva del launcher:** en GitHub abre `package.json`, pulsa el lápiz ✏️, cambia `"version": "1.0.0"` por `"1.0.1"` y guarda (*Commit changes*). GitHub Actions fabrica `Bandits Launcher Setup 1.0.1.exe` y lo publica en Releases (unos 5–10 minutos). Los launchers instalados se actualizan solos. El enlace para repartir a pilotos nuevos es siempre la última release.
 
-## Publicar o actualizar una skin
+## Añadir skins y mods (sin instalar nada)
 
-Desde la carpeta del launcher (la primera vez: `npm install` y `gh auth login`):
+1. Prepara el **.zip** de una de estas dos formas:
+   - **Skin:** crea una carpeta con el nombre interno del avión (el mismo que en `Saved Games\DCS\Liveries`, p. ej. `F-16C_50`), mete dentro la carpeta de la skin y comprime **la carpeta del avión** (clic derecho → Comprimir en archivo ZIP). Puede llevar varias skins del mismo avión.
+   - **Mod o cualquier otra cosa:** el zip lleva las carpetas tal y como van en `Saved Games\DCS`: `Mods/…`, `Kneeboard/…`, `Scripts/…`, `Liveries/…`, `Missions/…`.
+2. En GitHub: **Releases → «Skins y mods» → Edit** (lápiz) → arrastra el zip abajo → **Update release**.
+3. En un par de minutos GitHub actualiza `manifest.json` solo y los launchers lo descargan al abrirse o al pulsar *Buscar novedades*.
 
-```
-npm run publicar -- --repo-local "C:\GitHub\Bandits-Launcher" ^
-  --carpeta "C:\Users\yo\Saved Games\DCS\Liveries\FA-18C_hornet\Escuadron 2026" ^
-  --destino "Liveries/FA-18C_hornet" ^
-  --nombre "F/A-18C · Escuadrón 2026" --avion "F/A-18C" ^
-  --version 1.0.0 --obligatorio --subir
-```
-
-Después, en la carpeta del repositorio:
-
-```
-git add manifest.json && git commit -m "Skin Hornet 1.0.0" && git push
-```
-
-| Opción | Qué es |
-|---|---|
-| `--carpeta` | La carpeta de la skin, la que contiene `description.lua` |
-| `--destino` | Dónde va dentro de `Saved Games\DCS`. Para skins: `Liveries/<nombre interno del avión>` |
-| `--version` | Súbela cada vez que cambies la skin; así los pilotos la reciben |
-| `--obligatorio` | Los pilotos no la pueden desactivar |
-| `--tipo mod` | Para mods que no son skins (p. ej. `--destino "Mods/aircraft"`) |
-| `--descripcion "..."` | Texto que sale debajo del nombre |
-| `--subir` | Sube el zip a GitHub automáticamente |
-
-Para **retirar** una skin, borra su bloque de `manifest.json`. Los launchers la quitarán de DCS.
-
-Algunos nombres de carpeta habituales en `Liveries`: `F-16C_50`, `FA-18C_hornet`, `F-14B`, `A-10C_2`, `AV8BNA`, `M-2000C`, `AH-64D_BLK_II`, `Ka-50_3`, `UH-1H`. El nombre interno exacto es el de la carpeta que DCS usa para ese avión.
+- **Actualizar** una skin: borra el zip viejo de la release y sube el nuevo con **el mismo nombre**.
+- **Quitar** una skin: borra su zip de la release (los launchers la quitan de DCS en unas horas, o al momento si en *Actions → Skins y mods* pulsas *Run workflow*).
+- **Nombre, descripción u obligatoria:** edita su bloque en `manifest.json` desde GitHub (lápiz ✏️). Esos cambios se respetan en las siguientes actualizaciones.
+- Si un zip no tiene la forma correcta, no se publica: el motivo aparece en *Actions → Skins y mods* → la última ejecución.
+- Tamaño máximo por zip: 2 GB.
 
 ## Noticias y fotos de fondo
 
