@@ -136,6 +136,23 @@
       "obligatorio": false
     },
     {
+      "id": "civil-aircraft-mod",
+      "nombre": "Civil Aircraft Mod",
+      "tipo": "mod",
+      "avion": "",
+      "avionCarpeta": "",
+      "cfgAvion": "null",
+      "destino": ".",
+      "version": "2026.12.14.2039",
+      "actualizado": "2026-12-14T20:39:51Z",
+      "origen": "Civil.Aircraft.Mod.rar",
+      "url": "https://github.com/catalindenesalin-gif/Bandits-Launcher/releases/download/skins-launcher/civil-aircraft-mod.zip",
+      "sha256": "eb652c4654e4c6f9337b1ea4fd25ba4dd27153e429103ca9ee593b0ed6aad857",
+      "tamano": 892574226,
+      "descripcion": "",
+      "obligatorio": false
+    },
+    {
       "id": "desde-mi-cabina-simulation",
       "nombre": "Desde mi cabina Simulation",
       "tipo": "mod",
@@ -165,6 +182,23 @@
       "url": "https://github.com/catalindenesalin-gif/Bandits-Launcher/releases/download/skins-launcher/f-16c-bandits-low-vis.zip",
       "sha256": "ca8dd9f15923a0b0d391fe7fe761d2f5e11b7831444392a28f6862dad43e6dc7",
       "tamano": 258022120,
+      "descripcion": "",
+      "obligatorio": false
+    },
+    {
+      "id": "samsitesassetpack",
+      "nombre": "SAMSitesAssetPack",
+      "tipo": "mod",
+      "avion": "",
+      "avionCarpeta": "",
+      "cfgAvion": "null",
+      "destino": ".",
+      "version": "2026.12.14.2038",
+      "actualizado": "2026-12-14T20:38:45Z",
+      "origen": "SAMSitesAssetPack.zip",
+      "url": "https://github.com/catalindenesalin-gif/Bandits-Launcher/releases/download/skins-launcher/samsitesassetpack.zip",
+      "sha256": "2ddee6635a297ad655b156974365d1a6a1bf0e37ad978d35938186e20d1485a0",
+      "tamano": 497053498,
       "descripcion": "",
       "obligatorio": false
     },
