@@ -8,7 +8,7 @@ on:
     types: [published, edited, created]
   push:
     branches: [main]
-    paths: ['subir-skins/**', 'skins.json', 'tools/generar-manifest.js', '.github/workflows/skins.yml']
+    paths: ['subir-skins/**', 'skins.json', 'tools/**', '.github/workflows/skins.yml']
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
@@ -48,3 +48,7 @@ jobs:
             git commit -m "Actualizar lista de skins y mods"
             git push
           fi
+      - name: Mantener al día la etiqueta «skins»
+        run: node tools/sincronizar-etiqueta.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

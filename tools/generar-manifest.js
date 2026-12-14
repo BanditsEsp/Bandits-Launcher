@@ -235,6 +235,13 @@ async function main() {
     'GitHub prepara aquí los archivos que descargan los launchers a partir de la release «Skins y mods». No hace falta tocar nada.');
   await vaciarBandeja(origen);
 
+  // Limpieza única: la skin de prueba del 14/12/2026 (340 bytes) que se colaba una y otra vez.
+  for (const a of origen.assets.filter((x) => x.name === 'Bandits-Prueba-Launcher.zip' && x.size === 340)) {
+    await api(`/repos/${REPO}/releases/assets/${a.id}`, { method: 'DELETE' });
+    origen.assets = origen.assets.filter((x) => x.id !== a.id);
+    anota('Borrada la skin de prueba Bandits-Prueba-Launcher.zip');
+  }
+
   const config = fs.existsSync(ARCHIVO_CONFIG) ? JSON.parse(fs.readFileSync(ARCHIVO_CONFIG, 'utf8')) : {};
   const anterior = fs.existsSync(ARCHIVO_MANIFEST) ? JSON.parse(fs.readFileSync(ARCHIVO_MANIFEST, 'utf8')) : { mods: [] };
   const previos = new Map((anterior.mods || []).map((m) => [m.id, m]));
