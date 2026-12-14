@@ -72,7 +72,9 @@ async function refrescarRepositorio() {
     sinConexion = true;
     try { manifest = JSON.parse(await fsp.readFile(archivoCacheManifest, 'utf8')); } catch { /* sin caché */ }
   }
-  noticias = await obtenerNoticias(config);
+  const nuevas = await obtenerNoticias(config);
+  // Si GitHub no respondió, se conservan las noticias que ya había en vez de dejarlas vacías.
+  if (!nuevas.fallo || !(noticias.launcher.length || noticias.escuadron.length)) noticias = nuevas;
   const media = await obtenerMedia(config);
   if (media?.fondos.length) fondos = media.fondos.filter((f) => recursos.permitido(f.url));
   if (media?.enlaces.length) enlaces = media.enlaces;
@@ -401,11 +403,11 @@ if (!app.requestSingleInstanceLock()) {
     registrarIpc();
     crearVentana();
     // Las noticias nuevas aparecen solas aunque el launcher esté abierto (cada 10 minutos).
-    // Noticias y skins/mods nuevos aparecen solos aunque el launcher esté abierto (cada 10 minutos).
+    // Noticias y skins/mods nuevos aparecen solos aunque el launcher esté abierto (cada 15 minutos).
     setInterval(() => enCola(async () => {
       await refrescarRepositorio();
       enviar('estado', estadoParaInterfaz());
-    }), 10 * 60 * 1000);
+    }), 15 * 60 * 1000);
 
     configurarActualizador();
   });

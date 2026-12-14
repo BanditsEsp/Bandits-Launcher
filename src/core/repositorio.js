@@ -12,6 +12,25 @@ async function leerJson(url) {
   return res.json();
 }
 
+// Lee un archivo del repositorio sin pasar por la caché de GitHub (que tarda hasta 5 minutos en
+// renovarse). Primero por la API de GitHub; si falla (p. ej. límite de peticiones), por la vía normal.
+async function leerArchivo(config, nombre) {
+  if (!config.urlBase && config.repoSkins) {
+    try {
+      const api = config.apiGithub || 'https://api.github.com';
+      const res = await fetch(`${api}/repos/${config.repoSkins}/contents/${nombre}?ref=${config.rama || 'main'}`, {
+        headers: { Accept: 'application/vnd.github.raw+json' },
+        cache: 'no-store',
+      });
+      if (res.ok) return await res.json();
+      if (res.status === 404) throw new Error(`No existe ${nombre}`);
+    } catch (err) {
+      if (/No existe/.test(err.message)) throw err;
+    }
+  }
+  return leerJson(`${urlBase(config)}/${nombre}`);
+}
+
 // destino es relativo a Saved Games\DCS. Nunca puede salir de ahí.
 function destinoValido(destino) {
   if (destino === '.') return true; // el zip ya trae la estructura de Saved Games\DCS (Liveries/…, Mods/…)
@@ -53,7 +72,7 @@ function validarManifest(datos) {
 }
 
 async function obtenerManifest(config) {
-  return validarManifest(await leerJson(`${urlBase(config)}/manifest.json`));
+  return validarManifest(await leerArchivo(config, 'manifest.json'));
 }
 
 // news.json: { "launcher": [...novedades del launcher], "noticias": [...noticias de Bandits] }
@@ -84,15 +103,18 @@ function limpiarMarkdown(texto) {
     .slice(0, 2000);
 }
 
-async function noticiasDeIssues(config, etiqueta) {
+// Una sola consulta para todas las issues abiertas; luego se reparten por etiqueta.
+async function issuesAbiertas(config) {
   if (config.urlBase || !config.repoSkins) return [];
   const api = config.apiGithub || 'https://api.github.com';
-  const res = await fetch(`${api}/repos/${config.repoSkins}/issues?labels=${encodeURIComponent(etiqueta)}&state=open&sort=created&direction=desc&per_page=30`, {
+  const res = await fetch(`${api}/repos/${config.repoSkins}/issues?state=open&sort=created&direction=desc&per_page=60`, {
     headers: { Accept: 'application/vnd.github+json' },
   });
   if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
-  return convertirIssues(await res.json());
+  return res.json();
 }
+
+const conEtiqueta = (issues, etiqueta) => issues.filter((i) => (i.labels || []).some((l) => (l.name || l) === etiqueta));
 
 function convertirIssues(issues) {
   return (Array.isArray(issues) ? issues : [])
@@ -100,13 +122,17 @@ function convertirIssues(issues) {
     .map((i) => ({ titulo: String(i.title || ''), fecha: fechaCorta(i.created_at), texto: limpiarMarkdown(i.body) }));
 }
 
+// Devuelve { launcher, escuadron, fallo }. Si GitHub no responde (p. ej. límite de consultas),
+// fallo = true para que el launcher conserve las noticias que ya tenía.
 async function obtenerNoticias(config) {
-  const resultado = { launcher: [], escuadron: [] };
-  // 1) Issues de GitHub (la forma fácil)
-  const [l, e] = await Promise.allSettled([noticiasDeIssues(config, 'launcher'), noticiasDeIssues(config, 'noticia')]);
-  if (l.status === 'fulfilled') resultado.launcher.push(...l.value);
-  if (e.status === 'fulfilled') resultado.escuadron.push(...e.value);
-  // 2) news.json (opcional, por si alguien prefiere editar el archivo)
+  const resultado = { launcher: [], escuadron: [], fallo: false };
+  try {
+    const issues = await issuesAbiertas(config);
+    resultado.launcher.push(...convertirIssues(conEtiqueta(issues, 'launcher')));
+    resultado.escuadron.push(...convertirIssues(conEtiqueta(issues, 'noticia')));
+  } catch {
+    resultado.fallo = true;
+  }
   try {
     const datos = await leerJson(`${urlBase(config)}/news.json`);
     resultado.launcher.push(...limpiarNoticias(datos?.launcher));
