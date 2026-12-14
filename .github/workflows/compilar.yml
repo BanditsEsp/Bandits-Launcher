@@ -6,7 +6,7 @@ name: Compilar launcher
 on:
   push:
     branches: [main]
-    paths: ['package.json']
+    paths: ['package.json', '.github/workflows/compilar.yml']
   workflow_dispatch:
 
 permissions:
@@ -23,6 +23,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Crear la etiqueta de versión (v1.0.0, v1.0.1…)
+        shell: bash
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          if git ls-remote --exit-code --tags origin "refs/tags/$V" >/dev/null; then
+            echo "La etiqueta $V ya existe"
+          else
+            git tag "$V" && git push origin "$V"
+          fi
       - run: npx electron-builder --win nsis --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
