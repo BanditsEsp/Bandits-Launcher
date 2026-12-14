@@ -22,7 +22,7 @@ Todo vive en un único repositorio público: **github.com/catalindenesalin-gif/B
 - **Issues** con etiqueta `noticia` o `launcher`: las noticias.
 - **Releases**: los instaladores del launcher (`v1.0.0`, `v1.0.1`…) y una pre-release llamada `skins` con los zips de las skins.
 
-**Sacar el instalador:** crea una etiqueta de versión (`git tag v1.0.0 && git push --tags`, o desde GitHub: Releases → Draft a new release → tag `v1.0.0`). GitHub Actions compila `Bandits Launcher Setup 1.0.0.exe` y lo deja en Releases (unos 5 minutos). Ese es el enlace que se reparte a los pilotos. Para una versión nueva, sube `version` en `package.json` y crea la etiqueta `v1.0.1`: los launchers instalados se actualizan solos.
+**Sacar una versión nueva del launcher:** en GitHub abre `package.json`, pulsa el lápiz ✏️, cambia `"version": "1.0.0"` por `"1.0.1"` y guarda (*Commit changes*). GitHub Actions fabrica `Bandits Launcher Setup 1.0.1.exe` y lo publica en Releases (unos 5–10 minutos). Los launchers instalados se actualizan solos. El enlace para repartir a pilotos nuevos es siempre la última release.
 
 ## Publicar o actualizar una skin
 

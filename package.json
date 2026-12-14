@@ -41,7 +41,8 @@
       {
         "provider": "github",
         "owner": "catalindenesalin-gif",
-        "repo": "Bandits-Launcher"
+        "repo": "Bandits-Launcher",
+        "releaseType": "release"
       }
     ],
     "executableName": "Bandits Launcher"

@@ -1,11 +1,12 @@
-# Compila el instalador de Windows y lo publica en Releases.
-# Se ejecuta al crear una etiqueta tipo v1.0.0 (git tag v1.0.0 && git push --tags).
-# Los launchers ya instalados se actualizan solos a la nueva versión.
+# Fabrica el instalador de Windows y lo publica en Releases.
+# Se ejecuta solo cuando cambia la versión en package.json (o a mano: pestaña Actions → Run workflow).
+# Los launchers instalados se actualizan solos a la nueva versión.
 name: Compilar launcher
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['package.json']
   workflow_dispatch:
 
 permissions:
