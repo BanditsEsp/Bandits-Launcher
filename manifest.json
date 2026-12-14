@@ -1,3 +1,17 @@
 {
-  "mods": []
+  "mods": [
+    {
+      "id": "bandits-prueba-launcher",
+      "nombre": "Bandits-Prueba-Launcher",
+      "tipo": "livery",
+      "avion": "F-16C_50",
+      "destino": "Liveries",
+      "version": "2026.12.14.1724",
+      "url": "https://github.com/catalindenesalin-gif/Bandits-Launcher/releases/download/skins/Bandits-Prueba-Launcher.zip",
+      "sha256": "35190ee52f3801e656070a5bbb17b6b3f73f9a36f5cbc0ac328e47de1cae3cb1",
+      "tamano": 340,
+      "descripcion": "",
+      "obligatorio": false
+    }
+  ]
 }
