@@ -26,17 +26,25 @@ Todo vive en un único repositorio público: **github.com/catalindenesalin-gif/B
 
 ## Añadir skins y mods (sin instalar nada)
 
-1. Prepara el **.zip** de una de estas dos formas:
-   - **Skin:** crea una carpeta con el nombre interno del avión (el mismo que en `Saved Games\DCS\Liveries`, p. ej. `F-16C_50`), mete dentro la carpeta de la skin y comprime **la carpeta del avión** (clic derecho → Comprimir en archivo ZIP). Puede llevar varias skins del mismo avión.
-   - **Mod o cualquier otra cosa:** el zip lleva las carpetas tal y como van en `Saved Games\DCS`: `Mods/…`, `Kneeboard/…`, `Scripts/…`, `Liveries/…`, `Missions/…`.
-2. En GitHub: **Releases → «Skins y mods» → Edit** (lápiz) → arrastra el zip abajo → **Update release**.
-3. En un par de minutos GitHub actualiza `manifest.json` solo y los launchers lo descargan al abrirse o al pulsar *Buscar novedades*.
+1. En GitHub: **Releases → «Skins y mods» → Edit** (lápiz) → arrastra el archivo (**.zip, .rar o .7z**, tal como venga) → espera a que termine de subir → **Update release**.
+2. En unos minutos GitHub lo abre, averigua qué es y de qué avión, y lo prepara para el launcher. Los launchers lo descargan al abrirse o al pulsar *Buscar novedades*.
 
-- **Actualizar** una skin: borra el zip viejo de la release y sube el nuevo con **el mismo nombre**.
-- **Quitar** una skin: borra su zip de la release (los launchers la quitan de DCS en unas horas, o al momento si en *Actions → Skins y mods* pulsas *Run workflow*).
-- **Nombre, descripción u obligatoria:** edita su bloque en `manifest.json` desde GitHub (lápiz ✏️). Esos cambios se respetan en las siguientes actualizaciones.
-- Si un zip no tiene la forma correcta, no se publica: el motivo aparece en *Actions → Skins y mods* → la última ejecución.
-- Tamaño máximo por zip: 2 GB.
+**Cómo sabe qué es:**
+- **Skin:** cualquier carpeta con `description.lua`. Vale la skin suelta, la carpeta de la skin o la carpeta del avión con la skin dentro. El avión lo saca de la carpeta (`F-16C_50`, `FA-18C_hornet`…) o, si no la hay, del `description.lua` (F/A-18C, F-16C, C-130J, F-14B, AV-8B).
+- **Mod:** el archivo trae las carpetas de `Saved Games\DCS` (`Mods/…`, `Kneeboard/…`, `Scripts/…`, `Missions/…`). La carpeta `Config` nunca se acepta.
+
+**Retoques (opcional), en `skins.json`** — por nombre de archivo de la release:
+```json
+{
+  "VFA-88.Angry.Badgers.CAG.zip": { "nombre": "VFA-88 CAG", "descripcion": "Skin del CAG", "obligatorio": true },
+  "Skin.rara.rar": { "avion": "AH-64D_BLK_II" }
+}
+```
+`avion` solo hace falta si GitHub no consigue adivinarlo (lo verás en *Actions → Skins y mods*).
+
+- **Actualizar:** borra el archivo viejo y sube el nuevo con **el mismo nombre**.
+- **Quitar:** borra el archivo de la release.
+- La release «Archivos del launcher (automático, no tocar)» la gestiona GitHub sola.
 
 ## Noticias y fotos de fondo
 

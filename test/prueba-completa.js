@@ -10,7 +10,7 @@ const archiver = require('archiver');
 const { GestorMods } = require('../src/core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = require('../src/core/repositorio');
 const { separarArgumentos } = require('../src/core/lanzador');
-const { deducirDestino } = require('../tools/generar-manifest');
+const { planificar } = require('../tools/generar-manifest');
 
 const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'prueba-launcher-'));
 const repo = path.join(raiz, 'repo-skins');
@@ -156,12 +156,23 @@ function publicar(version, extra = []) {
   assert.ok(!existe(path.join(datos, 'almacen', 'f-16c-escuadron-2026')));
   paso('skin retirada del repo → quitada de DCS y del disco');
 
-  assert.deepStrictEqual(deducirDestino(['F-16C_50/', 'F-16C_50/Bandits/description.lua', 'F-16C_50/Bandits/a.dds']), { destino: 'Liveries', tipo: 'livery', avion: 'F-16C_50' });
-  assert.deepStrictEqual(deducirDestino(['Liveries/FA-18C_hornet/X/description.lua']), { destino: '.', tipo: 'livery', avion: 'FA-18C_hornet' });
-  assert.strictEqual(deducirDestino(['Mods/aircraft/Algo/entry.lua', 'Kneeboard/F-16C_50/1.png']).tipo, 'mod');
-  assert.throws(() => deducirDestino(['Bandits/description.lua']), /carpeta del avión/);
-  assert.throws(() => deducirDestino(['Config/options.lua']), /no sé dónde/);
-  paso('GitHub deduce adónde va cada zip (y rechaza Config/)');
+  const caso = (nombre, archivos) => {
+    const d = fs.mkdtempSync(path.join(raiz, 'caso-'));
+    for (const [rel, txt] of Object.entries(archivos)) { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), txt); }
+    return planificar(d, nombre, {});
+  };
+  const hornet = '{"f18c1", DIFFUSE, "x", false};';
+  // Skin suelta sin carpetas (como VFA-88 CAG.zip): avión deducido del description.lua
+  assert.deepStrictEqual(caso('VFA-88.Angry.Badgers.CAG.zip', { 'description.lua': hornet, 'a.dds': 'x' }).copias, [{ origen: '', destino: 'Liveries/FA-18C_hornet/VFA-88 Angry Badgers CAG' }]);
+  // Carpeta de la skin sola (como los .rar)
+  assert.deepStrictEqual(caso('x.rar', { 'Iron Titans/description.lua': '{"C-130J_ext_01", DIFFUSE, "a", false};' }).copias, [{ origen: 'Iron Titans', destino: 'Liveries/C-130J-30/Iron Titans' }]);
+  // Carpeta del avión + skin
+  assert.strictEqual(caso('y.zip', { 'F-16C_50/Bandits/description.lua': 'livery = {}' }).copias[0].destino, 'Liveries/F-16C_50/Bandits');
+  // Estructura de Saved Games
+  assert.strictEqual(caso('m.zip', { 'Mods/aircraft/Algo/entry.lua': 'x', 'Kneeboard/F-16C_50/1.png': 'x' }).tipo, 'mod');
+  assert.throws(() => caso('c.zip', { 'Config/options.lua': 'x' }), /Config/);
+  assert.throws(() => caso('s.zip', { 'Bandits/description.lua': 'livery = {}' }), /no sé de qué avión/);
+  paso('GitHub deduce el avión y ordena skins sueltas, carpetas y mods (y rechaza Config/)');
 
   // Zip con estructura de Saved Games (destino ".")
   const zipRaiz = path.join(repo, '_zips', 'raiz.zip');
