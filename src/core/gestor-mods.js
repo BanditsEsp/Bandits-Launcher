@@ -58,6 +58,13 @@ class GestorMods {
     return this.estado.mods[id];
   }
 
+  // ¿El piloto ya ha dicho sí o no a este mod? (las instalaciones de antes de esta función cuentan como decididas)
+  decidido(id) {
+    const e = this.estado.mods[id];
+    if (!e) return false;
+    return 'decidido' in e ? Boolean(e.decidido) : true;
+  }
+
   // ---------- Descarga ----------
 
   async descargar(mod, onProgreso = () => {}) {
@@ -213,9 +220,10 @@ class GestorMods {
     }
 
     for (const mod of mods) {
-      const e = (this.estado.mods[mod.id] ||= { seleccionado: true, activo: false, version: null });
+      // Lo nuevo queda pendiente hasta que el piloto lo acepte (salvo lo obligatorio).
+      const e = (this.estado.mods[mod.id] ||= { seleccionado: false, decidido: false, activo: false, version: null });
       e.destino = mod.destino;
-      if (mod.obligatorio) e.seleccionado = true;
+      if (mod.obligatorio) { e.seleccionado = true; e.decidido = true; }
       const enAlmacen = e.version && (await existe(this.carpetaAlmacen(mod.id, e.version)));
       if (!e.seleccionado || (enAlmacen && e.version === mod.version)) continue;
 
@@ -246,9 +254,10 @@ class GestorMods {
   }
 
   async seleccionar(id, valor) {
-    const e = this.entrada(id);
-    if (!e) return;
+    // Si el mod es nuevo todavía no tiene entrada: se crea (sincronizar rellenará el resto).
+    const e = (this.estado.mods[id] ||= { activo: false, version: null });
     e.seleccionado = Boolean(valor);
+    e.decidido = true;
     await this.guardar();
   }
 

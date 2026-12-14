@@ -45,6 +45,7 @@ Todo vive en un único repositorio público: **github.com/catalindenesalin-gif/B
 - **Actualizar:** borra el archivo viejo y sube el nuevo con **el mismo nombre**.
 - **Quitar:** borra el archivo de la release.
 - La release «Archivos del launcher (automático, no tocar)» la gestiona GitHub sola.
+- **Cada piloto decide:** lo nuevo le aparece como «Nueva» con *Instalar* / *No, gracias* y no se descarga hasta que lo acepta. Las actualizaciones de lo que ya aceptó bajan solas. Lo marcado `"obligatorio": true` en `skins.json` se instala sin preguntar.
 
 ## Noticias y fotos de fondo
 

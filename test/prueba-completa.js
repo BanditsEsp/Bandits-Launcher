@@ -31,7 +31,7 @@ const existe = (p) => fs.existsSync(p);
 function publicar(version, extra = []) {
   execFileSync('node', [path.join(__dirname, '..', 'tools', 'publicar.js'),
     '--repo-local', repo, '--carpeta', skin, '--destino', 'Liveries/F-16C_50',
-    '--nombre', 'F-16C Escuadrón 2026', '--avion', 'F-16C', '--version', version, '--obligatorio', ...extra], { stdio: 'pipe' });
+    '--nombre', 'F-16C Escuadrón 2026', '--avion', 'F-16C', '--version', version, ...extra], { stdio: 'pipe' });
 }
 
 (async () => {
@@ -82,6 +82,12 @@ function publicar(version, extra = []) {
 
   const g = new GestorMods({ dirDatos: datos });
   await g.cargar();
+  // Lo nuevo no se descarga hasta que el piloto lo acepta
+  await g.sincronizar(manifest.mods, { savedGames: saved });
+  assert.ok(!g.decidido('f-16c-escuadron-2026'));
+  assert.ok(!existe(path.join(datos, 'almacen', 'f-16c-escuadron-2026')), 'no descarga sin aceptar');
+  paso('skin nueva: queda pendiente y no se descarga sola');
+  await g.seleccionar('f-16c-escuadron-2026', true);
   const progresos = [];
   const r1 = await g.sincronizar(manifest.mods, { savedGames: saved, onProgreso: (p) => progresos.push(p) });
   assert.deepStrictEqual(r1.errores, []);
@@ -130,6 +136,7 @@ function publicar(version, extra = []) {
   console.log('Seguridad');
   const malo = { ...manifest.mods[0], id: 'dañado', version: '9', sha256: 'a'.repeat(64) };
   malo.id = 'danado';
+  await g.seleccionar('danado', true);
   const r3 = await g.sincronizar([...manifest.mods, malo], { savedGames: saved });
   assert.ok(r3.errores[0].includes('dañado'));
   paso('rechaza descargas con sha256 incorrecto');
@@ -146,6 +153,7 @@ function publicar(version, extra = []) {
   // archiver limpia los "../", así que el zip malicioso se fabrica con Python.
   const py = ['python3', 'python'].find((c) => { try { execFileSync(c, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } });
   execFileSync(py, ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],"w"); z.writestr("../../fuera.txt","x"); z.close()', zipMalo]);
+  await g.seleccionar('zipslip', true);
   const r4 = await g.sincronizar([...manifest.mods, { ...manifest.mods[0], id: 'zipslip', url: `${base}/releases/malo.zip`, sha256: null }], { savedGames: saved });
   assert.strictEqual(r4.errores.length, 1);
   assert.ok(!existe(path.join(datos, 'fuera.txt')) && !existe(path.join(datos, 'almacen', 'fuera.txt')));
@@ -180,6 +188,7 @@ function publicar(version, extra = []) {
   execFileSync(['python3', 'python'].find((c) => { try { execFileSync(c, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } }),
     ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],"w"); z.writestr("Kneeboard/F-16C_50/01.png","x"); z.close()', zipRaiz]);
   const modRaiz = { ...manifest.mods[0], id: 'kneeboard', tipo: 'mod', destino: '.', url: `${base}/releases/raiz.zip`, sha256: null, version: '1' };
+  await g.seleccionar('kneeboard', true);
   await g.sincronizar([modRaiz], { savedGames: saved });
   await g.aplicarSeleccion(saved);
   assert.ok(existe(path.join(saved, 'Kneeboard', 'F-16C_50', '01.png')));

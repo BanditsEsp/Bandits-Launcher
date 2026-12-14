@@ -116,11 +116,17 @@ function etiquetaMod(m) {
   const p = progresoPorMod[m.id];
   if (p?.fase === 'error') return ['Error', 'error'];
   if (p && p.fase !== 'listo') return [p.fase === 'descomprimiendo' ? 'Descomprimiendo…' : 'Descargando…', 'pendiente'];
-  if (!m.seleccionado) return ['Desactivado', ''];
+  if (!m.seleccionado) return ['No instalada', ''];
   if (!m.versionLocal) return ['Sin descargar', 'pendiente'];
   if (!m.alDia) return ['Actualización', 'pendiente'];
   if (m.activo) return ['Activo en DCS', 'activo'];
   return [estado.ajustes.modoSesion ? 'Listo (al lanzar)' : 'Listo', 'listo'];
+}
+
+function detalleMod(m) {
+  const fecha = m.actualizado ? new Date(m.actualizado) : null;
+  const cuando = fecha && !isNaN(fecha) ? `actualizada el ${fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : `v${m.version}`;
+  return [m.avion, cuando, tamano(m.tamano), m.obligatorio ? 'obligatorio' : ''].filter(Boolean).join(' · ');
 }
 
 function pintarLista(contenedor, mods, vacio) {
@@ -129,38 +135,76 @@ function pintarLista(contenedor, mods, vacio) {
     contenedor.appendChild(el('div', 'lista-vacia', estado.sinConexion ? 'Sin conexión con el repositorio del escuadrón.' : vacio));
     return;
   }
-  for (const m of mods) {
-    const fila = el('div', `mod${m.activo ? ' activo' : ''}`);
-    const inter = el('label', 'interruptor');
-    const chk = document.createElement('input');
-    chk.type = 'checkbox';
-    chk.checked = m.seleccionado;
-    chk.disabled = m.obligatorio || ocupado || estado.dcsAbierto;
-    chk.title = m.obligatorio ? 'Obligatorio para el escuadrón' : '';
-    chk.addEventListener('change', () => accion(() => launcher.seleccionar(m.id, chk.checked)));
-    inter.append(chk, el('span'));
-
+  // Primero lo nuevo (pendiente de aceptar), luego el resto.
+  const ordenados = [...mods.filter((m) => m.pendiente), ...mods.filter((m) => !m.pendiente)];
+  for (const m of ordenados) {
+    const fila = el('div', `mod${m.activo ? ' activo' : ''}${m.pendiente ? ' nuevo' : ''}`);
     const info = el('div');
-    info.appendChild(el('div', 'mod-nombre', m.nombre));
-    const fecha = m.actualizado ? new Date(m.actualizado) : null;
-    const cuando = fecha && !isNaN(fecha) ? `actualizada el ${fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : `v${m.version}`;
-    const partes = [m.avion, cuando, tamano(m.tamano), m.obligatorio ? 'obligatorio' : ''].filter(Boolean);
-    info.appendChild(el('div', 'mod-detalle', partes.join(' · ')));
+    const nombre = el('div', 'mod-nombre', m.nombre);
+    if (m.pendiente) nombre.prepend(el('span', 'insignia-nuevo', 'Nueva'));
+    info.appendChild(nombre);
+    info.appendChild(el('div', 'mod-detalle', detalleMod(m)));
     if (m.descripcion) info.appendChild(el('div', 'mod-desc', m.descripcion));
 
-    const [txt, clase] = etiquetaMod(m);
-    fila.append(inter, info, el('span', `etiqueta ${clase}`, txt));
+    if (m.pendiente) {
+      // El piloto decide: instalar o no
+      const acciones = el('div', 'mod-acciones');
+      const si = el('button', 'btn-primario', 'Instalar');
+      const no = el('button', 'btn-texto', 'No, gracias');
+      si.disabled = no.disabled = ocupado || estado.dcsAbierto;
+      si.addEventListener('click', () => accion(() => launcher.seleccionar(m.id, true), `Instalando ${m.nombre}…`));
+      no.addEventListener('click', () => accion(() => launcher.seleccionar(m.id, false)));
+      acciones.append(no, si);
+      fila.classList.add('sin-interruptor');
+      fila.append(info, acciones);
+    } else {
+      const inter = el('label', 'interruptor');
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = m.seleccionado;
+      chk.disabled = m.obligatorio || ocupado || estado.dcsAbierto;
+      chk.title = m.obligatorio ? 'Obligatorio para el escuadrón' : '';
+      chk.addEventListener('change', () => accion(() => launcher.seleccionar(m.id, chk.checked)));
+      inter.append(chk, el('span'));
+      const [txt, clase] = etiquetaMod(m);
+      fila.append(inter, info, el('span', `etiqueta ${clase}`, txt));
+    }
     contenedor.appendChild(fila);
   }
 }
 
+// Acepta de golpe todo lo nuevo de una lista.
+async function instalarTodoNuevo(tipo) {
+  const nuevos = estado.mods.filter((m) => m.pendiente && (tipo === 'mod' ? m.tipo === 'mod' : m.tipo !== 'mod'));
+  for (const m of nuevos) await launcher.seleccionar(m.id, true);
+  return launcher.estado();
+}
+
 function pintarMods() {
-  pintarLista($('lista-skins'), estado.mods.filter((m) => m.tipo !== 'mod'), 'El escuadrón todavía no ha publicado skins.');
-  pintarLista($('lista-mods'), estado.mods.filter((m) => m.tipo === 'mod'), 'El escuadrón todavía no ha publicado mods.');
+  const skins = estado.mods.filter((m) => m.tipo !== 'mod');
+  const mods = estado.mods.filter((m) => m.tipo === 'mod');
+  pintarLista($('lista-skins'), skins, 'El escuadrón todavía no ha publicado skins.');
+  pintarLista($('lista-mods'), mods, 'El escuadrón todavía no ha publicado mods.');
   const nota = estado.ajustes.modoSesion
     ? 'Se activan al lanzar DCS desde aquí y se quitan al cerrarlo.'
     : 'Los activados se quedan instalados en Saved Games\\DCS.';
   for (const n of $$('.nota-modo')) n.textContent = nota;
+
+  // Avisos de novedades: botón "Instalar todo lo nuevo", puntos en la barra lateral y aviso en Inicio
+  const nSkins = skins.filter((m) => m.pendiente).length;
+  const nMods = mods.filter((m) => m.pendiente).length;
+  for (const [vista, n] of [['skins', nSkins], ['mods', nMods]]) {
+    document.querySelector(`.rail-btn[data-vista="${vista}"]`).classList.toggle('con-aviso', n > 0);
+    const b = document.querySelector(`#vista-${vista} .btn-instalar-nuevo`);
+    b.classList.toggle('oculto-total', n < 2);
+    b.textContent = `Instalar las ${n} nuevas`;
+    b.disabled = ocupado || estado.dcsAbierto;
+  }
+  const total = nSkins + nMods;
+  const aviso = $('aviso-hangar');
+  aviso.classList.toggle('oculto-total', total === 0);
+  $('aviso-hangar-texto').textContent = total === 1 ? '1 novedad en el hangar · Ver' : `${total} novedades en el hangar · Ver`;
+  aviso.onclick = () => irA(nSkins ? 'skins' : 'mods');
 }
 
 // ---------- Actualización del launcher ----------
@@ -266,6 +310,9 @@ for (const b of $$('.btn-refrescar')) {
     const r = await launcher.refrescar();
     return r.mods.some((m) => m.seleccionado && !m.alDia) ? launcher.sincronizar() : r;
   }, 'Buscando novedades…'));
+}
+for (const b of $$('.btn-instalar-nuevo')) {
+  b.addEventListener('click', () => accion(() => instalarTodoNuevo(b.closest('#vista-mods') ? 'mod' : 'livery'), 'Instalando novedades…'));
 }
 for (const b of $$('.btn-actualizar')) b.addEventListener('click', () => accion(() => launcher.sincronizar(), 'Actualizando…'));
 $('btn-lanzar').addEventListener('click', () => accion(() => launcher.lanzar(), 'Preparando mods…'));

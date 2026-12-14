@@ -73,9 +73,11 @@ function urlsDeRecursos() {
 function estadoParaInterfaz(extra = {}) {
   const mods = manifest.mods.map((m) => {
     const e = gestor.entrada(m.id) || {};
+    const decidido = m.obligatorio || gestor.decidido(m.id);
     return {
       ...m,
-      seleccionado: m.obligatorio || e.seleccionado !== false,
+      pendiente: !decidido, // nuevo: esperando a que el piloto lo acepte
+      seleccionado: m.obligatorio || (decidido && e.seleccionado !== false),
       activo: Boolean(e.activo),
       versionLocal: e.version || null,
       alDia: e.version === m.version,
@@ -372,10 +374,11 @@ if (!app.requestSingleInstanceLock()) {
     registrarIpc();
     crearVentana();
     // Las noticias nuevas aparecen solas aunque el launcher esté abierto (cada 10 minutos).
-    setInterval(async () => {
-      noticias = await obtenerNoticias(config);
+    // Noticias y skins/mods nuevos aparecen solos aunque el launcher esté abierto (cada 10 minutos).
+    setInterval(() => enCola(async () => {
+      await refrescarRepositorio();
       enviar('estado', estadoParaInterfaz());
-    }, 10 * 60 * 1000);
+    }), 10 * 60 * 1000);
 
     configurarActualizador();
   });
