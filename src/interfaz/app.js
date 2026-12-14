@@ -114,6 +114,7 @@ function etiquetaMod(m) {
   if (p?.fase === 'error') return ['Error', 'error'];
   if (p && p.fase !== 'listo') return [p.fase === 'descomprimiendo' ? 'Descomprimiendo…' : 'Descargando…', 'pendiente'];
   if (!m.seleccionado) return ['No instalada', ''];
+  if (m.tipo === 'instalador') return m.versionLocal ? (m.alDia ? ['Descargado', 'listo'] : ['Actualización', 'pendiente']) : ['Sin descargar', 'pendiente'];
   if (!m.versionLocal) return ['Sin descargar', 'pendiente'];
   if (!m.alDia) return ['Actualización', 'pendiente'];
   if (m.activo) return ['Activo en DCS', 'activo'];
@@ -162,21 +163,30 @@ function pintarLista(contenedor, mods, vacio) {
       chk.addEventListener('change', () => accion(() => launcher.seleccionar(m.id, chk.checked)));
       inter.append(chk, el('span'));
       const [txt, clase] = etiquetaMod(m);
-      fila.append(inter, info, el('span', `etiqueta ${clase}`, txt));
+      if (m.tipo === 'instalador' && m.seleccionado && m.versionLocal && m.alDia && !progresoPorMod[m.id]) {
+        const abrir = el('button', 'btn-primario', 'Abrir instalador');
+        abrir.disabled = ocupado || estado.dcsAbierto;
+        abrir.addEventListener('click', async () => {
+          try { await launcher.abrirInstalador(m.id); } catch (err) { avisar(limpiarError(err)); }
+        });
+        fila.append(inter, info, abrir);
+      } else {
+        fila.append(inter, info, el('span', `etiqueta ${clase}`, txt));
+      }
     }
     contenedor.appendChild(fila);
   }
 }
 
 async function instalarTodoNuevo(tipo) {
-  const nuevos = estado.mods.filter((m) => m.pendiente && (tipo === 'mod' ? m.tipo === 'mod' : m.tipo !== 'mod'));
+  const nuevos = estado.mods.filter((m) => m.pendiente && (tipo === 'mod' ? m.tipo !== 'livery' : m.tipo === 'livery'));
   for (const m of nuevos) await launcher.seleccionar(m.id, true);
   return launcher.estado();
 }
 
 function pintarMods() {
-  const skins = estado.mods.filter((m) => m.tipo !== 'mod');
-  const mods = estado.mods.filter((m) => m.tipo === 'mod');
+  const skins = estado.mods.filter((m) => m.tipo === 'livery');
+  const mods = estado.mods.filter((m) => m.tipo !== 'livery');
   pintarLista($('lista-skins'), skins, 'No hay skins');
   pintarLista($('lista-mods'), mods, 'No hay mods');
 

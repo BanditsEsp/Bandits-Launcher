@@ -1,0 +1,16 @@
+[
+  {
+    "github": "NettoZer0/AH-6L",
+    "archivo": "AH-6L-*.zip",
+    "nombre": "AH-6L Little Bird",
+    "descripcion": "Mod de NettoZer0"
+  },
+  {
+    "github": "Jonitane/F16V-PoBit-Downloads",
+    "archivo": "POBIT_F16V-*.zip",
+    "nombre": "F-16V PoBit",
+    "tipo": "instalador",
+    "ejecutable": "F16V-PoBit/F16V-PoBit.exe",
+    "descripcion": "Se instala con su propio programa"
+  }
+]

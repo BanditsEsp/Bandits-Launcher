@@ -112,7 +112,7 @@ class GestorMods {
   async activar(id, savedGames) {
     const e = this.entrada(id);
     if (!e || !e.version) throw new Error(`El mod ${id} no está descargado`);
-    if (e.activo) return;
+    if (e.activo || e.tipo === 'instalador') return;
     const origen = this.carpetaAlmacen(id, e.version);
     const raizDestino = path.join(savedGames, e.destino);
     const archivos = await listarArchivos(origen);
@@ -204,6 +204,7 @@ class GestorMods {
     for (const mod of mods) {
       const e = (this.estado.mods[mod.id] ||= { seleccionado: false, decidido: false, activo: false, version: null });
       e.destino = mod.destino;
+      e.tipo = mod.tipo;
       if (mod.obligatorio) { e.seleccionado = true; e.decidido = true; }
       const enAlmacen = e.version && (await existe(this.carpetaAlmacen(mod.id, e.version)));
       if (!e.seleccionado || (enAlmacen && e.version === mod.version)) continue;

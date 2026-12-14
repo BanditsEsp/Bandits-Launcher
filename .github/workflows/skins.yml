@@ -5,7 +5,7 @@ on:
     types: [published, edited, created]
   push:
     branches: [main]
-    paths: ['subir-skins/**', 'skins.json', 'tools/**', '.github/workflows/skins.yml']
+    paths: ['subir-skins/**', 'skins.json', 'fuentes.json', 'tools/**', '.github/workflows/skins.yml']
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:

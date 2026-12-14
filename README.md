@@ -22,6 +22,17 @@ Subir el archivo (.zip, .rar o .7z) a la release **Skins y mods**. Si no se reco
 }
 ```
 
+## Mods de otros repositorios
+
+En `fuentes.json`. Se usa la última release de cada repositorio y se actualiza solo:
+
+```json
+[
+  { "github": "usuario/repo", "archivo": "Nombre-*.zip", "nombre": "Nombre" },
+  { "github": "usuario/repo", "archivo": "Pack-*.zip", "nombre": "Nombre", "tipo": "instalador", "ejecutable": "Carpeta/Instalador.exe" }
+]
+```
+
 ## Noticias
 
 Issues con la etiqueta `noticia` (abajo) o `launcher` (arriba).

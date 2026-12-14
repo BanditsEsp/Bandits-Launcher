@@ -323,6 +323,17 @@ function registrarIpc() {
     if (url === config.web || enlaces.some((e) => e.url === url)) return shell.openExternal(url);
   });
 
+  ipcMain.handle('abrir-instalador', async (_e, id) => {
+    if (dcsAbierto || (await dcsEnEjecucion())) throw new Error('Cierra DCS antes de abrir el instalador.');
+    const mod = manifest.mods.find((m) => m.id === id && m.tipo === 'instalador');
+    const e = gestor.entrada(id);
+    if (!mod || !mod.ejecutable || !e?.version) throw new Error('Primero descárgalo.');
+    const exe = path.join(gestor.carpetaAlmacen(id, e.version), ...mod.ejecutable.split('/'));
+    if (!fs.existsSync(exe)) throw new Error('No se encuentra el instalador. Prueba a descargarlo de nuevo.');
+    const error = await shell.openPath(exe);
+    if (error) throw new Error(error);
+  });
+
   ipcMain.handle('abrir-carpeta', (_e, cual) => {
     const destino = cual === 'almacen' ? gestor.almacen : ajustes.savedGames;
     return shell.openPath(destino);

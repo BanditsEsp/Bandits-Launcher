@@ -13,6 +13,7 @@ const RAIZ = path.join(__dirname, '..');
 const BANDEJA = path.join(RAIZ, 'subir-skins');
 const ARCHIVO_MANIFEST = path.join(RAIZ, 'manifest.json');
 const ARCHIVO_CONFIG = path.join(RAIZ, 'skins.json');
+const ARCHIVO_FUENTES = path.join(RAIZ, 'fuentes.json');
 const TAG_ORIGEN = 'skins';
 const TAG_LAUNCHER = 'skins-launcher';
 const EXTENSIONES = /\.(zip|rar|7z)$/i;
@@ -217,6 +218,66 @@ function fabricarZip(dirExtraido, plan, zipSalida) {
   fs.rmSync(montaje, { recursive: true, force: true });
 }
 
+function coincide(nombre, patron) {
+  const re = new RegExp(`^${patron.split('*').map((t) => t.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i');
+  return re.test(nombre);
+}
+
+function listarArchivo(archivo) {
+  return execFileSync('7z', ['l', '-ba', '-slt', archivo], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+    .split('\n').filter((l) => l.startsWith('Path = ')).map((l) => l.slice(7).replace(/\\/g, '/'));
+}
+
+async function procesarExterno(f, launcher, id, previo) {
+  if (!f.github || !/^[\w.-]+\/[\w.-]+$/.test(f.github)) throw new Error('falta "github" (usuario/repositorio)');
+  const rel = await api(`/repos/${f.github}/releases/latest`);
+  if (!rel) throw new Error(`no hay releases en ${f.github}`);
+  const asset = rel.assets.find((a) => (f.archivo ? coincide(a.name, f.archivo) : EXTENSIONES.test(a.name)));
+  if (!asset) throw new Error(`no hay ningún ${f.archivo || 'zip'} en la última release de ${f.github}`);
+  const origenTxt = `${f.github}/${asset.name}`;
+  const base = { version: rel.tag_name, actualizado: rel.published_at || asset.updated_at, origen: origenTxt };
+  if (previo && previo.version === base.version && previo.origen === origenTxt && previo.sha256
+    && (previo.url === asset.browser_download_url || launcher.assets.some((a) => a.name === `${id}.zip`))) {
+    return { ...base, tipo: previo.tipo, aviones: previo.avionCarpeta ? previo.avionCarpeta.split(', ') : [], url: previo.url, sha256: previo.sha256, tamano: previo.tamano, destino: previo.destino, ejecutable: previo.ejecutable };
+  }
+
+  anota(`Descargando ${origenTxt} (${(asset.size / 1048576).toFixed(0)} MB)…`);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'externo-'));
+  try {
+    const archivo = path.join(tmp, asset.name);
+    const res = await fetch(asset.browser_download_url);
+    if (!res.ok) throw new Error(`no se pudo descargar (HTTP ${res.status})`);
+    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(archivo));
+    const directo = { ...base, url: asset.browser_download_url, sha256: sha256(archivo), tamano: fs.statSync(archivo).size };
+
+    if (f.tipo === 'instalador') {
+      const exe = String(f.ejecutable || '').replace(/\\/g, '/');
+      if (!/\.exe$/i.test(exe) || exe.includes('..') || exe.startsWith('/')) throw new Error('falta "ejecutable" (ruta del .exe dentro del zip)');
+      if (!/\.zip$/i.test(asset.name)) throw new Error('los instaladores tienen que venir en .zip');
+      if (!listarArchivo(archivo).includes(exe)) throw new Error(`no se encuentra ${exe} dentro del zip`);
+      return { ...directo, tipo: 'instalador', aviones: [], destino: '.', ejecutable: exe };
+    }
+
+    const extraido = path.join(tmp, 'x');
+    execFileSync('7z', ['x', '-y', '-p-', `-o${extraido}`, archivo], { stdio: 'ignore' });
+    const plan = planificar(extraido, asset.name, f);
+    const c = plan.copias[0];
+    const archivos = listar(extraido);
+    if (/\.zip$/i.test(asset.name) && plan.copias.length === 1) {
+      if (c.origen === '' && c.destino === '') return { ...directo, tipo: plan.tipo, aviones: plan.aviones, destino: '.' };
+      if (c.origen && !c.origen.includes('/') && c.destino.endsWith(`/${c.origen}`) && archivos.every((a) => a.startsWith(`${c.origen}/`))) {
+        return { ...directo, tipo: plan.tipo, aviones: plan.aviones, destino: c.destino.slice(0, -(c.origen.length + 1)) };
+      }
+    }
+    const zip = path.join(tmp, `${id}.zip`);
+    fabricarZip(extraido, plan, zip);
+    const subido = await subirAsset(launcher, zip, `${id}.zip`);
+    return { ...base, tipo: plan.tipo, aviones: plan.aviones, destino: '.', url: subido.browser_download_url, sha256: sha256(zip), tamano: fs.statSync(zip).size };
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 async function procesar(asset, config, releaseLauncher, id) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skin-'));
   try {
@@ -260,7 +321,7 @@ async function main() {
 
   const config = fs.existsSync(ARCHIVO_CONFIG) ? JSON.parse(fs.readFileSync(ARCHIVO_CONFIG, 'utf8')) : {};
   const anterior = fs.existsSync(ARCHIVO_MANIFEST) ? JSON.parse(fs.readFileSync(ARCHIVO_MANIFEST, 'utf8')) : { mods: [] };
-  const previos = new Map((anterior.mods || []).map((m) => [m.id, m]));
+  const previos = new Map([...(anterior.mods || []), ...(anterior.instaladores || [])].map((m) => [m.id, m]));
   const mods = [];
   const usados = new Set();
 
@@ -307,6 +368,39 @@ async function main() {
     });
   }
 
+  const fuentes = fs.existsSync(ARCHIVO_FUENTES) ? JSON.parse(fs.readFileSync(ARCHIVO_FUENTES, 'utf8')) : [];
+  for (const f of fuentes) {
+    let id = slug(f.nombre || f.github || 'externo');
+    while (usados.has(id)) id += '-2';
+    usados.add(id);
+    try {
+      const d = await procesarExterno(f, launcher, id, previos.get(id));
+      if (d.version !== previos.get(id)?.version) anota(`✔ ${f.github}: ${d.version}`);
+      mods.push({
+        id,
+        nombre: f.nombre || f.github,
+        tipo: d.tipo,
+        avion: d.aviones.map((a) => AVIONES[a] || a).join(', '),
+        avionCarpeta: d.aviones.join(', '),
+        destino: d.destino,
+        version: d.version,
+        actualizado: d.actualizado,
+        origen: d.origen,
+        url: d.url,
+        sha256: d.sha256,
+        tamano: d.tamano,
+        descripcion: f.descripcion || '',
+        obligatorio: Boolean(f.obligatorio),
+        ...(d.ejecutable ? { ejecutable: d.ejecutable } : {}),
+      });
+    } catch (err) {
+      anota(`✖ ${f.github || f.nombre}: ${err.message}`);
+      fallos.push(`- **${f.github || f.nombre}**: ${err.message}.`);
+      const previo = previos.get(id);
+      if (previo) mods.push(previo);
+    }
+  }
+
   for (const a of launcher.assets) {
     if (!mods.some((m) => `${m.id}.zip` === a.name)) {
       await api(`/repos/${REPO}/releases/assets/${a.id}`, { method: 'DELETE' });
@@ -315,8 +409,10 @@ async function main() {
   }
 
   mods.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  fs.writeFileSync(ARCHIVO_MANIFEST, JSON.stringify({ mods }, null, 2) + '\n');
-  anota(`manifest.json: ${mods.length} skin(s)/mod(s) publicados.`);
+  const instaladores = mods.filter((m) => m.tipo === 'instalador');
+  const normales = mods.filter((m) => m.tipo !== 'instalador');
+  fs.writeFileSync(ARCHIVO_MANIFEST, JSON.stringify({ mods: normales, instaladores }, null, 2) + '\n');
+  anota(`manifest.json: ${normales.length} skin(s)/mod(s) y ${instaladores.length} instalador(es).`);
   await avisarFallos();
   if (process.env.GITHUB_STEP_SUMMARY) {
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Skins y mods\n\n${resumen.map((l) => `- ${l}`).join('\n')}\n`);
@@ -348,4 +444,4 @@ if (require.main === module) {
   main().catch((err) => { console.error(err); process.exit(1); });
 }
 
-module.exports = { planificar, adivinarAvion, slug, nombreBonito };
+module.exports = { planificar, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide };

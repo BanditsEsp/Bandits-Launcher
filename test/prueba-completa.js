@@ -193,6 +193,18 @@ function publicar(version, extra = []) {
   await g.sincronizar([], { savedGames: saved });
   paso('mods con la estructura de Saved Games se instalan y se quitan');
 
+  const inst = { ...modRaiz, id: 'pobit', tipo: 'instalador', ejecutable: 'F16V-PoBit/F16V-PoBit.exe' };
+  assert.strictEqual(validarManifest({ mods: [{ ...inst, ejecutable: '../malo.exe' }] }).mods.length, 0);
+  assert.strictEqual(validarManifest({ mods: [inst] }).mods[0].ejecutable, 'F16V-PoBit/F16V-PoBit.exe');
+  await g.seleccionar('pobit', true);
+  await g.sincronizar([inst], { savedGames: saved });
+  await g.aplicarSeleccion(saved);
+  assert.ok(existe(g.carpetaAlmacen('pobit', inst.version)), 'se descarga');
+  assert.ok(!existe(path.join(saved, 'Kneeboard')), 'pero no se copia a Saved Games');
+  assert.strictEqual(g.entrada('pobit').activo, false);
+  await g.sincronizar([], { savedGames: saved });
+  paso('instaladores externos: se descargan pero nunca se instalan solos');
+
   const optOriginal = fs.readFileSync(path.join(__dirname, 'fixtures', 'options.lua'), 'utf8');
   const vg = opcionesDcs.leerTexto(optOriginal);
   assert.strictEqual(vg.textures, 2); assert.strictEqual(vg.shadows, 4); assert.strictEqual(vg.visibRange, 'High');

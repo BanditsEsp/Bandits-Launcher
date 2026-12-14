@@ -38,7 +38,7 @@ function destinoValido(destino) {
 
 function validarManifest(datos) {
   const errores = [];
-  const mods = Array.isArray(datos?.mods) ? datos.mods : [];
+  const mods = [...(Array.isArray(datos?.mods) ? datos.mods : []), ...(Array.isArray(datos?.instaladores) ? datos.instaladores : [])];
   const vistos = new Set();
   const validos = [];
   for (const m of mods) {
@@ -48,11 +48,13 @@ function validarManifest(datos) {
     if (!destinoValido(m.destino)) { errores.push(`${m.id}: destino inválido`); continue; }
     if (typeof m.url !== 'string' || !/^https?:\/\//.test(m.url)) { errores.push(`${m.id}: url inválida`); continue; }
     if (!m.version) { errores.push(`${m.id}: falta version`); continue; }
+    if (m.tipo === 'instalador' && !(typeof m.ejecutable === 'string' && /\.exe$/i.test(m.ejecutable) && !m.ejecutable.includes('..'))) { errores.push(`${m.id}: ejecutable no válido`); continue; }
     vistos.add(m.id);
     validos.push({
       id: m.id,
       nombre: String(m.nombre || m.id),
-      tipo: m.tipo === 'mod' ? 'mod' : 'livery',
+      tipo: ['mod', 'instalador'].includes(m.tipo) ? m.tipo : 'livery',
+      ejecutable: m.tipo === 'instalador' && typeof m.ejecutable === 'string' && /\.exe$/i.test(m.ejecutable) && !m.ejecutable.includes('..') ? m.ejecutable.replace(/\\/g, '/') : null,
       avion: String(m.avion || ''),
       destino: m.destino.replace(/\\/g, '/'),
       version: String(m.version),
