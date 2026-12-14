@@ -26,7 +26,14 @@ function avisar(texto, tipo = 'error') {
   setTimeout(() => a.remove(), tipo === 'error' ? 9000 : 4000);
 }
 
+// El estado de abajo (texto + barra) solo se ve cuando hay algo que contar.
+function mostrarEstado(visible) {
+  $('texto-progreso').classList.toggle('oculto', !visible);
+  document.querySelector('.barra').classList.toggle('oculto', !visible);
+}
+
 function ponerProgreso(texto, fraccion = null) {
+  mostrarEstado(true);
   $('texto-progreso').textContent = texto;
   $('barra-relleno').style.width = fraccion == null ? '0' : `${Math.round(fraccion * 100)}%`;
 }
@@ -41,8 +48,7 @@ function irA(vista) {
 }
 for (const b of $$('.rail-btn[data-vista]')) b.addEventListener('click', () => irA(b.dataset.vista));
 $('rail-web').addEventListener('click', () => {
-  const web = (estado?.enlaces || [])[0];
-  if (web) launcher.abrirEnlace(web.url);
+  if (estado?.web) launcher.abrirEnlace(estado.web);
 });
 
 // ---------- Novedades del launcher (arriba) ----------
@@ -64,6 +70,10 @@ $('novedad-siguiente').addEventListener('click', () => { indiceNovedad++; pintar
 $('novedad-todas').addEventListener('click', () => abrirNoticias('Novedades del launcher', 'Todas las novedades', estado.noticias.launcher));
 
 // ---------- Noticias de Bandits (abajo) ----------
+// La rueda del ratón mueve las tarjetas de lado (sin barra de desplazamiento visible).
+$('lista-noticias').addEventListener('wheel', (e) => {
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); }
+}, { passive: false });
 function pintarNoticias() {
   const cont = $('lista-noticias');
   cont.replaceChildren();
@@ -153,8 +163,8 @@ function pintar() {
   $('lema').textContent = estado.lema;
   document.title = estado.nombreEscuadron;
   const chip = $('chip-conexion');
-  chip.textContent = estado.sinConexion ? 'Sin conexión' : 'Conectado';
-  chip.className = `chip ${estado.sinConexion ? 'mal' : 'ok'}`;
+  chip.textContent = 'Sin conexión';
+  chip.className = `chip mal${estado.sinConexion ? '' : ' oculto'}`;
   $('btn-lanzar').disabled = ocupado || estado.dcsAbierto;
   $('btn-lanzar-texto').textContent = estado.dcsAbierto ? 'DCS en marcha' : 'Lanzar DCS';
   for (const b of $$('.btn-actualizar')) b.disabled = ocupado || estado.dcsAbierto;
@@ -164,7 +174,9 @@ function pintar() {
   pintarMods();
   if (!ocupado) {
     const pendientes = estado.mods.filter((m) => m.seleccionado && !m.alDia).length;
-    ponerProgreso(estado.dcsAbierto ? 'DCS en marcha' : pendientes ? `${pendientes} pendiente(s) de descargar` : 'Todo al día', pendientes ? 0 : 1);
+    if (estado.dcsAbierto) ponerProgreso('DCS en marcha', null);
+    else if (pendientes) ponerProgreso(`${pendientes} pendiente(s) de descargar`, 0);
+    else mostrarEstado(false);
   }
 }
 
@@ -263,9 +275,6 @@ async function cargarIdentidad() {
     } catch { /* se queda con la fuente de respaldo */ }
   }));
 
-  if (r.emblema) {
-    try { $('emblema').src = URL.createObjectURL(new Blob([await launcher.recurso(r.emblema)])); } catch { /* logo.svg */ }
-  }
   iniciarFondos(r.fondos || []);
 }
 

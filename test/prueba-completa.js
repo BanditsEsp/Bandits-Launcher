@@ -10,6 +10,7 @@ const archiver = require('archiver');
 const { GestorMods } = require('../src/core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = require('../src/core/repositorio');
 const { separarArgumentos } = require('../src/core/lanzador');
+const { deducirDestino } = require('../tools/generar-manifest');
 
 const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'prueba-launcher-'));
 const repo = path.join(raiz, 'repo-skins');
@@ -154,6 +155,26 @@ function publicar(version, extra = []) {
   assert.ok(!existe(dirSkinDcs));
   assert.ok(!existe(path.join(datos, 'almacen', 'f-16c-escuadron-2026')));
   paso('skin retirada del repo → quitada de DCS y del disco');
+
+  assert.deepStrictEqual(deducirDestino(['F-16C_50/', 'F-16C_50/Bandits/description.lua', 'F-16C_50/Bandits/a.dds']), { destino: 'Liveries', tipo: 'livery', avion: 'F-16C_50' });
+  assert.deepStrictEqual(deducirDestino(['Liveries/FA-18C_hornet/X/description.lua']), { destino: '.', tipo: 'livery', avion: 'FA-18C_hornet' });
+  assert.strictEqual(deducirDestino(['Mods/aircraft/Algo/entry.lua', 'Kneeboard/F-16C_50/1.png']).tipo, 'mod');
+  assert.throws(() => deducirDestino(['Bandits/description.lua']), /carpeta del avión/);
+  assert.throws(() => deducirDestino(['Config/options.lua']), /no sé dónde/);
+  paso('GitHub deduce adónde va cada zip (y rechaza Config/)');
+
+  // Zip con estructura de Saved Games (destino ".")
+  const zipRaiz = path.join(repo, '_zips', 'raiz.zip');
+  execFileSync(['python3', 'python'].find((c) => { try { execFileSync(c, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } }),
+    ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],"w"); z.writestr("Kneeboard/F-16C_50/01.png","x"); z.close()', zipRaiz]);
+  const modRaiz = { ...manifest.mods[0], id: 'kneeboard', tipo: 'mod', destino: '.', url: `${base}/releases/raiz.zip`, sha256: null, version: '1' };
+  await g.sincronizar([modRaiz], { savedGames: saved });
+  await g.aplicarSeleccion(saved);
+  assert.ok(existe(path.join(saved, 'Kneeboard', 'F-16C_50', '01.png')));
+  await g.desactivarTodos();
+  assert.ok(!existe(path.join(saved, 'Kneeboard')));
+  await g.sincronizar([], { savedGames: saved });
+  paso('mods con la estructura de Saved Games se instalan y se quitan');
 
   assert.deepStrictEqual(separarArgumentos('--force_enable_VR --ruta "C:\\Mi carpeta"'), ['--force_enable_VR', '--ruta', 'C:\\Mi carpeta']);
   paso('argumentos de lanzamiento con comillas');

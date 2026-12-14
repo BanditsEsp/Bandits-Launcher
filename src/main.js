@@ -65,7 +65,7 @@ async function refrescarRepositorio() {
 
 function urlsDeRecursos() {
   const r = config.recursos || {};
-  return new Set([r.emblema, ...Object.values(r.fuentes || {}), ...fondos.map((f) => f.url)].filter(Boolean));
+  return new Set([...Object.values(r.fuentes || {}), ...fondos.map((f) => f.url)].filter(Boolean));
 }
 
 function estadoParaInterfaz(extra = {}) {
@@ -82,6 +82,7 @@ function estadoParaInterfaz(extra = {}) {
   return {
     nombreEscuadron: config.nombreEscuadron,
     lema: config.lema || '',
+    web: config.web,
     enlaces: (config.enlaces || []).map((e) => ({ texto: e.texto, url: e.url })),
     recursos: { emblema: config.recursos?.emblema, fuentes: config.recursos?.fuentes || {}, fondos },
     version: app.getVersion(),
@@ -216,7 +217,7 @@ function registrarIpc() {
   });
 
   ipcMain.handle('abrir-enlace', (_e, url) => {
-    if ((config.enlaces || []).some((e) => e.url === url)) return shell.openExternal(url);
+    if (url === config.web || (config.enlaces || []).some((e) => e.url === url)) return shell.openExternal(url);
   });
 
   ipcMain.handle('abrir-carpeta', (_e, cual) => {
@@ -234,6 +235,7 @@ function crearVentana() {
     backgroundColor: '#0f172e',
     title: config.nombreEscuadron,
     autoHideMenuBar: true,
+    icon: path.join(__dirname, 'interfaz', 'emblema.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

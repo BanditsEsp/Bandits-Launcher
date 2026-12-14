@@ -1,0 +1,45 @@
+# Mantiene manifest.json al día con los .zip de la release "skins".
+# Se ejecuta solo al editar esa release, al subir zips a subir-skins/, cada 6 horas,
+# y a mano desde la pestaña Actions → "Skins y mods" → Run workflow.
+name: Skins y mods
+
+on:
+  release:
+    types: [published, edited, created]
+  push:
+    branches: [main]
+    paths: ['subir-skins/**', 'tools/generar-manifest.js', '.github/workflows/skins.yml']
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: skins
+  cancel-in-progress: false
+
+jobs:
+  manifest:
+    if: github.event_name != 'release' || github.event.release.tag_name == 'skins'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/generar-manifest.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Guardar cambios
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Sin cambios"
+          else
+            git commit -m "Actualizar lista de skins y mods"
+            git push
+          fi

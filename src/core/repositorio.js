@@ -14,6 +14,7 @@ async function leerJson(url) {
 
 // destino es relativo a Saved Games\DCS. Nunca puede salir de ahí.
 function destinoValido(destino) {
+  if (destino === '.') return true; // el zip ya trae la estructura de Saved Games\DCS (Liveries/…, Mods/…)
   if (typeof destino !== 'string' || !destino.trim()) return false;
   const partes = destino.split(/[\\/]+/);
   if (/^[a-zA-Z]:/.test(destino) || destino.startsWith('/') || destino.startsWith('\\')) return false;
@@ -121,7 +122,7 @@ async function obtenerMedia(config) {
     const datos = await leerJson(`${urlBase(config)}/media.json`);
     const fondos = (Array.isArray(datos?.fondos) ? datos.fondos : [])
       .filter((f) => typeof f?.url === 'string')
-      .slice(0, 20)
+      .slice(0, 100)
       .map((f) => ({ url: f.url, autor: String(f.autor || '') }));
     return fondos.length ? { fondos } : null;
   } catch {

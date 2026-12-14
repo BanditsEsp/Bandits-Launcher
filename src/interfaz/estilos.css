@@ -75,7 +75,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .bloque-cabecera { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
 .credito { font-size: 10.5px; color: var(--texto-suave); letter-spacing: 0.1em; text-transform: uppercase; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
 .tira-noticias { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
-.tira-noticias::-webkit-scrollbar { height: 5px; }
+.tira-noticias::-webkit-scrollbar { display: none; }
 .tira-noticias::-webkit-scrollbar-thumb { background: var(--borde-fuerte); border-radius: 3px; }
 .tarjeta-noticia {
   flex: 0 0 250px; height: 138px; scroll-snap-align: start; text-align: left;
@@ -177,3 +177,5 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .avisos { position: fixed; right: 34px; top: 26px; display: flex; flex-direction: column; gap: 8px; max-width: 420px; z-index: 10; }
 .aviso { background: #1e2948; border: 1px solid var(--borde); border-left: 3px solid var(--error); padding: 11px 15px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); user-select: text; }
 .aviso.info { border-left-color: var(--acento); }
+
+.oculto { visibility: hidden; }

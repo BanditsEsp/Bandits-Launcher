@@ -6,10 +6,6 @@
   "web": "https://banditsesp.com",
   "enlaces": [
     {
-      "texto": "Web",
-      "url": "https://banditsesp.com"
-    },
-    {
       "texto": "Operaciones",
       "url": "https://banditsesp.com/operaciones"
     },
@@ -23,7 +19,6 @@
     }
   ],
   "recursos": {
-    "emblema": "https://banditsesp.com/images/opt/emblem.webp",
     "fuentes": {
       "Horizon": "https://banditsesp.com/fonts/horizon.woff2",
       "Krinkes": "https://banditsesp.com/fonts/KrinkesRegularPERSONAL.woff2"

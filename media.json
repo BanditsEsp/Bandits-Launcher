@@ -1,6 +1,188 @@
 {
   "fondos": [
-    { "url": "https://s3.banditsesp.com/bandits-media/gallery/1797199722_1581795027389128845_Screen_261213_225658.png", "autor": "Jorge (Dreig)" },
-    { "url": "https://s3.banditsesp.com/bandits-media/gallery/1796571686_1579160852471357653_image.png", "autor": "Felipe (Flip)" }
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1797199722_1581795027389128845_Screen_261213_225658.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1797199722_1581795027389128845_Screen_261213_230357_2.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1797199722_1581795027389128845_Screen_261213_230523_3.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1797199722_1581795027389128845_Screen_261213_230626_2.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1796894754_1580515895912955985_image.png",
+      "autor": "Alonso (Yurih)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1796571686_1579160852471357653_image.png",
+      "autor": "Felipe (Flip)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1796507634_1578892197875679423_Screen_261205_220812.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1796507634_1578892197875679423_Screen_261205_223210.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1796507634_1578892197875679423_Screen_261205_223324.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1796507634_1578892197875679423_Screen_261205_223704_2.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1796340327_1578190462538358834_image.png",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1796338382_1578182304608690328_Screen_261203_233806.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1796122965_1577278779993104456_Screen_261201_005820.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1796122965_1577278779993104456_Screen_261130_135649.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1794480216_1570388591794978816_Screen_261109_225524_2.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1794480216_1570388591794978816_Screen_261109_225717_2.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1794480216_1570388591794978816_Screen_261109_230631.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1794480216_1570388591794978816_Screen_261109_230729.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1794480216_1570388591794978816_Screen_261109_231108.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1794480216_1570388591794978816_Screen_261109_231658.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1794480216_1570388591794978816_Screen_261109_232657_2.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1794480216_1570388591794978816_Screen_261109_233933.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1794332278_1569768092186189874_Screen_261110_183703.jpg",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1790619124_1554193997118050324_Screen_260928_201139.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1790019791_1551680211676958860_Screen_260921_171412.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1790019791_1551680211676958860_Screen_260921_213705.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1790019791_1551680211676958860_Screen_260921_213946_2.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789766585_1550618187890950144_Screen_260918_203012.jpg",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789766585_1550618187890950144_Screen_260918_203003_2.jpg",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789766585_1550618187890950144_Screen_260918_202114.jpg",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789766585_1550618187890950144_Screen_260918_192723.jpg",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789766585_1550618187890950144_Screen_260918_192657.jpg",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789766585_1550618187890950144_Screen_260918_192319.jpg",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789766585_1550618187890950144_Screen_260918_191955.jpg",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789766585_1550618187890950144_Screen_260918_191934.jpg",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789587843_1549868491967041617_Screen_260916_214255.jpg",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789587843_1549868491967041617_Screen_260916_214240_2.jpg",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789580315_1549836917770686564_Screen_260915_190835.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789580315_1549836917770686564_Screen_260915_195401.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789484640_1549435625327820940_image.png",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789484280_1549434114824867881_image.png",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789484240_1549433948717842472_image.png",
+      "autor": "Juan (Pendo)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789305820_1548685601799151719_Screen_260828_032004.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789305820_1548685601799151719_Screen_260828_032112.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1789305820_1548685601799151719_Screen_260828_032202_2.png",
+      "autor": "Jorge (Dreig)"
+    },
+    {
+      "url": "https://s3.banditsesp.com/bandits-media/gallery/1788953845_1547209312059916418_image.png",
+      "autor": "Jorge (NightFury)"
+    }
   ]
 }
