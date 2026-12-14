@@ -136,6 +136,22 @@
       "obligatorio": false
     },
     {
+      "id": "desde-mi-cabina-simulation",
+      "nombre": "Desde mi cabina Simulation",
+      "tipo": "mod",
+      "avion": "",
+      "avionCarpeta": "",
+      "destino": ".",
+      "version": "1966053322-1796995423000",
+      "actualizado": "2026-12-11T13:23:43.000Z",
+      "origen": "drive:1D0oqsYpNlDz03Y5u1nVIQbbpKfhvziZ0/desdemicabina-simulation  3.3.zip",
+      "url": "https://github.com/catalindenesalin-gif/Bandits-Launcher/releases/download/skins-launcher/desde-mi-cabina-simulation.zip",
+      "sha256": "6815f4bc7ec99d5e18c33860279f316f5d4bbc8d1e52c11185e9911fa11eda30",
+      "tamano": 1915651003,
+      "descripcion": "",
+      "obligatorio": false
+    },
+    {
       "id": "f-16c-bandits-low-vis",
       "nombre": "F-16C BANDITS LOW VIS",
       "tipo": "livery",
