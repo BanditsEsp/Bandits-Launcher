@@ -1,6 +1,23 @@
 {
   "mods": [
     {
+      "id": "f-16c-bandits-low-vis",
+      "nombre": "F-16C BANDITS LOW VIS",
+      "tipo": "livery",
+      "avion": "F-16C Viper",
+      "avionCarpeta": "F-16C_50",
+      "cfgAvion": "null",
+      "destino": ".",
+      "version": "2026.12.14.1917",
+      "actualizado": "2026-12-14T19:17:38Z",
+      "origen": "F-16C.BANDITS.LOW.VIS.rar",
+      "url": "https://github.com/catalindenesalin-gif/Bandits-Launcher/releases/download/skins-launcher/f-16c-bandits-low-vis.zip",
+      "sha256": "ca8dd9f15923a0b0d391fe7fe761d2f5e11b7831444392a28f6862dad43e6dc7",
+      "tamano": 258022120,
+      "descripcion": "",
+      "obligatorio": false
+    },
+    {
       "id": "usaf-41st-tms-iron-titans",
       "nombre": "USAF 41st TMS Iron Titans",
       "tipo": "livery",
