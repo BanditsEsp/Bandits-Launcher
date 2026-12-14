@@ -53,5 +53,20 @@
         "autor": "Jorge (Dreig)"
       }
     ]
+  },
+  "discord": {
+    "clientId": "1582114865823227946",
+    "imagen": "https://raw.githubusercontent.com/catalindenesalin-gif/Bandits-Launcher/main/src/interfaz/emblema.png",
+    "textoImagen": "Bandits Squad · Task Force 51st",
+    "botones": [
+      {
+        "texto": "Web del escuadrón",
+        "url": "https://banditsesp.com"
+      },
+      {
+        "texto": "Únete a Bandits",
+        "url": "https://discord.gg/wRnGH97jmy"
+      }
+    ]
   }
 }

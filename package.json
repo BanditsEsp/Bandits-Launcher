@@ -1,7 +1,7 @@
 {
   "name": "dcs-escuadron-launcher",
   "productName": "Bandits Launcher",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Launcher de DCS World para el escuadrón: skins y mods con un clic, sin tocar la instalación de DCS.",
   "main": "src/main.js",
   "scripts": {
@@ -11,6 +11,7 @@
     "build": "electron-builder --win nsis"
   },
   "dependencies": {
+    "@xhayper/discord-rpc": "^1.5.1",
     "electron-updater": "^6.6.2",
     "extract-zip": "^2.0.1"
   },

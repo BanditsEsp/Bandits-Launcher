@@ -278,6 +278,7 @@ function rellenarAjustes() {
   $('aj-sesion').checked = a.modoSesion;
   $('aj-auto').checked = a.autoActualizar;
   $('aj-saltar').checked = a.saltarLauncherDcs !== false;
+  $('aj-discord').checked = a.discord !== false;
   $('aj-version').textContent = `Launcher v${versionCorta(estado.version)}`;
 }
 $('aj-saved-elegir').addEventListener('click', async () => { const r = await launcher.elegirCarpeta(); if (r) $('aj-saved').value = r; });
@@ -298,6 +299,7 @@ $('form-ajustes').addEventListener('submit', (e) => {
       modoSesion: $('aj-sesion').checked,
       autoActualizar: $('aj-auto').checked,
       saltarLauncherDcs: $('aj-saltar').checked,
+      discord: $('aj-discord').checked,
     });
     if (!r.errores?.length) avisar('Ajustes guardados.', 'info');
     return r;

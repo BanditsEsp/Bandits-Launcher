@@ -6,6 +6,7 @@ const { GestorMods } = require('./core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, obtenerMedia } = require('./core/repositorio');
 const { Recursos } = require('./core/recursos');
 const opcionesDcs = require('./core/opciones-dcs');
+const { PresenciaDiscord } = require('./core/discord');
 const { detectarSavedGames, detectarDcsExe } = require('./core/rutas');
 const { lanzarDcs, dcsEnEjecucion } = require('./core/lanzador');
 
@@ -22,6 +23,15 @@ let manifest = { mods: [], errores: [] };
 let noticias = { launcher: [], escuadron: [] };
 let sinConexion = false;
 let dcsAbierto = false;
+// Actividad en Discord
+const inicioLauncher = Date.now();
+const discord = new PresenciaDiscord({ ...(config.discord || {}), log: (m) => console.log('[discord]', m) });
+function presenciaHangar() {
+  discord.poner({ detalles: 'En el hangar', estado: 'Preparando el vuelo', desde: inicioLauncher });
+}
+function presenciaVolando() {
+  discord.poner({ detalles: 'Volando en DCS World', estado: `Con ${config.nombreEscuadron}`, desde: Date.now() });
+}
 let fondos = config.recursos?.fondos || [];
 let enlaces = config.enlaces || [];
 const hostWeb = new URL(config.web || 'https://banditsesp.com').hostname.replace(/^www\./, '');
@@ -48,6 +58,7 @@ async function cargarAjustes() {
   ajustes.modoSesion ??= true;
   ajustes.autoActualizar ??= true;
   ajustes.saltarLauncherDcs ??= true;
+  ajustes.discord ??= true;
   await guardarAjustes();
 }
 
@@ -115,6 +126,7 @@ async function sincronizar() {
 async function alCerrarDcs() {
   await enCola(async () => {
     dcsAbierto = false;
+    presenciaHangar();
     if (ajustes.modoSesion) {
       await gestor.desactivarTodos();
       gestor.estado.sesionActiva = false;
@@ -130,6 +142,7 @@ async function recuperarSesion() {
   if (!gestor.estado.sesionActiva) return;
   if (await dcsEnEjecucion()) {
     dcsAbierto = true;
+    presenciaVolando();
     const t = setInterval(async () => {
       if (!(await dcsEnEjecucion())) { clearInterval(t); alCerrarDcs(); }
     }, 5000);
@@ -267,6 +280,7 @@ function registrarIpc() {
       await gestor.guardar();
     }
     dcsAbierto = true;
+    presenciaVolando();
     // --no-launcher: entra directo al juego sin la pantalla del launcher de DCS.
     const argumentos = [ajustes.saltarLauncherDcs && !/--no-launcher/.test(ajustes.argumentos) ? '--no-launcher' : '', ajustes.argumentos].filter(Boolean).join(' ');
     lanzarDcs({ exe: ajustes.dcsExe, argumentos }, alCerrarDcs);
@@ -285,8 +299,10 @@ function registrarIpc() {
       modoSesion: Boolean(nuevos.modoSesion),
       autoActualizar: Boolean(nuevos.autoActualizar),
       saltarLauncherDcs: Boolean(nuevos.saltarLauncherDcs),
+      discord: Boolean(nuevos.discord),
     };
     await guardarAjustes();
+    discord.activar(ajustes.discord);
     if (antes.savedGames !== ajustes.savedGames || ajustes.modoSesion) await gestor.desactivarTodos();
     if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
     return estadoParaInterfaz();
@@ -371,6 +387,8 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     await gestor.cargar();
     await cargarAjustes();
+    presenciaHangar();
+    discord.activar(ajustes.discord);
     await recuperarSesion();
     await refrescarRepositorio();
     registrarIpc();

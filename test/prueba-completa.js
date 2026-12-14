@@ -222,6 +222,17 @@ function publicar(version, extra = []) {
   assert.strictEqual(fs.readFileSync(opcionesDcs.rutaOptions(sg), 'utf8'), optOriginal);
   paso('gráficos: cambia solo lo pedido, guarda copia y deshace exacto');
 
+  // Discord: sin la app de Discord abierta no debe fallar ni bloquear nada
+  const { PresenciaDiscord } = require('../src/core/discord');
+  const pd = new PresenciaDiscord({ clientId: '1582114865823227946', imagen: 'x', botones: [{ texto: 'Web', url: 'https://banditsesp.com' }] });
+  pd.poner({ detalles: 'En el hangar', estado: 'Preparando el vuelo', desde: Date.now() });
+  pd.activar(true);
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.strictEqual(pd.listo, false);
+  pd.activar(false);
+  assert.strictEqual(pd.actividad.buttons[0].label, 'Web');
+  paso('Discord: sin Discord abierto no falla y reintenta en silencio');
+
   assert.deepStrictEqual(separarArgumentos('--force_enable_VR --ruta "C:\\Mi carpeta"'), ['--force_enable_VR', '--ruta', 'C:\\Mi carpeta']);
   paso('argumentos de lanzamiento con comillas');
 
