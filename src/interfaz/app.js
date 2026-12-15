@@ -80,7 +80,8 @@ function irA(vista) {
   if (vista === 'graficos') cargarGraficos();
   document.dispatchEvent(new CustomEvent('vista', { detail: vista })); // hangar-web.js (Servidor)
 }
-for (const b of $$('.rail-btn[data-vista]')) b.addEventListener('click', () => irA(b.dataset.vista));
+// Volver a pulsar la vista en la que ya estás no hace nada (antes repetía la animación de entrada).
+for (const b of $$('.rail-btn[data-vista]')) b.addEventListener('click', () => { if (b.dataset.vista !== vistaActual) irA(b.dataset.vista); });
 $('rail-recargar').addEventListener('click', () => {
   if (ocupado) return avisar('Espera a que termine la descarga', 'info');
   accion(async () => {
@@ -227,8 +228,8 @@ function crearTarjeta(m) {
   const chk = document.createElement('input');
   chk.type = 'checkbox';
   chk.checked = m.seleccionado;
-  chk.disabled = m.obligatorio || m.externo || ocupado || estado.dcsAbierto;
-  chk.title = m.obligatorio ? 'Obligatorio para el escuadrón' : m.externo ? 'Está en la carpeta de DCS (CoreMods, Bazar o Mods): el launcher no la puede desactivar'
+  chk.disabled = m.externo || ocupado || estado.dcsAbierto;
+  chk.title = m.externo ? 'Está en la carpeta de DCS (CoreMods, Bazar o Mods): el launcher no la puede desactivar'
     : m.propio ? 'La pusiste tú: al desactivarla se guarda en Saved Games\\DCS\\Bandits Launcher - desactivados' : '';
   chk.addEventListener('change', () => accion(() => launcher.seleccionar(m.id, chk.checked)));
   inter.append(chk, el('span'));
@@ -244,7 +245,7 @@ function crearTarjeta(m) {
   } else {
     derecha.appendChild(el('span', `etiqueta ${clase}`, txt));
   }
-  if (m.versionLocal && !m.obligatorio && !m.externo && !progresoPorMod[m.id]) {
+  if (m.versionLocal && !m.externo && !progresoPorMod[m.id]) {
     const borrar = el('button', 'btn-borrar');
     borrar.title = 'Borrar del PC';
     borrar.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
@@ -410,7 +411,7 @@ function pintarMods() {
     leido.disabled = ocupado || estado.dcsAbierto;
   }
   for (const [vista, lista] of [['skins', skins], ['mods', mods]]) {
-    const noUsadas = lista.filter((m) => m.versionLocal && !m.seleccionado && !m.obligatorio);
+    const noUsadas = lista.filter((m) => m.versionLocal && !m.seleccionado);
     const b = document.querySelector(`#vista-${vista} .btn-borrar-no-usadas`);
     b.classList.toggle('oculto-total', noUsadas.length === 0);
     b.textContent = `Borrar no usadas (${tamano(noUsadas.reduce((t, m) => t + (m.tamano || 0), 0)) || noUsadas.length})`;

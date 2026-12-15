@@ -442,7 +442,6 @@ class GestorMods {
       const e = (this.estado.mods[mod.id] ||= { seleccionado: false, decidido: false, activo: false, version: null });
       e.destino = mod.destino;
       e.tipo = mod.tipo;
-      if (mod.obligatorio) { e.seleccionado = true; e.decidido = true; }
       if (e.propio || e.externo) continue; // ya la tiene el piloto: no se descarga
       const enAlmacen = e.version && (await existe(this.carpetaAlmacen(mod.id, e.version)));
       if (!e.seleccionado || (enAlmacen && e.version === mod.version)) continue;

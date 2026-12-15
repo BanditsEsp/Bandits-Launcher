@@ -96,11 +96,11 @@ function estadoParaInterfaz(extra = {}) {
   }
   const mods = manifest.mods.map((m) => {
     const e = gestor.entrada(m.id) || {};
-    const decidido = m.obligatorio || gestor.decidido(m.id);
+    const decidido = gestor.decidido(m.id);
     return {
       ...m,
       pendiente: !decidido,
-      seleccionado: m.obligatorio || (decidido && e.seleccionado !== false),
+      seleccionado: decidido && e.seleccionado !== false,
       activo: Boolean(e.activo),
       externo: Boolean(e.externo),
       propio: e.propio ? { igual: Boolean(e.propio.igual) } : null,
@@ -363,7 +363,7 @@ function registrarIpc() {
 
   ipcMain.handle('seleccionar', (_e, id, valor) => enCola(async () => {
     const mod = manifest.mods.find((m) => m.id === id);
-    if (!mod || (mod.obligatorio && !valor)) return estadoParaInterfaz();
+    if (!mod) return estadoParaInterfaz();
     const antes = { ...(gestor.entrada(id) || {}) };
     await gestor.seleccionar(id, valor);
     const r = valor ? await sincronizar() : { errores: [] };
@@ -442,8 +442,6 @@ function registrarIpc() {
   ipcMain.handle('borrar', (_e, ids) => enCola(async () => {
     if (dcsAbierto) return estadoParaInterfaz({ errores: ['Cierra DCS antes de borrar.'] });
     for (const id of [].concat(ids)) {
-      const mod = manifest.mods.find((m) => m.id === id);
-      if (mod?.obligatorio) continue;
       await gestor.borrarDescarga(id);
     }
     return estadoParaInterfaz();
