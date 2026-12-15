@@ -427,3 +427,22 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); ou
 .btn-icono:active:not(:disabled) { transform: scale(0.94); }
 .btn-icono.buscando svg { animation: radar 0.9s linear infinite; }
 @keyframes radar { to { transform: rotate(360deg); } }
+
+/* Documentación: de momento solo «Próximamente» */
+.proximamente { align-self: center; justify-self: center; max-width: 440px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 36px; border-radius: 20px; border: 1px dashed var(--borde-fuerte); background: linear-gradient(160deg, rgba(30, 41, 72, 0.7), rgba(15, 23, 46, 0.85)); }
+.proximamente-icono { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 6px; color: var(--acento); background: rgba(96, 165, 250, 0.1); box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.3) inset, 0 0 30px rgba(59, 130, 246, 0.25); animation: latido-azul 3s ease-in-out infinite; }
+.proximamente-icono svg { width: 34px; height: 34px; }
+.proximamente h2 { font-size: 26px; letter-spacing: 0.08em; }
+.proximamente p { margin: 4px 0 0; color: var(--texto-suave); line-height: 1.55; }
+@keyframes latido-azul { 0%, 100% { box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.3) inset, 0 0 22px rgba(59, 130, 246, 0.2); } 50% { box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.5) inset, 0 0 40px rgba(59, 130, 246, 0.45); } }
+
+/* Barra lateral compacta cuando la ventana es baja: con 10 botones no cabían a 600 px de alto. */
+@media (max-height: 760px) {
+  .rail { padding-top: 14px; padding-bottom: 10px; }
+  .rail-emblema { width: 36px; height: 36px; margin-bottom: 10px; }
+  .rail-grupo { gap: 2px; }
+  .rail-btn { padding: 6px 0 4px; gap: 2px; }
+  .rail-btn svg { width: 20px; height: 20px; }
+  .rail-btn span { font-size: 9px; }
+  .rail-btn.con-aviso::after { top: 4px; }
+}
