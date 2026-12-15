@@ -32,6 +32,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # banditsesp.com pasa por Cloudflare, que a las máquinas de GitHub les responde con su
+      # desafío anti-bots («Just a moment…», HTTP 403). La web y s3.banditsesp.com están en el
+      # mismo servidor y s3 no pasa por Cloudflare: se va directo a esa IP con el certificado
+      # de siempre (sigue comprobándose el HTTPS de banditsesp.com).
+      - name: Ir a la web sin pasar por Cloudflare
+        run: |
+          ip=$(getent ahostsv4 s3.banditsesp.com | awk 'NR==1 {print $1}')
+          test -n "$ip"
+          echo "$ip banditsesp.com" | sudo tee -a /etc/hosts
       # Lo que se publica lo decide la web (banditsesp.com, Admin › Hangar).
       - name: ¿Hay algo nuevo en la web?
         id: comprobar
