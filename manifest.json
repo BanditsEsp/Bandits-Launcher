@@ -10,6 +10,7 @@
       "destino": ".",
       "version": "2026.12.14.1930",
       "actualizado": "2026-12-14T19:30:55Z",
+      "subido": "2026-12-15T17:12:12Z",
       "origen": "2nd.batallion.AC.Nomads.zip",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/2nd-batallion-ac-nomads.zip",
       "sha256": "4f4e8493849837e13c666cac97fbace3f3781aa3ffcdad9b78cbc9fe19b150fb",
@@ -19,8 +20,7 @@
       "muestra": {
         "ruta": "Liveries/AH-64D_BLK_II/2nd batallion AC Nomads/AH-64D_bottom_1_Nomads_RoughMet.dds",
         "tamano": 22369776
-      },
-      "subido": "2026-12-15T17:12:12Z"
+      }
     },
     {
       "id": "476rangetargets",
@@ -32,6 +32,7 @@
       "destino": ".",
       "version": "2026.12.14.2011",
       "actualizado": "2026-12-14T20:11:44Z",
+      "subido": "2026-12-15T17:12:18Z",
       "origen": "476RangeTargets.zip",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/476rangetargets.zip",
       "sha256": "516955ae3b4e405d468e444645736c2ef933f77f4ea722e6d8df0c177b9d015f",
@@ -41,8 +42,7 @@
       "muestra": {
         "ruta": "Mods/tech/476 vFG - Range Targets/Textures/Range_Target.zip",
         "tamano": 41232003
-      },
-      "subido": "2026-12-15T17:12:18Z"
+      }
     },
     {
       "id": "ah-6l-little-bird",
@@ -74,6 +74,7 @@
       "destino": ".",
       "version": "2026.12.14.1931",
       "actualizado": "2026-12-14T19:31:28Z",
+      "subido": "2026-12-15T17:12:24Z",
       "origen": "BHELMA.X.290.zip",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/bhelma-x-290.zip",
       "sha256": "e12b0b2db5020918402a41635a019366f49a3e7f3c79d3782dddc2202f0c1f89",
@@ -83,8 +84,7 @@
       "muestra": {
         "ruta": "Liveries/UH-1H/BHELMA X 290/pilot_uh1_head.dds",
         "tamano": 22369776
-      },
-      "subido": "2026-12-15T17:12:24Z"
+      }
     },
     {
       "id": "bhelma-x-292",
@@ -96,6 +96,7 @@
       "destino": ".",
       "version": "2026.12.14.1932",
       "actualizado": "2026-12-14T19:32:13Z",
+      "subido": "2026-12-15T17:12:30Z",
       "origen": "BHELMA.X.292.zip",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/bhelma-x-292.zip",
       "sha256": "0cd3601dcdef6eebcd5b376eb28d52f2f357b2160bb03b787e9566992b16f18b",
@@ -105,8 +106,7 @@
       "muestra": {
         "ruta": "Liveries/UH-1H/BHELMA X 292/pilot_uh1_head.dds",
         "tamano": 22369776
-      },
-      "subido": "2026-12-15T17:12:30Z"
+      }
     },
     {
       "id": "bheltra-vii-450",
@@ -118,6 +118,7 @@
       "destino": ".",
       "version": "2026.12.14.1924",
       "actualizado": "2026-12-14T19:24:33Z",
+      "subido": "2026-12-15T17:12:38Z",
       "origen": "BHELTRA.VII.450.zip",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/bheltra-vii-450.zip",
       "sha256": "58de7295b4d3e5c704a708bd0c33f55cfe6fe5fbdf4231011db1945e09020c86",
@@ -127,8 +128,7 @@
       "muestra": {
         "ruta": "Liveries/CH-47F/BHELTRA VII 450/Pilot_CH47_Body_Normal.dds",
         "tamano": 22369776
-      },
-      "subido": "2026-12-15T17:12:38Z"
+      }
     },
     {
       "id": "bheltra-vii-454",
@@ -140,6 +140,7 @@
       "destino": ".",
       "version": "2026.12.14.1933",
       "actualizado": "2026-12-14T19:33:31Z",
+      "subido": "2026-12-15T17:12:54Z",
       "origen": "BHELTRA.VII.454.zip",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/bheltra-vii-454.zip",
       "sha256": "2ecc4ba901f714b48532ca880da5cdb5b68c663a8128c8667d2ab538a4ef75db",
@@ -149,8 +150,7 @@
       "muestra": {
         "ruta": "Liveries/CH-47F/BHELTRA VII 454/Pilot_CH47_Body_Normal.dds",
         "tamano": 22369776
-      },
-      "subido": "2026-12-15T17:12:54Z"
+      }
     },
     {
       "id": "bheltra-vii-454-1",
@@ -162,6 +162,7 @@
       "destino": ".",
       "version": "2026.12.14.1922",
       "actualizado": "2026-12-14T19:22:37Z",
+      "subido": "2026-12-15T17:12:46Z",
       "origen": "BHELTRA.VII.454.1.zip",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/bheltra-vii-454-1.zip",
       "sha256": "f280e6b420e98a8d1255262dd4dbeee7f41fb7d19387906b8a3ddfdb451c10f6",
@@ -171,8 +172,7 @@
       "muestra": {
         "ruta": "Liveries/CH-47F/BHELTRA VII 454 1/Pilot_CH47_Body_Normal.dds",
         "tamano": 22369776
-      },
-      "subido": "2026-12-15T17:12:46Z"
+      }
     },
     {
       "id": "civil-aircraft-mod",
@@ -184,6 +184,7 @@
       "destino": ".",
       "version": "2026.12.14.2039",
       "actualizado": "2026-12-14T20:39:51Z",
+      "subido": "2026-12-15T17:13:35Z",
       "origen": "Civil.Aircraft.Mod.rar",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/civil-aircraft-mod.zip",
       "sha256": "eb652c4654e4c6f9337b1ea4fd25ba4dd27153e429103ca9ee593b0ed6aad857",
@@ -193,8 +194,7 @@
       "muestra": {
         "ruta": "Mods/tech/Civil Aircraft Mod/Textures/CAM_Object.zip",
         "tamano": 129585320
-      },
-      "subido": "2026-12-15T17:13:35Z"
+      }
     },
     {
       "id": "desde-mi-cabina-simulation",
@@ -226,6 +226,7 @@
       "destino": ".",
       "version": "2026.12.14.1917",
       "actualizado": "2026-12-14T19:17:38Z",
+      "subido": "2026-12-15T17:13:52Z",
       "origen": "F-16C.BANDITS.LOW.VIS.rar",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/f-16c-bandits-low-vis.zip",
       "sha256": "ca8dd9f15923a0b0d391fe7fe761d2f5e11b7831444392a28f6862dad43e6dc7",
@@ -235,8 +236,7 @@
       "muestra": {
         "ruta": "Liveries/F-16C_50/F-16C BANDITS LOW VIS/F16_bl50_Kil.dds",
         "tamano": 67108992
-      },
-      "subido": "2026-12-15T17:13:52Z"
+      }
     },
     {
       "id": "samsitesassetpack",
@@ -248,6 +248,7 @@
       "destino": ".",
       "version": "2026.12.14.2038",
       "actualizado": "2026-12-14T20:38:45Z",
+      "subido": "2026-12-15T17:14:16Z",
       "origen": "SAMSitesAssetPack.zip",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/samsitesassetpack.zip",
       "sha256": "2ddee6635a297ad655b156974365d1a6a1bf0e37ad978d35938186e20d1485a0",
@@ -257,8 +258,7 @@
       "muestra": {
         "ruta": "Mods/tech/2SAP/Shapes/ERO_55Zh6U_Nebo_U_D.edm",
         "tamano": 20419972
-      },
-      "subido": "2026-12-15T17:14:16Z"
+      }
     },
     {
       "id": "spain-161th-c-16-72-qh-high-vis",
@@ -270,6 +270,7 @@
       "destino": ".",
       "version": "2026.12.14.1929",
       "actualizado": "2026-12-14T19:29:09Z",
+      "subido": "2026-12-15T17:14:23Z",
       "origen": "Spain.161th.c.16-72.QH.HIGH.VIS.zip",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/spain-161th-c-16-72-qh-high-vis.zip",
       "sha256": "86013d71dbbb5000ce52cd96024123c6f02e7aaefef59fb7149c0c8a0e236998",
@@ -279,8 +280,7 @@
       "muestra": {
         "ruta": "Liveries/FA-18C_hornet/Spain 161th c 16-72 QH HIGH VIS/F18C_1_DIFF.dds",
         "tamano": 67108992
-      },
-      "subido": "2026-12-15T17:14:23Z"
+      }
     },
     {
       "id": "spain-161th-c-16-95-quebrantahuesos",
@@ -292,6 +292,7 @@
       "destino": ".",
       "version": "2026.12.14.1930",
       "actualizado": "2026-12-14T19:30:19Z",
+      "subido": "2026-12-15T17:14:31Z",
       "origen": "Spain.161th.c.16-95.Quebrantahuesos.zip",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/spain-161th-c-16-95-quebrantahuesos.zip",
       "sha256": "264cfc361afe2bed01f8b7d75a337ae6d70d4c465a44cbc6310068b275b7540a",
@@ -301,8 +302,7 @@
       "muestra": {
         "ruta": "Liveries/FA-18C_hornet/Spain 161th c 16-95 Quebrantahuesos/F18C_1_DIFF.dds",
         "tamano": 67108992
-      },
-      "subido": "2026-12-15T17:14:31Z"
+      }
     },
     {
       "id": "usaf-41st-tms-iron-titans",
@@ -314,6 +314,7 @@
       "destino": ".",
       "version": "2026.12.14.1751",
       "actualizado": "2026-12-14T17:51:09Z",
+      "subido": "2026-12-15T17:14:37Z",
       "origen": "USAF.41st.TMS.Iron.Titans.rar",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/usaf-41st-tms-iron-titans.zip",
       "sha256": "6d5ae125e53e2c2b2ee8212b6e402b5e5c0275610d9b09285be87d5535c0ac34",
@@ -323,8 +324,7 @@
       "muestra": {
         "ruta": "Liveries/C-130J-30/USAF 41st TMS, Iron Titans/C-130J_ext_01.dds",
         "tamano": 67108992
-      },
-      "subido": "2026-12-15T17:14:37Z"
+      }
     },
     {
       "id": "vfa-88-angry-badgers-cag",
@@ -336,6 +336,7 @@
       "destino": ".",
       "version": "2026.12.14.1754",
       "actualizado": "2026-12-14T17:54:11Z",
+      "subido": "2026-12-15T17:14:46Z",
       "origen": "VFA-88.Angry.Badgers.CAG.zip",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/vfa-88-angry-badgers-cag.zip",
       "sha256": "8c3802cf9e27e7fd163fea596ef61cd877ef5a22858bb7f945d26ee469b0fc38",
@@ -345,8 +346,7 @@
       "muestra": {
         "ruta": "Liveries/FA-18C_hornet/VFA-88 Angry Badgers CAG/F18C_1_DIFF_VFA143_PukinDogs_Line_Alt.dds",
         "tamano": 67108992
-      },
-      "subido": "2026-12-15T17:14:46Z"
+      }
     },
     {
       "id": "vfa-88-angry-badgers-low-vis",
@@ -358,6 +358,7 @@
       "destino": ".",
       "version": "2026.12.14.1753",
       "actualizado": "2026-12-14T17:53:53Z",
+      "subido": "2026-12-15T17:14:54Z",
       "origen": "VFA-88.Angry.Badgers.Low.Vis.rar",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/vfa-88-angry-badgers-low-vis.zip",
       "sha256": "0d239027e125690ccef90f90b37382081878d9a18a38f9d8eeb5cd72672def7e",
@@ -367,8 +368,7 @@
       "muestra": {
         "ruta": "Liveries/FA-18C_hornet/VFA-88 Angry Badgers Low Vis/F18C_1_DIFF_VFA143_PukinDogs_Line_Alt.dds",
         "tamano": 67108992
-      },
-      "subido": "2026-12-15T17:14:54Z"
+      }
     }
   ],
   "instaladores": [
