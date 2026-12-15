@@ -650,12 +650,7 @@ for (const b of $$('.btn-instalar-nuevo')) {
   b.addEventListener('click', () => accion(() => instalarTodoNuevo(b.closest('#vista-mods') ? 'mod' : 'livery'), 'Instalando novedades…'));
 }
 for (const b of $$('.btn-actualizar')) b.addEventListener('click', () => accion(() => launcher.sincronizar(), 'Actualizando…'));
-$('btn-lanzar').addEventListener('click', () => {
-  const b = $('btn-lanzar');
-  animar(b, 'despegando');
-  setTimeout(() => b.classList.remove('despegando'), 1150);
-  accion(() => launcher.lanzar(), 'Preparando mods…');
-});
+$('btn-lanzar').addEventListener('click', () => accion(() => launcher.lanzar(), 'Preparando mods…'));
 $('rail-modulos').addEventListener('click', async () => {
   if (ocupado) return avisar('Espera a que termine la descarga', 'info');
   if (estado.dcsAbierto) return avisar('DCS ya está abierto: los módulos se gestionan desde su pantalla de inicio.', 'info');
