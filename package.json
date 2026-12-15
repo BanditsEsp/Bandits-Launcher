@@ -1,7 +1,7 @@
 {
   "name": "bandits-launcher",
   "productName": "Bandits Launcher",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Launcher de Bandits Squad para DCS World",
   "main": "src/main.js",
   "scripts": {
@@ -41,12 +41,12 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "catalindenesalin-gif",
+        "owner": "BanditsEsp",
         "repo": "Bandits-Launcher",
         "releaseType": "release"
       }
     ],
     "executableName": "Bandits Launcher"
   },
-  "repository": "https://github.com/catalindenesalin-gif/Bandits-Launcher"
+  "repository": "https://github.com/BanditsEsp/Bandits-Launcher"
 }

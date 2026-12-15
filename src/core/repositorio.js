@@ -100,7 +100,9 @@ function limpiarNoticias(lista) {
   }));
 }
 
-const AUTORES_VALIDOS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+// CONTRIBUTOR: así ve GitHub, sin sesión, a los miembros de la organización que no la hacen pública
+// (solo quien ya tiene commits aceptados en el repo). Los desconocidos son NONE y no salen.
+const AUTORES_VALIDOS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR', 'CONTRIBUTOR']);
 const fechaCorta = (iso) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 
 function limpiarMarkdown(texto) {

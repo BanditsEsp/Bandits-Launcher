@@ -1,7 +1,7 @@
 {
   "nombreEscuadron": "Bandits Squad",
   "lema": "Task Force 51st Bandits",
-  "repoSkins": "catalindenesalin-gif/Bandits-Launcher",
+  "repoSkins": "BanditsEsp/Bandits-Launcher",
   "rama": "main",
   "web": "https://banditsesp.com",
   "enlaces": [
@@ -53,7 +53,7 @@
   },
   "discord": {
     "clientId": "1582114865823227946",
-    "imagen": "https://raw.githubusercontent.com/catalindenesalin-gif/Bandits-Launcher/main/src/interfaz/emblema.png",
+    "imagen": "https://raw.githubusercontent.com/BanditsEsp/Bandits-Launcher/main/src/interfaz/emblema.png",
     "textoImagen": "Bandits Squad · Task Force 51st",
     "botones": [
       {

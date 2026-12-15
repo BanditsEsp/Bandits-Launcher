@@ -413,8 +413,10 @@ async function main() {
     while (usados.has(id)) id += '-2';
     usados.add(id);
     const cfg = config[asset.name] || {};
-    const version = versionDe(asset);
     const previo = previos.get(id);
+    // La versión solo cambia si se vuelve a subir el archivo («subido» es la fecha del asset que se procesó).
+    // Así, copiar los archivos a otro repo no obliga a los pilotos a descargarlo todo otra vez.
+    const version = previo && previo.origen === asset.name && previo.subido === asset.updated_at ? previo.version : versionDe(asset);
     const preparado = launcher.assets.find((a) => a.name === `${id}.zip`);
     const huellaCfg = JSON.stringify(cfg.avion || null);
 
@@ -441,7 +443,8 @@ async function main() {
       cfgAvion: huellaCfg,
       destino: '.',
       version,
-      actualizado: asset.updated_at,
+      actualizado: version === previo?.version ? previo.actualizado : asset.updated_at,
+      subido: asset.updated_at,
       origen: asset.name,
       url: datos.url,
       sha256: datos.sha256,
