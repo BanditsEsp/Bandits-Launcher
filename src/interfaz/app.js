@@ -70,7 +70,7 @@ $('rail-recargar').addEventListener('click', () => {
   launcher.reiniciar();
 });
 $('rail-web').addEventListener('click', () => {
-  if (estado?.web) launcher.abrirEnlace(estado.web);
+  if (estado?.web && confirm(`¿Abrir la web del escuadrón en el navegador?\n\n${estado.web}`)) launcher.abrirEnlace(estado.web);
 });
 
 $('v-min').addEventListener('click', () => launcher.ventana('minimizar'));
@@ -114,10 +114,15 @@ $('novedad-todas').addEventListener('click', () => abrirNoticias('Novedades del 
 $('lista-noticias').addEventListener('wheel', (e) => {
   if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); }
 }, { passive: false });
+let noticiasPintadas = '';
 function pintarNoticias() {
+  const lista = estado.noticias.escuadron;
+  // Repintar la tira la devuelve al principio y repite su animación: solo si han cambiado.
+  const firma = JSON.stringify([lista, estado.sinConexion]);
+  if (firma === noticiasPintadas) return;
+  noticiasPintadas = firma;
   const cont = $('lista-noticias');
   cont.replaceChildren();
-  const lista = estado.noticias.escuadron;
   if (!lista.length) {
     cont.appendChild(el('div', 'tira-vacia', estado.sinConexion ? 'Sin conexión' : 'Sin noticias'));
     return;
@@ -153,6 +158,7 @@ function etiquetaMod(m) {
   if (p?.fase === 'error') return ['Error', 'error'];
   if (p && p.fase === 'comprobando') return ['Comprobando…', 'pendiente'];
   if (p && p.fase !== 'listo' && p.fase !== 'detectado') return [p.fase === 'descomprimiendo' ? 'Descomprimiendo…' : 'Descargando…', 'pendiente'];
+  if (m.externo) return ['En CoreMods', 'activo'];
   if (!m.seleccionado) return m.versionLocal ? ['Desactivada', ''] : ['No instalada', ''];
   if (m.tipo === 'instalador') return m.versionLocal ? (m.alDia ? ['Descargado', 'listo'] : ['Actualización', 'pendiente']) : ['Sin descargar', 'pendiente'];
   if (!m.versionLocal) return ['Sin descargar', 'pendiente'];
@@ -161,29 +167,49 @@ function etiquetaMod(m) {
   return [estado.ajustes.modoSesion ? 'Listo (al lanzar)' : 'Listo', 'listo'];
 }
 
-function detalleMod(m, conAvion = true) {
+function detalleMod(m) {
   const fecha = m.actualizado ? new Date(m.actualizado) : null;
   const cuando = fecha && !isNaN(fecha) ? `actualizada el ${fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : `v${m.version}`;
-  return [conAvion ? m.avion : '', cuando, tamano(m.tamano), m.obligatorio ? 'obligatorio' : ''].filter(Boolean).join(' · ');
+  return [cuando, tamano(m.tamano), m.obligatorio ? 'obligatorio' : ''].filter(Boolean).join(' · ');
 }
 
-function crearTarjeta(m, conAvion = true) {
-  const fila = el('div', `mod${m.activo ? ' activo' : ''}${m.pendiente ? ' nuevo' : ''}`);
+function iconoAvion(avion) {
+  const ruta = iconoModulo(avion);
+  if (!ruta) return null;
+  const img = el('img', 'icono-modulo');
+  img.src = ruta;
+  img.alt = '';
+  img.title = avion;
+  return img;
+}
+
+// Avión con el icono de su módulo delante: «[icono] F/A-18C Hornet».
+function etiquetaAvion(avion) {
+  const s = el('span', 'avion');
+  const icono = iconoAvion(avion);
+  if (icono) s.appendChild(icono);
+  s.appendChild(el('span', null, avion));
+  return s;
+}
+
+function crearTarjeta(m) {
+  const fila = el('div', `mod${m.activo || m.externo ? ' activo' : ''}${m.pendiente ? ' nuevo' : ''}`);
+  fila.dataset.id = m.id;
   const info = el('div');
   const nombre = el('div', 'mod-nombre', m.nombre);
   if (m.pendiente) nombre.prepend(el('span', 'insignia-nuevo', 'Nueva'));
   info.appendChild(nombre);
-  info.appendChild(el('div', 'mod-detalle', detalleMod(m, conAvion)));
+  const detalle = el('div', 'mod-detalle', detalleMod(m));
+  if (m.avion) detalle.prepend(etiquetaAvion(m.avion), ' · ');
+  info.appendChild(detalle);
   if (m.descripcion) info.appendChild(el('div', 'mod-desc', m.descripcion));
 
   if (m.pendiente) {
     const acciones = el('div', 'mod-acciones');
     const si = el('button', 'btn-primario', 'Instalar');
-    const no = el('button', 'btn-texto', 'No, gracias');
-    si.disabled = no.disabled = ocupado || estado.dcsAbierto;
+    si.disabled = ocupado || estado.dcsAbierto;
     si.addEventListener('click', () => accion(() => launcher.seleccionar(m.id, true), `Instalando ${m.nombre}…`));
-    no.addEventListener('click', () => accion(() => launcher.seleccionar(m.id, false)));
-    acciones.append(no, si);
+    acciones.append(si);
     fila.classList.add('sin-interruptor');
     fila.append(info, acciones);
     return fila;
@@ -193,8 +219,8 @@ function crearTarjeta(m, conAvion = true) {
   const chk = document.createElement('input');
   chk.type = 'checkbox';
   chk.checked = m.seleccionado;
-  chk.disabled = m.obligatorio || ocupado || estado.dcsAbierto;
-  chk.title = m.obligatorio ? 'Obligatorio para el escuadrón' : '';
+  chk.disabled = m.obligatorio || m.externo || ocupado || estado.dcsAbierto;
+  chk.title = m.obligatorio ? 'Obligatorio para el escuadrón' : m.externo ? 'Instalada a mano en CoreMods: el launcher no la toca' : '';
   chk.addEventListener('change', () => accion(() => launcher.seleccionar(m.id, chk.checked)));
   inter.append(chk, el('span'));
   const [txt, clase] = etiquetaMod(m);
@@ -209,7 +235,7 @@ function crearTarjeta(m, conAvion = true) {
   } else {
     derecha.appendChild(el('span', `etiqueta ${clase}`, txt));
   }
-  if (m.versionLocal && !m.obligatorio && !progresoPorMod[m.id]) {
+  if (m.versionLocal && !m.obligatorio && !m.externo && !progresoPorMod[m.id]) {
     const borrar = el('button', 'btn-borrar');
     borrar.title = 'Borrar del PC';
     borrar.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
@@ -254,35 +280,39 @@ function pintarGrupos(contenedor, mods, vacio) {
   }
   const grupos = new Map();
   for (const m of mods) {
-    const avion = m.avion || 'Otras';
-    if (!grupos.has(avion)) grupos.set(avion, []);
-    grupos.get(avion).push(m);
+    const escuadron = escuadronDe(m.nombre);
+    if (!grupos.has(escuadron)) grupos.set(escuadron, []);
+    grupos.get(escuadron).push(m);
   }
   const orden = [...grupos.entries()].sort(([a, la], [b, lb]) => {
     const na = la.some((m) => m.pendiente);
     const nb = lb.some((m) => m.pendiente);
     if (na !== nb) return na ? -1 : 1;
-    if (a === 'Otras' || b === 'Otras') return a === 'Otras' ? 1 : -1;
+    if (a === OTRAS || b === OTRAS) return a === OTRAS ? 1 : -1;
     return a.localeCompare(b, 'es');
   });
 
   let i = 0;
-  for (const [avion, lista] of orden) {
+  for (const [escuadron, lista] of orden) {
     const instaladas = lista.filter((m) => m.seleccionado).length;
     const nuevas = lista.filter((m) => m.pendiente).length;
-    const grupo = el('section', `grupo-avion${plegados.has(avion) && !nuevas ? ' plegado' : ''}`);
+    const grupo = el('section', `grupo-avion${plegados.has(escuadron) && !nuevas ? ' plegado' : ''}`);
     grupo.style.setProperty('--i', i);
 
     const cab = el('div', 'grupo-cabecera');
     const titulo = el('button', 'grupo-titulo');
     titulo.innerHTML = '<svg class="grupo-flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
-    titulo.appendChild(el('h2', null, avion));
+    titulo.appendChild(el('h2', null, escuadron));
+    const aviones = [...new Set(lista.map((m) => m.avion).filter(Boolean))];
+    const iconos = el('span', 'grupo-iconos');
+    for (const avion of aviones) iconos.appendChild(iconoAvion(avion) || el('span', 'grupo-avion-texto', avion));
+    titulo.appendChild(iconos);
     const resumen = `${lista.length} ${lista.length === 1 ? 'skin' : 'skins'} · ${instaladas} instalada${instaladas === 1 ? '' : 's'}`;
     titulo.appendChild(el('span', 'grupo-resumen', resumen));
     if (nuevas) titulo.appendChild(el('span', 'insignia-nuevo', nuevas === 1 ? '1 nueva' : `${nuevas} nuevas`));
     titulo.addEventListener('click', () => {
       grupo.classList.toggle('plegado');
-      if (grupo.classList.contains('plegado')) plegados.add(avion); else plegados.delete(avion);
+      if (grupo.classList.contains('plegado')) plegados.add(escuadron); else plegados.delete(escuadron);
       guardarPlegados();
     });
     cab.appendChild(titulo);
@@ -298,9 +328,12 @@ function pintarGrupos(contenedor, mods, vacio) {
       todas.disabled = ocupado || estado.dcsAbierto;
       todas.addEventListener('click', () => accion(async () => {
         let r;
-        for (const m of sinActivar) r = await launcher.seleccionar(m.id, true);
+        for (const m of sinActivar) {
+          r = await launcher.seleccionar(m.id, true);
+          if (r.cancelado) break;
+        }
         return r;
-      }, `Instalando skins del ${avion}…`));
+      }, `Instalando skins de ${escuadron}…`));
       cab.appendChild(todas);
     }
     grupo.appendChild(cab);
@@ -308,7 +341,7 @@ function pintarGrupos(contenedor, mods, vacio) {
     const cuerpo = el('div', 'grupo-cuerpo');
     const rejilla = el('div', 'grupo-rejilla');
     ordenarNuevasPrimero(lista).forEach((m, j) => {
-      const t = crearTarjeta(m, false);
+      const t = crearTarjeta(m);
       t.style.setProperty('--i', i + j);
       rejilla.appendChild(t);
     });
@@ -319,9 +352,19 @@ function pintarGrupos(contenedor, mods, vacio) {
   }
 }
 
+const nuevosDe = (tipo) => estado.mods.filter((m) => m.pendiente && (tipo === 'mod' ? m.tipo !== 'livery' : m.tipo === 'livery'));
+
 async function instalarTodoNuevo(tipo) {
-  const nuevos = estado.mods.filter((m) => m.pendiente && (tipo === 'mod' ? m.tipo !== 'livery' : m.tipo === 'livery'));
-  for (const m of nuevos) await launcher.seleccionar(m.id, true);
+  for (const m of nuevosDe(tipo)) {
+    const r = await launcher.seleccionar(m.id, true);
+    if (r.cancelado) return r;
+  }
+  return launcher.estado();
+}
+
+// «Leído»: quita el aviso de nuevas de toda la vista sin instalar nada.
+async function marcarLeidas(tipo) {
+  for (const m of nuevosDe(tipo)) await launcher.seleccionar(m.id, false);
   return launcher.estado();
 }
 
@@ -339,6 +382,9 @@ function pintarMods() {
     b.classList.toggle('oculto-total', n < 2);
     b.textContent = `Instalar las ${n} nuevas`;
     b.disabled = ocupado || estado.dcsAbierto;
+    const leido = document.querySelector(`#vista-${vista} .btn-leido`);
+    leido.classList.toggle('oculto-total', n === 0);
+    leido.disabled = ocupado || estado.dcsAbierto;
   }
   for (const [vista, lista] of [['skins', skins], ['mods', mods]]) {
     const noUsadas = lista.filter((m) => m.versionLocal && !m.seleccionado && !m.obligatorio);
@@ -380,6 +426,7 @@ function pintar() {
   $('nombre-escuadron').textContent = estado.nombreEscuadron;
   $('lema').textContent = estado.lema;
   document.title = estado.nombreEscuadron;
+  $('version-inicio').textContent = `Launcher v${versionCorta(estado.version)}`;
   const chip = $('chip-conexion');
   chip.textContent = 'Sin conexión';
   chip.className = `chip mal${estado.sinConexion ? '' : ' oculto'}`;
@@ -408,14 +455,50 @@ async function accion(fn, textoInicio) {
     const nuevo = await fn();
     if (nuevo) estado = nuevo;
     for (const e of nuevo?.errores || []) avisar(e);
+    if (nuevo?.cancelado) avisar('Descarga cancelada', 'info');
     avisarDetectados(nuevo);
     if (nuevo?.abrirAjustes) irA('ajustes');
   } catch (err) {
     avisar(limpiarError(err));
   } finally {
     ocupado = false;
+    mostrarCancelar(false);
     for (const k of Object.keys(progresoPorMod)) if (progresoPorMod[k].fase !== 'error') delete progresoPorMod[k];
     pintar();
+  }
+}
+
+function mostrarCancelar(visible) {
+  for (const b of $$('.btn-cancelar')) {
+    if (visible && b.classList.contains('oculto-total')) b.disabled = false;
+    b.classList.toggle('oculto-total', !visible);
+  }
+}
+for (const b of $$('.btn-cancelar')) {
+  b.addEventListener('click', () => {
+    for (const x of $$('.btn-cancelar')) x.disabled = true;
+    ponerProgreso('Cancelando…', null);
+    launcher.cancelar();
+  });
+}
+for (const b of $$('.btn-leido')) {
+  b.addEventListener('click', () => accion(() => marcarLeidas(b.closest('#vista-mods') ? 'mod' : 'livery')));
+}
+
+// Durante una descarga solo cambia la etiqueta de su tarjeta: repintar la lista entera
+// cada 150 ms hacía que las tarjetas parpadearan y perdieran el hover.
+function actualizarEtiqueta(id) {
+  const m = estado?.mods.find((x) => x.id === id);
+  const tarjeta = m && document.querySelector(`.mod[data-id="${CSS.escape(id)}"]`);
+  if (!tarjeta) return;
+  const [txt, clase] = etiquetaMod(m);
+  const etiqueta = tarjeta.querySelector('.etiqueta');
+  if (etiqueta) {
+    etiqueta.textContent = txt;
+    etiqueta.className = `etiqueta ${clase}`;
+  } else {
+    const instalar = tarjeta.querySelector('.mod-acciones .btn-primario');
+    if (instalar) instalar.textContent = txt;
   }
 }
 
@@ -494,7 +577,9 @@ launcher.alProgreso((p) => {
   else if (p.fase === 'listo') ponerProgreso(`${nombre} listo`, 1);
   else if (p.total) ponerProgreso(`Descargando ${nombre} · ${tamano(p.recibido)} de ${tamano(p.total)}`, p.recibido / p.total);
   else ponerProgreso(`Descargando ${nombre} · ${tamano(p.recibido)}`, null);
-  pintarMods();
+  if (ocupado && p.recibido != null) mostrarCancelar(true);
+  if (ocupado) actualizarEtiqueta(p.id);
+  else pintarMods();
 });
 
 launcher.alEstado((nuevo) => { estado = nuevo; avisarDetectados(nuevo); pintar(); });

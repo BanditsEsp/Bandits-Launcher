@@ -26,6 +26,24 @@ let ok = 0;
 const paso = (t) => { ok++; console.log(`  ✔ ${t}`); };
 const existe = (p) => fs.existsSync(p);
 
+// Zip de un solo archivo sin comprimir, con el nombre tal cual (para probar rutas maliciosas sin Python).
+function zipMinimo(ruta, nombre, contenido) {
+  const n = Buffer.from(nombre);
+  const datos = Buffer.from(contenido);
+  const crc = require('zlib').crc32(datos);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4);
+  local.writeUInt32LE(crc, 14); local.writeUInt32LE(datos.length, 18); local.writeUInt32LE(datos.length, 22); local.writeUInt16LE(n.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6);
+  central.writeUInt32LE(crc, 16); central.writeUInt32LE(datos.length, 20); central.writeUInt32LE(datos.length, 24); central.writeUInt16LE(n.length, 28);
+  const fin = Buffer.alloc(22);
+  const inicioCentral = local.length + n.length + datos.length;
+  fin.writeUInt32LE(0x06054b50, 0); fin.writeUInt16LE(1, 8); fin.writeUInt16LE(1, 10);
+  fin.writeUInt32LE(central.length + n.length, 12); fin.writeUInt32LE(inicioCentral, 16);
+  fs.writeFileSync(ruta, Buffer.concat([local, n, datos, central, n, fin]));
+}
+
 function publicar(version, extra = []) {
   execFileSync('node', [path.join(__dirname, '..', 'tools', 'publicar.js'),
     '--repo-local', repo, '--carpeta', skin, '--destino', 'Liveries/F-16C_50',
@@ -35,6 +53,7 @@ function publicar(version, extra = []) {
 (async () => {
   const servidor = http.createServer((req, res) => {
     const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (u === '/lento') { res.writeHead(200, { 'content-length': 10000000 }); return res.write(Buffer.alloc(100000)); }
     let archivo = path.join(repo, u);
     if (u.startsWith('/releases/')) archivo = path.join(repo, '_zips', path.basename(u));
     if (!archivo.startsWith(repo) || !existe(archivo)) { res.writeHead(404); return res.end(); }
@@ -145,8 +164,7 @@ function publicar(version, extra = []) {
   paso('destinos fuera de Saved Games\\DCS rechazados');
 
   const zipMalo = path.join(repo, '_zips', 'malo.zip');
-  const py = ['python3', 'python'].find((c) => { try { execFileSync(c, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } });
-  execFileSync(py, ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],"w"); z.writestr("../../fuera.txt","x"); z.close()', zipMalo]);
+  zipMinimo(zipMalo, '../../fuera.txt', 'x');
   await g.seleccionar('zipslip', true);
   const r4 = await g.sincronizar([...manifest.mods, { ...manifest.mods[0], id: 'zipslip', url: `${base}/releases/malo.zip`, sha256: null }], { savedGames: saved });
   assert.strictEqual(r4.errores.length, 1);
@@ -181,8 +199,7 @@ function publicar(version, extra = []) {
   paso('GitHub deduce el avión y ordena skins sueltas, carpetas y mods (y rechaza Config/)');
 
   const zipRaiz = path.join(repo, '_zips', 'raiz.zip');
-  execFileSync(['python3', 'python'].find((c) => { try { execFileSync(c, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } }),
-    ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],"w"); z.writestr("Kneeboard/F-16C_50/01.png","x"); z.close()', zipRaiz]);
+  zipMinimo(zipRaiz, 'Kneeboard/F-16C_50/01.png', 'x');
   const modRaiz = { ...manifest.mods[0], id: 'kneeboard', tipo: 'mod', destino: '.', url: `${base}/releases/raiz.zip`, sha256: null, version: '1' };
   await g.seleccionar('kneeboard', true);
   await g.sincronizar([modRaiz], { savedGames: saved });
@@ -240,7 +257,9 @@ function publicar(version, extra = []) {
   pd.poner({ detalles: 'En el hangar', estado: 'Preparando el vuelo', desde: Date.now() });
   pd.activar(true);
   await new Promise((r) => setTimeout(r, 1500));
-  assert.strictEqual(pd.listo, false);
+  // Con Discord abierto en el PC de pruebas sí conecta: solo se comprueba el caso sin Discord.
+  const discordAbierto = process.platform === 'win32' && /Discord\.exe/i.test(execFileSync('tasklist', ['/FI', 'IMAGENAME eq Discord.exe', '/NH'], { encoding: 'utf8' }));
+  if (!discordAbierto) assert.strictEqual(pd.listo, false);
   pd.activar(false);
   assert.strictEqual(pd.actividad.buttons[0].label, 'Web');
   paso('Discord: sin Discord abierto no falla y reintenta en silencio');
@@ -290,6 +309,79 @@ function publicar(version, extra = []) {
   }
   paso('detecta skins que el piloto ya tiene y no las vuelve a descargar');
 
+  {
+    const sg = path.join(raiz, 'SG3', 'DCS');
+    const liveriesCore = path.join(raiz, 'DCS World', 'CoreMods', 'aircraft', 'FA-18C', 'Liveries');
+    const dir = path.join(liveriesCore, 'FA-18C_hornet', 'VFA-88');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(path.join(raiz, 'DCS World', 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'description.lua'), 'name = "VFA-88"\n');
+    fs.writeFileSync(path.join(dir, 'casco.dds'), Buffer.alloc(150000, 5));
+    const archivos = [];
+    for (const n of ['casco.dds', 'description.lua']) {
+      const abs = path.join(dir, n);
+      archivos.push([`Liveries/FA-18C_hornet/VFA-88/${n}`, fs.statSync(abs).size, (await hashArchivo(abs)).slice(0, 20)]);
+    }
+    const { carpetasLiveriesCoreMods } = require('../src/core/rutas');
+    const raices = carpetasLiveriesCoreMods(path.join(raiz, 'DCS World', 'bin', 'DCS.exe'));
+    assert.deepStrictEqual(raices, [liveriesCore]);
+    const mod = { id: 'vfa-88', nombre: 'VFA-88', tipo: 'livery', destino: '.', version: '1', url: 'http://127.0.0.1:1/no', sha256: 'x',
+      muestra: { ruta: 'Liveries/FA-18C_hornet/VFA-88/casco.dds', tamano: 150000 } };
+    const gc = new GestorMods({ dirDatos: path.join(raiz, 'datos-core') });
+    await gc.cargar();
+    const r = await gc.sincronizar([mod], { savedGames: sg, raicesLiveries: raices, obtenerLista: async () => ({ version: '1', archivos }) });
+    assert.deepStrictEqual(r.detectados, ['VFA-88 (en CoreMods)']);
+    assert.deepStrictEqual(r.errores, [], 'no intenta descargarla');
+    assert.strictEqual(gc.entrada('vfa-88').externo, liveriesCore);
+    assert.ok(!existe(path.join(raiz, 'datos-core', 'almacen', 'vfa-88')), 'no la copia al almacén');
+    await gc.aplicarSeleccion(sg);
+    assert.ok(!existe(path.join(sg, 'Liveries')), 'no la pone también en Saved Games');
+    fs.rmSync(dir, { recursive: true });
+    const r2 = await gc.sincronizar([mod], { savedGames: sg, raicesLiveries: raices, obtenerLista: async () => ({ version: '1', archivos }) });
+    assert.strictEqual(gc.entrada('vfa-88').externo, undefined, 'si la quitan de CoreMods la gestiona el launcher');
+    assert.strictEqual(r2.errores.length, 1, 'y la intenta descargar');
+  }
+  paso('skins puestas a mano en CoreMods: se reconocen y no se duplican');
+
+  {
+    const gx = new GestorMods({ dirDatos: path.join(raiz, 'datos-cancelar') });
+    await gx.cargar();
+    const lento = { id: 'lento', nombre: 'Lento', tipo: 'livery', destino: '.', version: '1', url: `${base}/lento`, sha256: null };
+    const otro = { ...lento, id: 'otro', url: `${base}/releases/no-existe.zip` };
+    await gx.seleccionar('lento', true);
+    await gx.seleccionar('otro', true);
+    const progresos = [];
+    const pendiente = gx.sincronizar([lento, otro], { savedGames: saved, onProgreso: (p) => { progresos.push(p); if (p.recibido) gx.cancelar(); } });
+    const r = await pendiente;
+    assert.strictEqual(r.cancelado, true);
+    assert.deepStrictEqual(r.errores, [], 'cancelar no es un error y no sigue con la siguiente');
+    assert.strictEqual(gx.entrada('lento').version, null);
+    assert.deepStrictEqual(fs.readdirSync(path.join(raiz, 'datos-cancelar', 'almacen', '.tmp')), [], 'sin restos de la descarga');
+  }
+  paso('cancelar una descarga la corta, limpia y no sigue con las demás');
+
+  {
+    const { escuadronDe, iconoModulo } = require('../src/interfaz/escuadrones');
+    const casos = {
+      '2nd batallion AC Nomads': 'Escuadrón Nomads',
+      'BHELMA X 290': 'BHELMA X',
+      'BHELTRA VII 454 1': 'BHELTRA VII',
+      'F-16C BANDITS LOW VIS': 'Escuadrón Bandits',
+      'Spain 161th c 16-72 QH HIGH VIS': 'Escuadrón 161 Quebrantahuesos',
+      'Spain 161th c 16-95 Quebrantahuesos': 'Escuadrón 161 Quebrantahuesos',
+      'USAF 41st TMS Iron Titans': 'Escuadrón Titans',
+      'VFA-88 Angry Badgers CAG': 'Escuadrón Badgers',
+      'Skin cualquiera': 'Otras',
+    };
+    for (const [nombre, esperado] of Object.entries(casos)) assert.strictEqual(escuadronDe(nombre), esperado, nombre);
+    assert.strictEqual(iconoModulo('F/A-18C Hornet'), 'modulos/f-18c.png');
+    assert.strictEqual(iconoModulo('F-14B Tomcat'), 'modulos/f-14.png');
+    assert.strictEqual(iconoModulo('CH-47F Chinook'), 'modulos/ch-47.png');
+    assert.strictEqual(iconoModulo('Mi-8'), null);
+    for (const f of fs.readdirSync(path.join(__dirname, '..', 'src', 'interfaz', 'modulos'))) assert.ok(/\.png$/.test(f));
+  }
+  paso('escuadrón por nombre de skin e icono de módulo por avión');
+
   const { rutaSegura } = require('../src/core/repositorio');
   assert.ok(rutaSegura('Liveries/F-16C_50/x/a.dds'));
   for (const mala of ['../a', 'Liveries/../../x', '/etc/x', 'C:/x', '\\\\srv\\x', '']) assert.ok(!rutaSegura(mala), mala);
@@ -304,6 +396,7 @@ function publicar(version, extra = []) {
   assert.strictEqual(reparacionDcs('D:\\SteamLibrary\\steamapps\\common\\DCSWorld\\bin\\DCS.exe').tipo, 'steam');
   paso('reparar DCS: updater oficial o verificación de Steam');
 
+  servidor.closeAllConnections();
   servidor.close();
   fs.rmSync(raiz, { recursive: true, force: true });
   console.log(`\n${ok} comprobaciones OK`);

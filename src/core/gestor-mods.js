@@ -63,13 +63,26 @@ class GestorMods {
     return 'decidido' in e ? Boolean(e.decidido) : true;
   }
 
-  async descargar(mod, onProgreso = () => {}) {
+  async descargar(mod, onProgreso = () => {}, signal = undefined) {
     const marca = `${mod.id}-${crypto.randomBytes(4).toString('hex')}`;
     const zip = path.join(this.tmp, marca + '.zip');
-    const carpetaTmp = path.join(this.tmp, marca);
+    try {
+      return await this.descargarEn(mod, onProgreso, signal, zip, path.join(this.tmp, marca));
+    } catch (err) {
+      await fsp.rm(zip, { force: true });
+      throw err;
+    }
+  }
+
+  // Corta la descarga en curso (y las que quedan en la cola de sincronizar).
+  cancelar() {
+    this.abortador?.abort();
+  }
+
+  async descargarEn(mod, onProgreso, signal, zip, carpetaTmp) {
     const final = path.join(this.almacen, mod.id, mod.version.replace(/[^\w.-]/g, '_'));
 
-    const res = await fetch(mod.url, { redirect: 'follow' });
+    const res = await fetch(mod.url, { redirect: 'follow', signal });
     if (!res.ok || !res.body) throw new Error(`Descarga fallida de ${mod.nombre} (HTTP ${res.status})`);
     const total = Number(res.headers.get('content-length')) || mod.tamano || 0;
     const hash = crypto.createHash('sha256');
@@ -84,7 +97,7 @@ class GestorMods {
         cb(null, trozo);
       },
     });
-    await pipeline(Readable.fromWeb(res.body), contador, fs.createWriteStream(zip));
+    await pipeline(Readable.fromWeb(res.body), contador, fs.createWriteStream(zip), { signal });
     onProgreso({ id: mod.id, recibido, total: total || recibido });
 
     const digest = hash.digest('hex');
@@ -118,7 +131,7 @@ class GestorMods {
   async activar(id, savedGames) {
     const e = this.entrada(id);
     if (!e || !e.version) throw new Error(`El mod ${id} no está descargado`);
-    if (e.activo || e.tipo === 'instalador') return;
+    if (e.activo || e.tipo === 'instalador' || e.externo) return;
     const origen = this.carpetaAlmacen(id, e.version);
     const raizDestino = path.join(savedGames, e.destino);
     const archivos = await listarArchivos(origen);
@@ -197,17 +210,30 @@ class GestorMods {
   // ¿El piloto ya tiene esta skin o mod en Saved Games, idéntico archivo por archivo?
   // Si es así, se guarda en el almacén con enlaces a esos mismos archivos (sin descargar
   // ni ocupar espacio extra). Sus archivos no se tocan: al desactivar vuelven a quedar como estaban.
-  async yaEnElPc(mod, { savedGames, obtenerLista, onProgreso = () => {} }) {
-    if (!mod.muestra || !savedGames || !obtenerLista || mod.tipo === 'instalador') return false;
+  // Las skins también se buscan en las carpetas Liveries de CoreMods (raicesLiveries): si está
+  // allí devuelve { externo: carpeta } y no se copia nada, porque DCS ya la ve.
+  async yaEnElPc(mod, { savedGames, raicesLiveries = [], obtenerLista, onProgreso = () => {} }) {
+    if (!mod.muestra || !obtenerLista || mod.tipo === 'instalador') return false;
     const e = this.entrada(mod.id);
     if (e?.comprobado === mod.version) return false;
-    const raiz = path.join(savedGames, mod.destino);
-    const muestra = await fsp.stat(path.join(raiz, mod.muestra.ruta)).catch(() => null);
-    if (!muestra?.isFile() || muestra.size !== mod.muestra.tamano) return false;
+    const sitios = [];
+    if (savedGames) sitios.push({ raiz: path.join(savedGames, mod.destino), ruta: (rel) => rel });
+    if (mod.destino === '.' && mod.muestra.ruta.startsWith('Liveries/')) {
+      for (const r of raicesLiveries) sitios.push({ raiz: r, ruta: (rel) => rel.slice('Liveries/'.length), externo: true });
+    }
+    let sitio = null;
+    for (const s of sitios) {
+      const muestra = await fsp.stat(path.join(s.raiz, s.ruta(mod.muestra.ruta))).catch(() => null);
+      if (muestra?.isFile() && muestra.size === mod.muestra.tamano) { sitio = s; break; }
+    }
+    if (!sitio) return false;
+    const raiz = sitio.raiz;
 
     let lista;
     try { lista = await obtenerLista(mod); } catch { return false; }
     if (!lista || lista.version !== mod.version || !lista.archivos.length) return false;
+    if (sitio.externo && !lista.archivos.every(([rel]) => rel.startsWith('Liveries/'))) return false;
+    lista = { ...lista, archivos: lista.archivos.map(([rel, ...resto]) => [sitio.ruta(rel), ...resto]) };
 
     const descartar = async () => {
       onProgreso({ id: mod.id, fase: 'nada' });
@@ -223,6 +249,7 @@ class GestorMods {
     for (const [rel, , huella] of lista.archivos) {
       if (!(await hashArchivo(path.join(raiz, rel))).startsWith(huella)) return descartar();
     }
+    if (sitio.externo) return { externo: raiz };
 
     const carpetaTmp = path.join(this.tmp, `${mod.id}-${crypto.randomBytes(4).toString('hex')}`);
     for (const [rel] of lista.archivos) {
@@ -242,38 +269,57 @@ class GestorMods {
     return true;
   }
 
+  // Skin puesta a mano en CoreMods: ¿sigue allí y en la versión publicada?
+  async sigueExterno(mod, e) {
+    if (e.version !== mod.version) return false;
+    if (!mod.muestra) return true;
+    return existe(path.join(e.externo, mod.muestra.ruta.replace(/^Liveries\//, '')));
+  }
+
   // Busca en el PC las skins y mods que aún no están en el almacén.
   // soloPendientes: solo los que el piloto aún no ha aceptado ni rechazado.
-  async detectar(mods, { savedGames, obtenerLista, onProgreso = () => {}, soloPendientes = false } = {}) {
+  async detectar(mods, { savedGames, raicesLiveries, obtenerLista, onProgreso = () => {}, soloPendientes = false } = {}) {
     const encontrados = [];
     for (const mod of mods) {
       const e = (this.estado.mods[mod.id] ||= { seleccionado: false, decidido: false, activo: false, version: null });
       e.destino = mod.destino;
       e.tipo = mod.tipo;
+      if (e.externo) {
+        if (await this.sigueExterno(mod, e)) continue;
+        // Ya no está en CoreMods (o hay versión nueva): pasa a gestionarla el launcher.
+        delete e.externo;
+        e.version = null;
+      }
       if (e.activo || (e.version && (await existe(this.carpetaAlmacen(mod.id, e.version))))) continue;
       const pendiente = !this.decidido(mod.id) && !mod.obligatorio;
       if (soloPendientes ? !pendiente : !(e.seleccionado || pendiente || mod.obligatorio)) continue;
+      let hallado;
       try {
-        if (!(await this.yaEnElPc(mod, { savedGames, obtenerLista, onProgreso }))) continue;
+        hallado = await this.yaEnElPc(mod, { savedGames, raicesLiveries, obtenerLista, onProgreso });
+        if (!hallado) continue;
       } catch (err) {
         this.log(`No se pudo comprobar ${mod.id}: ${err.message}`);
         continue;
       }
+      if (hallado.externo) e.externo = hallado.externo;
       e.version = mod.version;
       e.seleccionado = true;
       e.decidido = true;
       await this.guardar();
       onProgreso({ id: mod.id, fase: 'detectado' });
-      this.log(`${mod.id} ya estaba en el PC`);
-      encontrados.push(mod.nombre);
+      this.log(`${mod.id} ya estaba en el PC${e.externo ? ' (CoreMods)' : ''}`);
+      encontrados.push(e.externo ? `${mod.nombre} (en CoreMods)` : mod.nombre);
     }
     return encontrados;
   }
 
-  async sincronizar(mods, { savedGames, obtenerLista, onProgreso = () => {} } = {}) {
+  async sincronizar(mods, { savedGames, raicesLiveries, obtenerLista, onProgreso = () => {} } = {}) {
     const ids = new Set(mods.map((m) => m.id));
     const errores = [];
-    const detectados = obtenerLista ? await this.detectar(mods, { savedGames, obtenerLista, onProgreso }) : [];
+    let cancelado = false;
+    this.abortador = new AbortController();
+    const { signal } = this.abortador;
+    const detectados = obtenerLista ? await this.detectar(mods, { savedGames, raicesLiveries, obtenerLista, onProgreso }) : [];
 
     for (const id of Object.keys(this.estado.mods)) {
       if (!ids.has(id)) {
@@ -289,11 +335,17 @@ class GestorMods {
       e.destino = mod.destino;
       e.tipo = mod.tipo;
       if (mod.obligatorio) { e.seleccionado = true; e.decidido = true; }
+      if (e.externo) {
+        if (await this.sigueExterno(mod, e)) continue;
+        delete e.externo;
+        e.version = null;
+      }
       const enAlmacen = e.version && (await existe(this.carpetaAlmacen(mod.id, e.version)));
       if (!e.seleccionado || (enAlmacen && e.version === mod.version)) continue;
+      if (signal.aborted) { cancelado = true; break; }
 
       try {
-        await this.descargar(mod, onProgreso);
+        await this.descargar(mod, onProgreso, signal);
         const estabaActivo = e.activo;
         if (estabaActivo) await this.desactivar(mod.id);
         e.version = mod.version;
@@ -302,12 +354,18 @@ class GestorMods {
         if (estabaActivo && savedGames) await this.activar(mod.id, savedGames);
         onProgreso({ id: mod.id, fase: 'listo' });
       } catch (err) {
+        if (signal.aborted) {
+          cancelado = true;
+          onProgreso({ id: mod.id, fase: 'nada' });
+          break;
+        }
         errores.push(err.message);
         onProgreso({ id: mod.id, fase: 'error', mensaje: err.message });
       }
     }
+    this.abortador = null;
     await this.guardar();
-    return { errores, detectados };
+    return { errores, detectados, cancelado };
   }
 
   async aplicarSeleccion(savedGames) {
@@ -329,6 +387,7 @@ class GestorMods {
     await fsp.rm(path.join(this.almacen, id), { recursive: true, force: true });
     const e = this.entrada(id);
     if (e) {
+      delete e.externo;
       e.version = null;
       e.seleccionado = false;
       e.decidido = true;

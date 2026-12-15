@@ -65,4 +65,14 @@ async function detectarDcsExe() {
   return null;
 }
 
-module.exports = { detectarSavedGames, detectarDcsExe, consultarRegistro };
+// Carpetas <DCS>/CoreMods/<categoría>/<módulo>/Liveries: hay pilotos que ponen allí las skins.
+function carpetasLiveriesCoreMods(dcsExe) {
+  if (!dcsExe) return [];
+  const coreMods = path.join(path.dirname(path.dirname(dcsExe)), 'CoreMods');
+  const hijos = (dir) => {
+    try { return fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(dir, e.name)); } catch { return []; }
+  };
+  return hijos(coreMods).flatMap(hijos).map((m) => path.join(m, 'Liveries')).filter(existe);
+}
+
+module.exports = { detectarSavedGames, detectarDcsExe, consultarRegistro, carpetasLiveriesCoreMods };

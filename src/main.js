@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu } = require('electron');
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
@@ -7,7 +7,7 @@ const { obtenerManifest, obtenerNoticias, obtenerMedia, obtenerLista } = require
 const { Recursos } = require('./core/recursos');
 const opcionesDcs = require('./core/opciones-dcs');
 const { PresenciaDiscord } = require('./core/discord');
-const { detectarSavedGames, detectarDcsExe } = require('./core/rutas');
+const { detectarSavedGames, detectarDcsExe, carpetasLiveriesCoreMods } = require('./core/rutas');
 const { lanzarDcs, dcsEnEjecucion, reparacionDcs, abrirReparacion } = require('./core/lanzador');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
@@ -93,6 +93,7 @@ function estadoParaInterfaz(extra = {}) {
       pendiente: !decidido,
       seleccionado: m.obligatorio || (decidido && e.seleccionado !== false),
       activo: Boolean(e.activo),
+      externo: Boolean(e.externo),
       versionLocal: e.version || null,
       alDia: e.version === m.version,
     };
@@ -127,12 +128,13 @@ let detectados = [];
 async function sincronizar() {
   const r = await gestor.sincronizar(manifest.mods, {
     savedGames: ajustes.savedGames,
+    raicesLiveries: carpetasLiveriesCoreMods(ajustes.dcsExe),
     obtenerLista: listaDe,
     onProgreso: (p) => enviar('progreso', p),
   });
   detectados.push(...r.detectados);
   if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
-  return r.errores;
+  return { errores: r.errores, cancelado: r.cancelado };
 }
 
 // Skins y mods nuevos que el piloto ya tenía puestos a mano: se dan por instalados sin preguntar.
@@ -140,6 +142,7 @@ async function detectarEnPc() {
   if (dcsAbierto || !ajustes.savedGames) return;
   const encontrados = await gestor.detectar(manifest.mods, {
     savedGames: ajustes.savedGames,
+    raicesLiveries: carpetasLiveriesCoreMods(ajustes.dcsExe),
     obtenerLista: listaDe,
     onProgreso: (p) => enviar('progreso', p),
     soloPendientes: true,
@@ -161,8 +164,28 @@ async function alCerrarDcs() {
       await gestor.guardar();
     }
     enviar('estado', estadoParaInterfaz());
-    if (ventana) { ventana.show(); ventana.restore(); }
+    salirDeBandeja();
   });
+}
+
+// Mientras DCS está en marcha el launcher se oculta en la bandeja del sistema.
+let bandeja = null;
+function aBandeja() {
+  if (!ventana) return;
+  ventana.hide();
+  if (bandeja) return;
+  bandeja = new Tray(path.join(__dirname, 'interfaz', 'emblema.png'));
+  bandeja.setToolTip(`${app.getName()} · DCS en marcha`);
+  bandeja.setContextMenu(Menu.buildFromTemplate([{ label: 'Mostrar launcher', click: mostrarVentana }]));
+  bandeja.on('click', mostrarVentana);
+}
+function mostrarVentana() {
+  if (ventana) { ventana.show(); ventana.restore(); ventana.focus(); }
+}
+function salirDeBandeja() {
+  bandeja?.destroy();
+  bandeja = null;
+  mostrarVentana();
 }
 
 async function recuperarSesion() {
@@ -281,18 +304,24 @@ function registrarIpc() {
     return estadoParaInterfaz();
   }));
 
-  ipcMain.handle('sincronizar', () => enCola(async () => {
-    const errores = await sincronizar();
-    return estadoParaInterfaz({ errores });
-  }));
+  ipcMain.handle('sincronizar', () => enCola(async () => estadoParaInterfaz(await sincronizar())));
+
+  // Fuera de la cola: tiene que poder cortar la descarga que la ocupa.
+  ipcMain.handle('cancelar', () => gestor.cancelar());
 
   ipcMain.handle('seleccionar', (_e, id, valor) => enCola(async () => {
     const mod = manifest.mods.find((m) => m.id === id);
     if (!mod || (mod.obligatorio && !valor)) return estadoParaInterfaz();
+    const antes = { ...(gestor.entrada(id) || {}) };
     await gestor.seleccionar(id, valor);
-    const errores = valor ? await sincronizar() : [];
+    const r = valor ? await sincronizar() : { errores: [] };
+    if (r.cancelado && !gestor.entrada(id).version) {
+      // Instalación cancelada: queda como estaba (si era nueva, vuelve a salir como nueva).
+      Object.assign(gestor.entrada(id), { seleccionado: Boolean(antes.seleccionado), decidido: Boolean(antes.decidido) });
+      await gestor.guardar();
+    }
     if (!ajustes.modoSesion && !dcsAbierto) await gestor.aplicarSeleccion(ajustes.savedGames);
-    return estadoParaInterfaz({ errores });
+    return estadoParaInterfaz(r);
   }));
 
   ipcMain.handle('lanzar', () => enCola(async () => {
@@ -300,7 +329,8 @@ function registrarIpc() {
     if (!ajustes.dcsExe || !fs.existsSync(ajustes.dcsExe)) {
       return estadoParaInterfaz({ errores: ['No encuentro DCS.exe. Elígelo en Ajustes.'], abrirAjustes: true });
     }
-    const errores = await sincronizar();
+    const { errores, cancelado } = await sincronizar();
+    if (cancelado) return estadoParaInterfaz({ errores, cancelado });
     await gestor.aplicarSeleccion(ajustes.savedGames);
     if (ajustes.modoSesion) {
       gestor.estado.sesionActiva = true;
@@ -310,7 +340,7 @@ function registrarIpc() {
     presenciaVolando();
     const argumentos = [ajustes.saltarLauncherDcs && !/--no-launcher/.test(ajustes.argumentos) ? '--no-launcher' : '', ajustes.argumentos].filter(Boolean).join(' ');
     lanzarDcs({ exe: ajustes.dcsExe, argumentos }, alCerrarDcs);
-    ventana?.minimize();
+    aBandeja();
     return estadoParaInterfaz({ errores });
   }));
 
@@ -439,14 +469,10 @@ function crearVentana() {
   ventana.on('unmaximize', avisarMax);
 
   ventana.on('close', (e) => {
+    // Con DCS abierto hay que quitar los mods al cerrarlo: el launcher espera en la bandeja.
     if (dcsAbierto && ajustes.modoSesion) {
       e.preventDefault();
-      ventana.minimize();
-      dialog.showMessageBox(ventana, {
-        type: 'info',
-        message: 'DCS sigue abierto',
-        detail: 'El launcher seguirá abierto hasta que cierres DCS.',
-      });
+      aBandeja();
     }
   });
 }

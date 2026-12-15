@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('launcher', {
   estado: () => ipcRenderer.invoke('estado'),
   refrescar: () => ipcRenderer.invoke('refrescar'),
   sincronizar: () => ipcRenderer.invoke('sincronizar'),
+  cancelar: () => ipcRenderer.invoke('cancelar'),
   seleccionar: (id, valor) => ipcRenderer.invoke('seleccionar', id, valor),
   lanzar: () => ipcRenderer.invoke('lanzar'),
   guardarAjustes: (a) => ipcRenderer.invoke('guardar-ajustes', a),

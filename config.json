@@ -17,7 +17,8 @@
   "recursos": {
     "fuentes": {
       "Horizon": "https://banditsesp.com/fonts/horizon.woff2",
-      "Krinkes": "https://banditsesp.com/fonts/KrinkesRegularPERSONAL.woff2"
+      "Krinkes": "https://banditsesp.com/fonts/KrinkesRegularPERSONAL.woff2",
+      "KrinkesDecor": "https://banditsesp.com/fonts/KrinkesDecorPERSONAL.woff2"
     },
     "fondos": [
       {

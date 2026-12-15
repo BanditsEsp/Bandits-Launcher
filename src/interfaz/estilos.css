@@ -110,7 +110,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .vista-lista { grid-template-rows: auto 1fr; padding: 44px 36px 24px; min-height: 0; }
 .vista-cabecera { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 16px; margin-bottom: 18px; border-bottom: 2px solid rgba(96, 165, 250, 0.35); }
 .vista-cabecera h1 { font-size: 32px; letter-spacing: 0.06em; margin-top: 6px; }
-.vista-acciones { display: flex; gap: 10px; }
+.vista-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.vista-acciones button { white-space: nowrap; }
 .rejilla-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 12px; align-content: start; overflow-y: auto; padding-right: 6px; min-height: 0; }
 .rejilla-mods::-webkit-scrollbar { width: 6px; }
 .rejilla-mods::-webkit-scrollbar-thumb { background: var(--borde-fuerte); border-radius: 3px; }
@@ -144,7 +145,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .btn-contorno { background: rgba(8, 13, 28, 0.45); color: var(--texto-fuerte); border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 999px; padding: 9px 20px; font-family: var(--fuente-titulos); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
 .btn-contorno:hover:not(:disabled) { border-color: var(--acento); color: var(--acento); }
 
-.ajustes { max-width: 720px; overflow-y: auto; }
+.ajustes { overflow-y: auto; overflow-x: hidden; min-height: 0; }
+.ajustes-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 0 16px; }
 .ajustes label { display: block; margin-bottom: 16px; font-size: 12px; color: var(--texto-suave); letter-spacing: 0.1em; text-transform: uppercase; }
 .ajustes input[type="text"] { width: 100%; margin-top: 7px; padding: 10px 12px; background: rgba(5, 10, 25, 0.6); color: var(--texto-fuerte); border: 1px solid var(--borde); border-radius: 10px; font: inherit; font-size: 13.5px; letter-spacing: normal; text-transform: none; }
 .ajustes input[type="text"]:focus { outline: none; border-color: var(--acento); }
@@ -154,7 +156,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .check { display: flex !important; gap: 12px; align-items: flex-start; line-height: 1.5; text-transform: none !important; letter-spacing: normal !important; font-size: 13.5px !important; padding: 12px 14px; border-radius: 12px; background: rgba(30, 41, 72, 0.5); border: 1px solid var(--borde); }
 .check input { margin-top: 4px; accent-color: var(--acento-fuerte); width: 16px; height: 16px; }
 .check strong { color: var(--texto-fuerte); font-weight: 500; }
-.fila-botones { display: flex; gap: 10px; align-items: center; margin-top: 22px; }
+.fila-botones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
 .espaciador { flex: 1; }
 
 .dialogo { background: linear-gradient(160deg, #1e2948, #0f172e); color: var(--texto); border: 1px solid var(--borde); border-radius: 16px; width: 640px; max-height: 80vh; padding: 0; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65); }
@@ -257,6 +259,13 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .grupo-medidor { flex: 1; height: 2px; min-width: 40px; background: rgba(96, 165, 250, 0.15); border-radius: 2px; overflow: hidden; }
 .grupo-medidor > div { height: 100%; background: linear-gradient(90deg, var(--acento-fuerte), var(--acento)); transition: width 0.5s ease; }
 .grupo-cabecera .btn-texto { flex: none; }
+.grupo-iconos { display: flex; align-items: center; gap: 6px; }
+.grupo-iconos .icono-modulo { width: 26px; height: 26px; }
+.grupo-avion-texto { font-size: 11px; color: var(--acento-claro); letter-spacing: 0.08em; text-transform: uppercase; }
+.icono-modulo { width: 18px; height: 18px; border-radius: 4px; object-fit: contain; flex: none; }
+.avion { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.lanzar-bloque .btn-cancelar { align-self: flex-end; padding: 0 2px 4px; }
+.lanzar-bloque .credito { margin-top: 2px; }
 .grupo-cuerpo { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.25s; }
 .grupo-avion.plegado .grupo-cuerpo { grid-template-rows: 0fr; opacity: 0; }
 .grupo-rejilla { min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 12px; padding: 3px 2px 8px; }
