@@ -7,7 +7,7 @@ const { obtenerManifest, obtenerNoticias, obtenerMedia, obtenerLista } = require
 const { Recursos } = require('./core/recursos');
 const opcionesDcs = require('./core/opciones-dcs');
 const { PresenciaDiscord } = require('./core/discord');
-const { detectarSavedGames, detectarDcsExe, carpetasLiveriesCoreMods } = require('./core/rutas');
+const { detectarSavedGames, detectarDcsExe, sitiosDcs } = require('./core/rutas');
 const { lanzarDcs, dcsEnEjecucion, reparacionDcs, abrirReparacion, lanzarDesinstalacion } = require('./core/lanzador');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
@@ -101,8 +101,9 @@ function estadoParaInterfaz(extra = {}) {
       seleccionado: m.obligatorio || (decidido && e.seleccionado !== false),
       activo: Boolean(e.activo),
       externo: Boolean(e.externo),
+      propio: e.propio ? { igual: Boolean(e.propio.igual) } : null,
       versionLocal: e.version || null,
-      alDia: e.version === m.version,
+      alDia: Boolean(e.propio || e.externo) || e.version === m.version,
     };
   });
   return {
@@ -135,7 +136,7 @@ let detectados = [];
 async function sincronizar() {
   const r = await gestor.sincronizar(manifest.mods, {
     savedGames: ajustes.savedGames,
-    raicesLiveries: carpetasLiveriesCoreMods(ajustes.dcsExe),
+    sitiosDcs: sitiosDcs(ajustes.dcsExe),
     obtenerLista: listaDe,
     onProgreso: (p) => enviar('progreso', p),
   });
@@ -144,15 +145,14 @@ async function sincronizar() {
   return { errores: r.errores, cancelado: r.cancelado };
 }
 
-// Skins y mods nuevos que el piloto ya tenía puestos a mano: se dan por instalados sin preguntar.
+// Skins y mods que el piloto ya tiene puestos por su cuenta: se dan por instalados y no se descargan.
 async function detectarEnPc() {
   if (dcsAbierto || !ajustes.savedGames) return;
   const encontrados = await gestor.detectar(manifest.mods, {
     savedGames: ajustes.savedGames,
-    raicesLiveries: carpetasLiveriesCoreMods(ajustes.dcsExe),
+    sitiosDcs: sitiosDcs(ajustes.dcsExe),
     obtenerLista: listaDe,
     onProgreso: (p) => enviar('progreso', p),
-    soloPendientes: true,
   });
   if (encontrados.length) {
     if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
@@ -327,9 +327,28 @@ function registrarIpc() {
       Object.assign(gestor.entrada(id), { seleccionado: Boolean(antes.seleccionado), decidido: Boolean(antes.decidido) });
       await gestor.guardar();
     }
+    const e = gestor.entrada(id);
+    // Las propias del piloto se activan o desactivan al momento, en cualquier modo.
+    if (e?.propio && !dcsAbierto) await gestor.moverPropio(id, ajustes.savedGames);
     if (!ajustes.modoSesion && !dcsAbierto) await gestor.aplicarSeleccion(ajustes.savedGames);
-    return estadoParaInterfaz(r);
+    // Recién descargado: dónde va (la carpeta de Saved Games\DCS que verá DCS; los instaladores, el almacén).
+    const instalados = [];
+    if (valor && !r.cancelado && !antes.version && e?.version === mod.version) {
+      const pieza = mod.tipo === 'instalador' ? null : (await gestor.piezas(mod))[0];
+      const donde = pieza ? path.join(ajustes.savedGames, pieza) : await gestor.ubicacion(mod, ajustes.savedGames);
+      if (donde) instalados.push({ nombre: mod.nombre, donde, alLanzar: Boolean(pieza && ajustes.modoSesion) });
+    }
+    return estadoParaInterfaz({ ...r, instalados });
   }));
+
+  ipcMain.handle('abrir-ubicacion', async (_e, id) => {
+    const mod = manifest.mods.find((m) => m.id === id);
+    const donde = mod && (await gestor.ubicacion(mod, ajustes.savedGames));
+    if (!donde) throw new Error('No está en el PC.');
+    if (fs.existsSync(donde) && fs.statSync(donde).isFile()) return shell.showItemInFolder(donde);
+    const error = await shell.openPath(donde);
+    if (error) throw new Error(error);
+  });
 
   // conLauncherDcs: abre la pantalla de inicio de DCS (con su gestor de módulos) aunque el piloto
   // tenga «Entrar directo al juego». Los mods se aplican igual por si luego entra a volar desde ahí.
@@ -455,13 +474,16 @@ function registrarIpc() {
     // Solo se borra la carpeta de datos del propio launcher, nunca otra.
     if (path.dirname(dirDatos) !== app.getPath('appData') || !/bandits/i.test(path.basename(dirDatos))) throw new Error('Carpeta de datos inesperada; no se borra nada.');
     await gestor.desactivarTodos();
+    await gestor.restaurarPropios(ajustes.savedGames); // las del piloto que estaban desactivadas, a su sitio
     discord.activar(false);
     lanzarDesinstalacion({ pid: process.pid, datos: dirDatos, desinstalador });
     setTimeout(() => app.exit(0), 500);
   }));
 
-  ipcMain.handle('abrir-carpeta', (_e, cual) => {
-    const destino = cual === 'almacen' ? gestor.almacen : ajustes.savedGames;
+  ipcMain.handle('abrir-carpeta', async (_e, cual) => {
+    const sub = { liveries: 'Liveries', mods: 'Mods' }[cual];
+    const destino = cual === 'almacen' ? gestor.almacen : path.join(ajustes.savedGames, sub || '');
+    if (sub) await fsp.mkdir(destino, { recursive: true });
     return shell.openPath(destino);
   });
 }

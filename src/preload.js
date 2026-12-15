@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('launcher', {
   borrar: (ids) => ipcRenderer.invoke('borrar', ids),
   repararDcs: () => ipcRenderer.invoke('reparar-dcs'),
   abrirCarpeta: (cual) => ipcRenderer.invoke('abrir-carpeta', cual),
+  abrirUbicacion: (id) => ipcRenderer.invoke('abrir-ubicacion', id),
   alProgreso: (fn) => ipcRenderer.on('progreso', (_e, d) => fn(d)),
   actualizar: () => ipcRenderer.invoke('actualizar'),
   alActualizacion: (fn) => ipcRenderer.on('actualizacion', (_e, d) => fn(d)),

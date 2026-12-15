@@ -268,80 +268,103 @@ function publicar(version, extra = []) {
   paso('argumentos de lanzamiento con comillas');
 
   {
+    // Skins y mods que el piloto ya tiene en Saved Games: se reconocen aunque sean otra versión o
+    // la carpeta se llame un poco distinta, no se descargan y se pueden desactivar sin perder nada.
     const sg = path.join(raiz, 'SG2', 'DCS');
-    const dir = path.join(sg, 'Liveries', 'F-16C_50', 'Viper Bandits');
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'description.lua'), 'name = "Viper Bandits"\n');
-    fs.writeFileSync(path.join(dir, 'fuselaje.dds'), Buffer.alloc(200000, 3));
-    fs.writeFileSync(path.join(dir, 'notas-mias.txt'), 'esto es mío');
-    const archivos = [];
-    for (const n of ['description.lua', 'fuselaje.dds']) {
-      const abs = path.join(dir, n);
-      archivos.push([`Liveries/F-16C_50/Viper Bandits/${n}`, fs.statSync(abs).size, (await hashArchivo(abs)).slice(0, 20)]);
-    }
-    const lista = { version: '3', archivos };
-    const mod = { id: 'viper-bandits', nombre: 'Viper Bandits', tipo: 'livery', destino: '.', version: '3', url: 'http://127.0.0.1:1/no', sha256: 'x',
-      muestra: { ruta: 'Liveries/F-16C_50/Viper Bandits/fuselaje.dds', tamano: 200000 } };
-    const otro = { ...mod, id: 'viper-otra', nombre: 'Viper otra', muestra: { ...mod.muestra } };
+    const escribir = (rel, contenido) => { fs.mkdirSync(path.dirname(path.join(sg, rel)), { recursive: true }); fs.writeFileSync(path.join(sg, rel), contenido); };
+    escribir('Liveries/F-16C_50/Viper Bandits/description.lua', 'name = "Viper Bandits"\n');
+    escribir('Liveries/F-16C_50/Viper Bandits/fuselaje.dds', Buffer.alloc(200000, 3));
+    escribir('Liveries/F-16C_50/Viper Bandits/notas-mias.txt', 'esto es mío');
+    escribir('Liveries/FA-18C_hornet/VFA 88 Angry-Badgers CAG/casco.dds', Buffer.alloc(1000, 1)); // otra versión, nombre algo distinto
+    escribir('Mods/tech/SAM Sites Asset Pack/entry.lua', 'declare_plugin("2SAP", { shortName = "2SAP" })'); // otra carpeta, mismo id
+    const lista = (id, rels) => ({ version: '1', archivos: rels.map((r) => [r, r.endsWith('fuselaje.dds') ? 200000 : 23, 'a'.repeat(20)]) });
+    const viper = { id: 'viper', nombre: 'Viper Bandits', tipo: 'livery', destino: '.', version: '1', url: 'http://127.0.0.1:1/no', muestra: { ruta: 'Liveries/F-16C_50/Viper Bandits/fuselaje.dds', tamano: 200000 } };
+    const vfa = { ...viper, id: 'vfa', nombre: 'VFA-88 Angry Badgers CAG', muestra: { ruta: 'Liveries/FA-18C_hornet/VFA-88 Angry Badgers CAG/casco.dds', tamano: 5000 } };
+    const sap = { ...viper, id: 'sap', nombre: 'SAMSitesAssetPack', tipo: 'mod', muestra: { ruta: 'Mods/tech/2SAP/entry.lua', tamano: 47 } };
+    const civil = { ...viper, id: 'civil', nombre: 'Civil Aircraft Mod', tipo: 'mod', muestra: { ruta: 'Mods/tech/Civil Aircraft Mod/entry.lua', tamano: 10 } };
+    const listas = {
+      viper: { version: '1', archivos: [['Liveries/F-16C_50/Viper Bandits/description.lua', 23, 'a'.repeat(20)], ['Liveries/F-16C_50/Viper Bandits/fuselaje.dds', 200000, 'a'.repeat(20)]] },
+      vfa: lista('vfa', ['Liveries/FA-18C_hornet/VFA-88 Angry Badgers CAG/casco.dds']),
+      sap: lista('sap', ['Mods/tech/2SAP/entry.lua']),
+      civil: lista('civil', ['Mods/tech/Civil Aircraft Mod/entry.lua']),
+    };
     const gd = new GestorMods({ dirDatos: path.join(raiz, 'datos-det') });
     await gd.cargar();
-    let pedidas = 0;
-    const obtenerLista = async (m) => { pedidas++; return m.id === 'viper-otra' ? { version: '3', archivos: [[archivos[0][0], archivos[0][1], 'f'.repeat(20)], archivos[1]] } : lista; };
-    const r = await gd.sincronizar([mod, otro], { savedGames: sg, obtenerLista });
-    assert.deepStrictEqual(r.detectados, ['Viper Bandits'], 'la idéntica se reconoce, la distinta no');
-    assert.deepStrictEqual(r.errores.length, 0);
-    assert.strictEqual(gd.entrada('viper-bandits').version, '3');
-    assert.strictEqual(gd.entrada('viper-bandits').seleccionado, true);
-    assert.ok(existe(path.join(gd.carpetaAlmacen('viper-bandits', '3'), 'Liveries/F-16C_50/Viper Bandits/fuselaje.dds')));
-    assert.strictEqual(gd.entrada('viper-otra').version, null, 'la distinta no se adopta ni se descarga (estaba pendiente)');
-    assert.strictEqual(gd.entrada('viper-otra').comprobado, '3', 'no se vuelve a comprobar');
-    const antes = pedidas;
-    await gd.detectar([otro], { savedGames: sg, obtenerLista, soloPendientes: true });
-    assert.strictEqual(pedidas, antes, 'no repite la comprobación');
+    const obtenerLista = async (m) => listas[m.id];
+    const r = await gd.sincronizar([viper, vfa, sap, civil], { savedGames: sg, obtenerLista });
+    assert.strictEqual(r.detectados.length, 3, r.detectados.join(' | '));
+    assert.deepStrictEqual(r.errores, [], 'no intenta descargar las que ya tiene');
+    assert.deepStrictEqual(gd.entrada('viper').propio, { piezas: ['Liveries/F-16C_50/Viper Bandits'], igual: true });
+    assert.deepStrictEqual(gd.entrada('vfa').propio, { piezas: ['Liveries/FA-18C_hornet/VFA 88 Angry-Badgers CAG'], igual: false }, 'otra versión y otro nombre');
+    assert.deepStrictEqual(gd.entrada('sap').propio.piezas, ['Mods/tech/SAM Sites Asset Pack'], 'por el id de su entry.lua');
+    assert.strictEqual(gd.entrada('civil').propio, undefined, 'la que no tiene sigue pendiente');
+    assert.ok(!existe(path.join(raiz, 'datos-det', 'almacen', 'viper')), 'no copia nada al almacén');
 
-    await gd.activar('viper-bandits', sg);
-    await gd.desactivar('viper-bandits');
-    assert.ok(existe(path.join(dir, 'fuselaje.dds')) && existe(path.join(dir, 'notas-mias.txt')), 'los archivos del piloto siguen ahí');
-    assert.strictEqual(fs.readFileSync(path.join(dir, 'fuselaje.dds')).length, 200000);
-    assert.ok(!fs.readdirSync(dir).some((f) => f.includes('respaldo')), 'sin restos de respaldos');
-    await gd.borrarDescarga('viper-bandits');
-    assert.ok(existe(path.join(dir, 'fuselaje.dds')), 'borrar del launcher no borra la copia del piloto');
+    await gd.seleccionar('vfa', false);
+    await gd.moverPropio('vfa', sg);
+    const guardada = path.join(sg, 'Bandits Launcher - desactivados', 'Liveries', 'FA-18C_hornet', 'VFA 88 Angry-Badgers CAG', 'casco.dds');
+    assert.ok(!existe(path.join(sg, 'Liveries', 'FA-18C_hornet', 'VFA 88 Angry-Badgers CAG')) && existe(guardada), 'desactivar la saca de DCS sin borrarla');
+    await gd.sincronizar([viper, vfa, sap, civil], { savedGames: sg, obtenerLista });
+    assert.strictEqual(gd.entrada('vfa').seleccionado, false, 'desactivada se queda desactivada');
+    await gd.restaurarPropios(sg);
+    assert.ok(existe(path.join(sg, 'Liveries', 'FA-18C_hornet', 'VFA 88 Angry-Badgers CAG', 'casco.dds')), 'restaurar la devuelve a su sitio');
+    await gd.borrarDescarga('viper');
+    assert.ok(existe(path.join(sg, 'Liveries', 'F-16C_50', 'Viper Bandits', 'notas-mias.txt')), 'borrar nunca toca lo del piloto');
+    assert.strictEqual(await gd.ubicacion(viper, sg), path.join(sg, 'Liveries', 'F-16C_50', 'Viper Bandits'));
+    fs.rmSync(path.join(sg, 'Mods'), { recursive: true });
+    await gd.detectar([sap], { savedGames: sg, obtenerLista });
+    assert.strictEqual(gd.entrada('sap').propio, undefined, 'si la quita del PC, deja de contar como instalada');
+
+    // Las de las versiones 1.2–1.4 (enlazadas al almacén) pasan a propias para poder desactivarlas.
+    escribir('Liveries/UH-1H/Vieja/piel.dds', Buffer.alloc(3000, 2));
+    const vieja = { ...viper, id: 'vieja', nombre: 'Vieja', muestra: { ruta: 'Liveries/UH-1H/Vieja/piel.dds', tamano: 3000 } };
+    fs.mkdirSync(path.join(gd.carpetaAlmacen('vieja', '1'), 'Liveries', 'UH-1H', 'Vieja'), { recursive: true });
+    fs.linkSync(path.join(sg, 'Liveries/UH-1H/Vieja/piel.dds'), path.join(gd.carpetaAlmacen('vieja', '1'), 'Liveries/UH-1H/Vieja/piel.dds'));
+    Object.assign((gd.estado.mods.vieja = { seleccionado: true, decidido: true, activo: false, version: '1' }));
+    await gd.detectar([vieja], { savedGames: sg, obtenerLista: async () => null });
+    assert.deepStrictEqual(gd.entrada('vieja').propio?.piezas, ['Liveries/UH-1H/Vieja']);
+    assert.ok(!existe(path.join(raiz, 'datos-det', 'almacen', 'vieja')) && existe(path.join(sg, 'Liveries/UH-1H/Vieja/piel.dds')), 'se borra el enlace, no la skin');
   }
-  paso('detecta skins que el piloto ya tiene y no las vuelve a descargar');
+  paso('skins y mods que el piloto ya tiene: se reconocen, no se descargan y se pueden desactivar');
 
   {
+    // En la carpeta de DCS (CoreMods, Bazar, Mods): se reconocen pero el launcher no las toca.
+    const dcs = path.join(raiz, 'DCS World');
     const sg = path.join(raiz, 'SG3', 'DCS');
-    const liveriesCore = path.join(raiz, 'DCS World', 'CoreMods', 'aircraft', 'FA-18C', 'Liveries');
-    const dir = path.join(liveriesCore, 'FA-18C_hornet', 'VFA-88');
-    fs.mkdirSync(dir, { recursive: true });
-    fs.mkdirSync(path.join(raiz, 'DCS World', 'bin'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'description.lua'), 'name = "VFA-88"\n');
-    fs.writeFileSync(path.join(dir, 'casco.dds'), Buffer.alloc(150000, 5));
-    const archivos = [];
-    for (const n of ['casco.dds', 'description.lua']) {
-      const abs = path.join(dir, n);
-      archivos.push([`Liveries/FA-18C_hornet/VFA-88/${n}`, fs.statSync(abs).size, (await hashArchivo(abs)).slice(0, 20)]);
-    }
-    const { carpetasLiveriesCoreMods } = require('../src/core/rutas');
-    const raices = carpetasLiveriesCoreMods(path.join(raiz, 'DCS World', 'bin', 'DCS.exe'));
-    assert.deepStrictEqual(raices, [liveriesCore]);
-    const mod = { id: 'vfa-88', nombre: 'VFA-88', tipo: 'livery', destino: '.', version: '1', url: 'http://127.0.0.1:1/no', sha256: 'x',
-      muestra: { ruta: 'Liveries/FA-18C_hornet/VFA-88/casco.dds', tamano: 150000 } };
+    const enCore = path.join(dcs, 'CoreMods', 'aircraft', 'FA-18C', 'Liveries', 'FA-18C_hornet', 'VFA-88');
+    const enBazar = path.join(dcs, 'Bazar', 'Liveries', 'UH-1H', 'BHELMA X 290');
+    const enMods = path.join(dcs, 'Mods', 'tech', 'Range Targets');
+    for (const d of [enCore, enBazar, enMods, path.join(dcs, 'bin')]) fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(enCore, 'casco.dds'), 'x');
+    fs.writeFileSync(path.join(enBazar, 'piel.dds'), 'x');
+    fs.writeFileSync(path.join(enMods, 'entry.lua'), "declare_plugin('476 vFG - Range Targets', {})");
+    const { sitiosDcs } = require('../src/core/rutas');
+    const sitios = sitiosDcs(path.join(dcs, 'bin', 'DCS.exe'));
+    assert.deepStrictEqual(sitios, [dcs, path.join(dcs, 'Bazar'), path.join(dcs, 'CoreMods', 'aircraft', 'FA-18C')]);
+    const base = { tipo: 'livery', destino: '.', version: '1', url: 'http://127.0.0.1:1/no' };
+    const mods = [
+      { ...base, id: 'vfa-88', nombre: 'VFA-88', muestra: { ruta: 'Liveries/FA-18C_hornet/VFA-88/casco.dds', tamano: 1 } },
+      { ...base, id: 'bhelma', nombre: 'BHELMA X 290', muestra: { ruta: 'Liveries/UH-1H/BHELMA X 290/piel.dds', tamano: 1 } },
+      { ...base, id: 'rango', nombre: '476RangeTargets', tipo: 'mod', muestra: { ruta: 'Mods/tech/476 vFG - Range Targets/entry.lua', tamano: 1 } },
+    ];
     const gc = new GestorMods({ dirDatos: path.join(raiz, 'datos-core') });
     await gc.cargar();
-    const r = await gc.sincronizar([mod], { savedGames: sg, raicesLiveries: raices, obtenerLista: async () => ({ version: '1', archivos }) });
-    assert.deepStrictEqual(r.detectados, ['VFA-88 (en CoreMods)']);
-    assert.deepStrictEqual(r.errores, [], 'no intenta descargarla');
-    assert.strictEqual(gc.entrada('vfa-88').externo, liveriesCore);
-    assert.ok(!existe(path.join(raiz, 'datos-core', 'almacen', 'vfa-88')), 'no la copia al almacén');
+    const r = await gc.sincronizar(mods, { savedGames: sg, sitiosDcs: sitios, obtenerLista: async () => null });
+    assert.strictEqual(r.detectados.length, 3, r.detectados.join(' | '));
+    assert.deepStrictEqual(r.errores, [], 'no intenta descargarlas');
+    assert.deepStrictEqual(gc.entrada('vfa-88').externo, [enCore]);
+    assert.deepStrictEqual(gc.entrada('bhelma').externo, [enBazar]);
+    assert.deepStrictEqual(gc.entrada('rango').externo, [enMods], 'mod en la carpeta Mods de DCS, por su id');
+    await gc.seleccionar('vfa-88', false);
     await gc.aplicarSeleccion(sg);
-    assert.ok(!existe(path.join(sg, 'Liveries')), 'no la pone también en Saved Games');
-    fs.rmSync(dir, { recursive: true });
-    const r2 = await gc.sincronizar([mod], { savedGames: sg, raicesLiveries: raices, obtenerLista: async () => ({ version: '1', archivos }) });
+    assert.ok(existe(path.join(enCore, 'casco.dds')) && !existe(path.join(sg, 'Liveries')), 'ni la mueve ni la duplica en Saved Games');
+    fs.rmSync(enCore, { recursive: true });
+    await gc.seleccionar('vfa-88', true);
+    const r2 = await gc.sincronizar(mods, { savedGames: sg, sitiosDcs: sitios, obtenerLista: async () => null });
     assert.strictEqual(gc.entrada('vfa-88').externo, undefined, 'si la quitan de CoreMods la gestiona el launcher');
     assert.strictEqual(r2.errores.length, 1, 'y la intenta descargar');
   }
-  paso('skins puestas a mano en CoreMods: se reconocen y no se duplican');
+  paso('skins y mods en la carpeta de DCS (CoreMods, Bazar, Mods): se reconocen y no se tocan');
 
   {
     const gx = new GestorMods({ dirDatos: path.join(raiz, 'datos-cancelar') });

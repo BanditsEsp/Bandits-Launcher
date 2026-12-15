@@ -174,7 +174,8 @@ function etiquetaMod(m) {
   if (p?.fase === 'error') return ['Error', 'error'];
   if (p && p.fase === 'comprobando') return ['Comprobando…', 'pendiente'];
   if (p && p.fase !== 'listo' && p.fase !== 'detectado') return [p.fase === 'descomprimiendo' ? 'Descomprimiendo…' : 'Descargando…', 'pendiente'];
-  if (m.externo) return ['En CoreMods', 'activo'];
+  if (m.externo) return ['En la carpeta de DCS', 'activo'];
+  if (m.propio) return m.seleccionado ? [m.propio.igual ? 'Tuya · activa' : 'Tuya · otra versión', 'activo'] : ['Tuya · desactivada', ''];
   if (!m.seleccionado) return m.versionLocal ? ['Desactivada', ''] : ['No instalada', ''];
   if (m.tipo === 'instalador') return m.versionLocal ? (m.alDia ? ['Descargado', 'listo'] : ['Actualización', 'pendiente']) : ['Sin descargar', 'pendiente'];
   if (!m.versionLocal) return ['Sin descargar', 'pendiente'];
@@ -209,7 +210,7 @@ function etiquetaAvion(avion) {
 }
 
 function crearTarjeta(m) {
-  const fila = el('div', `mod${m.activo || m.externo ? ' activo' : ''}${m.pendiente ? ' nuevo' : ''}`);
+  const fila = el('div', `mod${m.activo || m.externo || (m.propio && m.seleccionado) ? ' activo' : ''}${m.pendiente ? ' nuevo' : ''}`);
   fila.dataset.id = m.id;
   const info = el('div');
   const nombre = el('div', 'mod-nombre', m.nombre);
@@ -236,7 +237,8 @@ function crearTarjeta(m) {
   chk.type = 'checkbox';
   chk.checked = m.seleccionado;
   chk.disabled = m.obligatorio || m.externo || ocupado || estado.dcsAbierto;
-  chk.title = m.obligatorio ? 'Obligatorio para el escuadrón' : m.externo ? 'Instalada a mano en CoreMods: el launcher no la toca' : '';
+  chk.title = m.obligatorio ? 'Obligatorio para el escuadrón' : m.externo ? 'Está en la carpeta de DCS (CoreMods, Bazar o Mods): el launcher no la puede desactivar'
+    : m.propio ? 'La pusiste tú: al desactivarla se guarda en Saved Games\\DCS\\Bandits Launcher - desactivados' : '';
   chk.addEventListener('change', () => accion(() => launcher.seleccionar(m.id, chk.checked)));
   inter.append(chk, el('span'));
   const [txt, clase] = etiquetaMod(m);
@@ -261,6 +263,15 @@ function crearTarjeta(m) {
       accion(() => launcher.borrar(m.id));
     });
     derecha.appendChild(borrar);
+  }
+  if ((m.versionLocal || m.propio || m.externo) && !progresoPorMod[m.id]) {
+    const abrir = el('button', 'btn-borrar btn-ubicacion');
+    abrir.title = 'Abrir ubicación';
+    abrir.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+    abrir.addEventListener('click', async () => {
+      try { await launcher.abrirUbicacion(m.id); } catch (err) { avisar(limpiarError(err)); }
+    });
+    derecha.prepend(abrir);
   }
   fila.append(inter, info, derecha);
   return fila;
@@ -345,14 +356,7 @@ function pintarGrupos(contenedor, mods, vacio) {
     if (sinActivar.length) {
       const todas = el('button', 'btn-texto', 'Instalar todas');
       todas.disabled = ocupado || estado.dcsAbierto;
-      todas.addEventListener('click', () => accion(async () => {
-        let r;
-        for (const m of sinActivar) {
-          r = await launcher.seleccionar(m.id, true);
-          if (r.cancelado) break;
-        }
-        return r;
-      }, `Instalando skins de ${escuadron}…`));
+      todas.addEventListener('click', () => accion(() => instalarVarias(sinActivar), `Instalando skins de ${escuadron}…`));
       cab.appendChild(todas);
     }
     grupo.appendChild(cab);
@@ -373,13 +377,19 @@ function pintarGrupos(contenedor, mods, vacio) {
 
 const nuevosDe = (tipo) => estado.mods.filter((m) => m.pendiente && (tipo === 'mod' ? m.tipo !== 'livery' : m.tipo === 'livery'));
 
-async function instalarTodoNuevo(tipo) {
-  for (const m of nuevosDe(tipo)) {
-    const r = await launcher.seleccionar(m.id, true);
-    if (r.cancelado) return r;
+// Instala varias seguidas; para si se cancela y junta dónde ha ido cada una para avisar.
+async function instalarVarias(mods) {
+  let r = null;
+  const instalados = [];
+  for (const m of mods) {
+    r = await launcher.seleccionar(m.id, true);
+    instalados.push(...(r.instalados || []));
+    if (r.cancelado) break;
   }
-  return launcher.estado();
+  return r && { ...r, instalados };
 }
+
+const instalarTodoNuevo = (tipo) => instalarVarias(nuevosDe(tipo));
 
 // «Leído»: quita el aviso de nuevas de toda la vista sin instalar nada.
 async function marcarLeidas(tipo) {
@@ -478,6 +488,9 @@ async function accion(fn, textoInicio) {
     if (nuevo) estado = nuevo;
     for (const e of nuevo?.errores || []) avisar(e);
     if (nuevo?.cancelado) avisar('Descarga cancelada', 'info');
+    for (const i of nuevo?.instalados || []) {
+      avisar(`${i.nombre} instalada en ${i.donde}${i.alLanzar ? ' (se pone en DCS al lanzarlo desde el launcher)' : ''}`, 'info');
+    }
     avisarDetectados(nuevo);
     if (nuevo?.abrirAjustes) irA('ajustes');
   } catch (err) {
@@ -502,6 +515,11 @@ for (const b of $$('.btn-cancelar')) {
     ponerProgreso('Cancelando…', null);
     launcher.cancelar();
   });
+}
+for (const b of $$('.btn-abrir-carpeta')) {
+  const cual = b.closest('#vista-mods') ? 'mods' : 'liveries';
+  b.title = `Abrir Saved Games\\DCS\\${cual === 'mods' ? 'Mods' : 'Liveries'}`;
+  b.addEventListener('click', () => launcher.abrirCarpeta(cual));
 }
 for (const b of $$('.btn-leido')) {
   b.addEventListener('click', () => accion(() => marcarLeidas(b.closest('#vista-mods') ? 'mod' : 'livery')));

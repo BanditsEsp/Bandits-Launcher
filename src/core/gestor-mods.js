@@ -7,6 +7,58 @@ const { pipeline } = require('stream/promises');
 const extract = require('extract-zip');
 
 const SUFIJO_RESPALDO = '.respaldo-launcher';
+// Aquí van las skins y mods propios del piloto mientras están desactivados (DCS no mira esta carpeta).
+const CARPETA_DESACTIVADOS = 'Bandits Launcher - desactivados';
+
+const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// Piezas de una skin o mod, relativas a Saved Games\DCS: su carpeta (Liveries/<avión>/<skin>,
+// Mods/<tipo>/<mod>) o, en carpetas que comparten varios mods (Scripts, Kneeboard...), cada archivo.
+function piezasDe(destino, archivos) {
+  const piezas = new Set();
+  for (const rel of archivos) {
+    const p = (destino === '.' ? rel : `${destino}/${rel}`).split('/');
+    piezas.add(['Liveries', 'Mods'].includes(p[0]) && p.length > 3 ? p.slice(0, 3).join('/') : p.join('/'));
+  }
+  return [...piezas];
+}
+
+async function subcarpetas(dir) {
+  try {
+    return (await fsp.readdir(dir, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name);
+  } catch {
+    return [];
+  }
+}
+
+async function idsDePlugin(dir) {
+  try {
+    const lua = await fsp.readFile(path.join(dir, 'entry.lua'), 'latin1');
+    return [/declare_plugin\s*\(\s*["']([^"']+)/, /shortName\s*=\s*["']([^"']+)/].map((re) => (lua.match(re) || [])[1]).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+// Qué skins y mods hay en una carpeta tipo Saved Games\DCS: «Liveries/<avión>/<skin>» y
+// «Mods/<carpeta o id del entry.lua>», normalizados, con su ruta real.
+async function indexar(base) {
+  const indice = new Map();
+  for (const avion of await subcarpetas(path.join(base, 'Liveries'))) {
+    for (const skin of await subcarpetas(path.join(base, 'Liveries', avion))) {
+      indice.set(`Liveries/${norm(avion)}/${norm(skin)}`, `Liveries/${avion}/${skin}`);
+    }
+  }
+  for (const tipo of await subcarpetas(path.join(base, 'Mods'))) {
+    for (const carpeta of await subcarpetas(path.join(base, 'Mods', tipo))) {
+      const real = `Mods/${tipo}/${carpeta}`;
+      for (const clave of [carpeta, ...(await idsDePlugin(path.join(base, real)))]) {
+        if (!indice.has(`Mods/${norm(clave)}`)) indice.set(`Mods/${norm(clave)}`, real);
+      }
+    }
+  }
+  return indice;
+}
 
 async function listarArchivos(dir, base = dir) {
   const salida = [];
@@ -131,7 +183,7 @@ class GestorMods {
   async activar(id, savedGames) {
     const e = this.entrada(id);
     if (!e || !e.version) throw new Error(`El mod ${id} no está descargado`);
-    if (e.activo || e.tipo === 'instalador' || e.externo) return;
+    if (e.activo || e.tipo === 'instalador' || e.externo || e.propio) return;
     const origen = this.carpetaAlmacen(id, e.version);
     const raizDestino = path.join(savedGames, e.destino);
     const archivos = await listarArchivos(origen);
@@ -207,122 +259,178 @@ class GestorMods {
     for (const id of Object.keys(this.estado.mods)) await this.desactivar(id);
   }
 
-  // ¿El piloto ya tiene esta skin o mod en Saved Games, idéntico archivo por archivo?
-  // Si es así, se guarda en el almacén con enlaces a esos mismos archivos (sin descargar
-  // ni ocupar espacio extra). Sus archivos no se tocan: al desactivar vuelven a quedar como estaban.
-  // Las skins también se buscan en las carpetas Liveries de CoreMods (raicesLiveries): si está
-  // allí devuelve { externo: carpeta } y no se copia nada, porque DCS ya la ve.
-  async yaEnElPc(mod, { savedGames, raicesLiveries = [], obtenerLista, onProgreso = () => {} }) {
-    if (!mod.muestra || !obtenerLista || mod.tipo === 'instalador') return false;
-    const e = this.entrada(mod.id);
-    if (e?.comprobado === mod.version) return false;
-    const sitios = [];
-    if (savedGames) sitios.push({ raiz: path.join(savedGames, mod.destino), ruta: (rel) => rel });
-    if (mod.destino === '.' && mod.muestra.ruta.startsWith('Liveries/')) {
-      for (const r of raicesLiveries) sitios.push({ raiz: r, ruta: (rel) => rel.slice('Liveries/'.length), externo: true });
-    }
-    let sitio = null;
-    for (const s of sitios) {
-      const muestra = await fsp.stat(path.join(s.raiz, s.ruta(mod.muestra.ruta))).catch(() => null);
-      if (muestra?.isFile() && muestra.size === mod.muestra.tamano) { sitio = s; break; }
-    }
-    if (!sitio) return false;
-    const raiz = sitio.raiz;
+  // ¿Se instaló así, enlazando al almacén los archivos del piloto? (versiones 1.2 a 1.4).
+  // Esas skins no se podían desactivar: se pasan a «propias» y se borran solo los enlaces del almacén.
+  async adoptadaAntes(mod, e, savedGames) {
+    if (e.activo || !e.version || !mod.muestra || !savedGames) return false;
+    const opciones = { bigint: true };
+    const a = await fsp.stat(path.join(this.carpetaAlmacen(mod.id, e.version), mod.muestra.ruta), opciones).catch(() => null);
+    const b = await fsp.stat(path.join(savedGames, mod.destino, mod.muestra.ruta), opciones).catch(() => null);
+    return Boolean(a && b && a.ino !== 0n && a.ino === b.ino && a.dev === b.dev);
+  }
 
-    let lista;
-    try { lista = await obtenerLista(mod); } catch { return false; }
-    if (!lista || lista.version !== mod.version || !lista.archivos.length) return false;
-    if (sitio.externo && !lista.archivos.every(([rel]) => rel.startsWith('Liveries/'))) return false;
-    lista = { ...lista, archivos: lista.archivos.map(([rel, ...resto]) => [sitio.ruta(rel), ...resto]) };
-
-    const descartar = async () => {
-      onProgreso({ id: mod.id, fase: 'nada' });
-      e.comprobado = mod.version;
-      await this.guardar();
-      return false;
-    };
-    for (const [rel, tam] of lista.archivos) {
-      const st = await fsp.stat(path.join(raiz, rel)).catch(() => null);
-      if (!st?.isFile() || st.size !== tam) return descartar();
+  // Busca una skin o mod en una carpeta tipo Saved Games\DCS: por su carpeta (sin fijarse en
+  // mayúsculas, espacios ni signos) y, los mods, también por el id de su entry.lua o su nombre.
+  // Devuelve las rutas reales de sus piezas y si los archivos coinciden con los del escuadrón.
+  async buscarEn(base, indice, mod, piezas, archivos) {
+    const reales = [];
+    for (const pieza of piezas) {
+      const p = pieza.split('/');
+      let real = null;
+      if (p[0] === 'Liveries' && p.length === 3) real = indice.get(`Liveries/${norm(p[1])}/${norm(p[2])}`);
+      else if (p[0] === 'Mods' && p.length === 3) real = indice.get(`Mods/${norm(p[2])}`) || (piezas.length === 1 ? indice.get(`Mods/${norm(mod.nombre)}`) : null);
+      else if (await existe(path.join(base, pieza))) real = pieza;
+      if (!real) return null;
+      reales.push([pieza, real]);
     }
-    onProgreso({ id: mod.id, fase: 'comprobando' });
-    for (const [rel, , huella] of lista.archivos) {
-      if (!(await hashArchivo(path.join(raiz, rel))).startsWith(huella)) return descartar();
+    let igual = archivos.length > 0;
+    for (const [rel, tam] of archivos) {
+      const completo = mod.destino === '.' ? rel : `${mod.destino}/${rel}`;
+      const par = reales.find(([pieza]) => completo === pieza || completo.startsWith(`${pieza}/`));
+      const st = par && (await fsp.stat(path.join(base, par[1] + completo.slice(par[0].length))).catch(() => null));
+      if (!st?.isFile() || st.size !== tam) { igual = false; break; }
     }
-    if (sitio.externo) return { externo: raiz };
+    return { piezas: reales.map(([, real]) => real), igual };
+  }
 
-    const carpetaTmp = path.join(this.tmp, `${mod.id}-${crypto.randomBytes(4).toString('hex')}`);
-    for (const [rel] of lista.archivos) {
-      const src = path.join(raiz, rel);
-      const dst = path.join(carpetaTmp, rel);
-      await fsp.mkdir(path.dirname(dst), { recursive: true });
-      try {
-        await fsp.link(src, dst);
-      } catch {
-        await fsp.copyFile(src, dst);
+  // ¿Sigue en el PC lo que se encontró (activado o en la carpeta de desactivados)?
+  async sigueAhi(e, savedGames) {
+    if (Array.isArray(e.externo)) return (await Promise.all(e.externo.map(existe))).every(Boolean);
+    if (e.propio && savedGames) {
+      for (const rel of e.propio.piezas) {
+        if (!(await existe(path.join(savedGames, rel))) && !(await existe(path.join(savedGames, CARPETA_DESACTIVADOS, rel)))) return false;
       }
+      return true;
     }
-    const final = this.carpetaAlmacen(mod.id, mod.version);
-    await fsp.rm(final, { recursive: true, force: true });
-    await fsp.mkdir(path.dirname(final), { recursive: true });
-    await fsp.rename(carpetaTmp, final);
-    return true;
+    return false;
   }
 
-  // Skin puesta a mano en CoreMods: ¿sigue allí y en la versión publicada?
-  async sigueExterno(mod, e) {
-    if (e.version !== mod.version) return false;
-    if (!mod.muestra) return true;
-    return existe(path.join(e.externo, mod.muestra.ruta.replace(/^Liveries\//, '')));
-  }
-
-  // Busca en el PC las skins y mods que aún no están en el almacén.
-  // soloPendientes: solo los que el piloto aún no ha aceptado ni rechazado.
-  async detectar(mods, { savedGames, raicesLiveries, obtenerLista, onProgreso = () => {}, soloPendientes = false } = {}) {
+  // Busca en el PC las skins y mods que el piloto ya tiene puestos por su cuenta, para no volver a
+  // descargarlos. En Saved Games quedan como «propios» (se pueden desactivar: el launcher mueve su
+  // carpeta). En la carpeta de DCS (CoreMods, Bazar, Mods) son «externos» y no se tocan.
+  async detectar(mods, { savedGames, sitiosDcs = [], obtenerLista, onProgreso = () => {} } = {}) {
     const encontrados = [];
+    const indices = new Map();
+    // Cada carpeta es de una sola skin o mod (si dos entradas apuntan a la misma, se queda la primera).
+    const usadas = new Set(Object.values(this.estado.mods).flatMap((x) => (x.propio ? x.propio.piezas.map((p) => path.join(savedGames || '', p)) : Array.isArray(x.externo) ? x.externo : [])));
+    const indiceDe = async (base) => {
+      if (!indices.has(base)) indices.set(base, await indexar(base));
+      return indices.get(base);
+    };
     for (const mod of mods) {
+      if (mod.tipo === 'instalador') continue;
       const e = (this.estado.mods[mod.id] ||= { seleccionado: false, decidido: false, activo: false, version: null });
       e.destino = mod.destino;
       e.tipo = mod.tipo;
-      if (e.externo) {
-        if (await this.sigueExterno(mod, e)) continue;
-        // Ya no está en CoreMods (o hay versión nueva): pasa a gestionarla el launcher.
+      if (typeof e.externo === 'string') delete e.externo; // formato de la 1.3/1.4: se vuelve a buscar
+      if (e.propio || e.externo) {
+        if (await this.sigueAhi(e, savedGames)) continue;
+        delete e.propio;
         delete e.externo;
+        await this.guardar();
+      }
+      if (e.activo) continue;
+      if (e.version && (await existe(this.carpetaAlmacen(mod.id, e.version)))) {
+        if (!(await this.adoptadaAntes(mod, e, savedGames))) continue;
+        await fsp.rm(path.join(this.almacen, mod.id), { recursive: true, force: true });
         e.version = null;
       }
-      if (e.activo || (e.version && (await existe(this.carpetaAlmacen(mod.id, e.version))))) continue;
-      const pendiente = !this.decidido(mod.id) && !mod.obligatorio;
-      if (soloPendientes ? !pendiente : !(e.seleccionado || pendiente || mod.obligatorio)) continue;
-      let hallado;
+
+      let archivos = [];
+      try { archivos = (await obtenerLista?.(mod))?.archivos || []; } catch { /* sin lista: solo con la muestra */ }
+      const piezas = piezasDe(mod.destino, archivos.length ? archivos.map(([rel]) => rel) : mod.muestra ? [mod.muestra.ruta] : []);
+      if (!piezas.length) continue;
+
+      let hallado = null;
+      let base = null;
       try {
-        hallado = await this.yaEnElPc(mod, { savedGames, raicesLiveries, obtenerLista, onProgreso });
-        if (!hallado) continue;
+        for (const sitio of [savedGames, ...sitiosDcs].filter(Boolean)) {
+          hallado = await this.buscarEn(sitio, await indiceDe(sitio), mod, piezas, archivos);
+          if (hallado) { base = sitio; break; }
+        }
       } catch (err) {
         this.log(`No se pudo comprobar ${mod.id}: ${err.message}`);
-        continue;
       }
-      if (hallado.externo) e.externo = hallado.externo;
-      e.version = mod.version;
+      if (!hallado) continue;
+      const absolutas = hallado.piezas.map((rel) => path.join(base, rel));
+      if (absolutas.some((a) => usadas.has(a))) continue;
+      absolutas.forEach((a) => usadas.add(a));
+
+      if (base === savedGames) e.propio = hallado;
+      else e.externo = absolutas;
       e.seleccionado = true;
       e.decidido = true;
       await this.guardar();
       onProgreso({ id: mod.id, fase: 'detectado' });
-      this.log(`${mod.id} ya estaba en el PC${e.externo ? ' (CoreMods)' : ''}`);
-      encontrados.push(e.externo ? `${mod.nombre} (en CoreMods)` : mod.nombre);
+      const donde = path.join(base, hallado.piezas[0]);
+      this.log(`${mod.id} ya estaba en ${donde}`);
+      encontrados.push(`${mod.nombre} (${donde})`);
     }
     return encontrados;
   }
 
-  async sincronizar(mods, { savedGames, raicesLiveries, obtenerLista, onProgreso = () => {} } = {}) {
+  // Activa o desactiva una skin o mod propio del piloto moviendo su carpeta entre Saved Games\DCS
+  // y Saved Games\DCS\Bandits Launcher - desactivados (DCS no mira ahí). Nunca borra nada.
+  async moverPropio(id, savedGames) {
+    const e = this.entrada(id);
+    if (!e?.propio || !savedGames) return;
+    for (const rel of e.propio.piezas) {
+      const enDcs = path.join(savedGames, rel);
+      const guardada = path.join(savedGames, CARPETA_DESACTIVADOS, rel);
+      const [desde, hasta] = e.seleccionado ? [guardada, enDcs] : [enDcs, guardada];
+      if (!(await existe(desde)) || (await existe(hasta))) continue;
+      await fsp.mkdir(path.dirname(hasta), { recursive: true });
+      await fsp.rename(desde, hasta);
+    }
+    this.log(`${e.seleccionado ? 'Activado' : 'Desactivado'} ${id} (propio)`);
+  }
+
+  // Deja activadas todas las propias (al desinstalar el launcher o si el escuadrón la retira).
+  async restaurarPropios(savedGames) {
+    for (const [id, e] of Object.entries(this.estado.mods)) {
+      if (!e.propio || e.seleccionado) continue;
+      e.seleccionado = true;
+      await this.moverPropio(id, savedGames);
+    }
+    await this.guardar();
+  }
+
+  // Dónde está una skin o mod en el PC: la carpeta que se abre con «Abrir ubicación».
+  async ubicacion(mod, savedGames) {
+    const e = this.entrada(mod.id) || {};
+    if (Array.isArray(e.externo)) return e.externo[0];
+    if (e.propio) return path.join(savedGames, e.seleccionado ? '' : CARPETA_DESACTIVADOS, e.propio.piezas[0]);
+    if (!e.version) return null;
+    const almacen = this.carpetaAlmacen(mod.id, e.version);
+    if (e.tipo === 'instalador') return almacen;
+    const pieza = (await this.piezas(mod))[0];
+    if (!pieza) return almacen;
+    return e.activo ? path.join(savedGames, pieza) : path.join(almacen, mod.destino === '.' ? pieza : path.relative(mod.destino, pieza));
+  }
+
+  // Dónde lo pone el launcher dentro de Saved Games\DCS (sus carpetas o archivos sueltos).
+  async piezas(mod) {
+    const e = this.entrada(mod.id);
+    if (!e?.version) return [];
+    const archivos = await listarArchivos(this.carpetaAlmacen(mod.id, e.version)).catch(() => []);
+    return piezasDe(mod.destino, archivos.map((a) => a.split(path.sep).join('/')));
+  }
+
+  async sincronizar(mods, { savedGames, sitiosDcs, obtenerLista, onProgreso = () => {} } = {}) {
     const ids = new Set(mods.map((m) => m.id));
     const errores = [];
     let cancelado = false;
     this.abortador = new AbortController();
     const { signal } = this.abortador;
-    const detectados = obtenerLista ? await this.detectar(mods, { savedGames, raicesLiveries, obtenerLista, onProgreso }) : [];
+    const detectados = obtenerLista ? await this.detectar(mods, { savedGames, sitiosDcs, obtenerLista, onProgreso }) : [];
 
     for (const id of Object.keys(this.estado.mods)) {
       if (!ids.has(id)) {
+        // Si era una propia desactivada, se le devuelve a su sitio: el launcher deja de gestionarla.
+        if (this.estado.mods[id].propio && !this.estado.mods[id].seleccionado) {
+          this.estado.mods[id].seleccionado = true;
+          await this.moverPropio(id, savedGames);
+        }
         await this.desactivar(id);
         await fsp.rm(path.join(this.almacen, id), { recursive: true, force: true });
         delete this.estado.mods[id];
@@ -335,11 +443,7 @@ class GestorMods {
       e.destino = mod.destino;
       e.tipo = mod.tipo;
       if (mod.obligatorio) { e.seleccionado = true; e.decidido = true; }
-      if (e.externo) {
-        if (await this.sigueExterno(mod, e)) continue;
-        delete e.externo;
-        e.version = null;
-      }
+      if (e.propio || e.externo) continue; // ya la tiene el piloto: no se descarga
       const enAlmacen = e.version && (await existe(this.carpetaAlmacen(mod.id, e.version)));
       if (!e.seleccionado || (enAlmacen && e.version === mod.version)) continue;
       if (signal.aborted) { cancelado = true; break; }
@@ -370,7 +474,8 @@ class GestorMods {
 
   async aplicarSeleccion(savedGames) {
     for (const [id, e] of Object.entries(this.estado.mods)) {
-      if (e.seleccionado && e.version) await this.activar(id, savedGames);
+      if (e.propio) await this.moverPropio(id, savedGames);
+      else if (e.seleccionado && e.version) await this.activar(id, savedGames);
       else await this.desactivar(id);
     }
   }
@@ -383,11 +488,11 @@ class GestorMods {
   }
 
   async borrarDescarga(id) {
+    const e = this.entrada(id);
+    if (e?.propio || e?.externo) return; // son archivos del piloto: el launcher nunca los borra
     await this.desactivar(id);
     await fsp.rm(path.join(this.almacen, id), { recursive: true, force: true });
-    const e = this.entrada(id);
     if (e) {
-      delete e.externo;
       e.version = null;
       e.seleccionado = false;
       e.decidido = true;
@@ -396,4 +501,4 @@ class GestorMods {
   }
 }
 
-module.exports = { GestorMods, listarArchivos, hashArchivo };
+module.exports = { GestorMods, listarArchivos, hashArchivo, piezasDe, CARPETA_DESACTIVADOS };
