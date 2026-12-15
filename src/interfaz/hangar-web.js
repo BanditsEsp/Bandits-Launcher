@@ -135,6 +135,31 @@ function abrirFotos(m, inicio = 0) {
 
 // ── Cada skin, mod o dependencia: fotos, etiqueta y versiones ───────────────
 
+// Skins en ficha, como en Admin › Hangar de la web: foto arriba con el estado encima, datos y, abajo, interruptor y botones.
+function fichaSkin(m, fila) {
+  const fotos = m.imagenes || [];
+  const foto = el(fotos.length ? 'button' : 'div', 'ficha-foto');
+  if (fotos.length) {
+    foto.title = fotos.length > 1 ? `Ver las ${fotos.length} fotos` : 'Ver la foto';
+    const img = el('img');
+    img.alt = '';
+    imagenHangar(img, fotos[0]);
+    foto.append(img);
+    if (fotos.length > 1) foto.append(el('span', 'hg-mini-n', `${fotos.length} fotos`));
+    foto.addEventListener('click', () => abrirFotos(m));
+  } else {
+    const parche = el('img', 'ficha-parche');
+    parche.src = parcheEscuadron(m.escuadronNombre || escuadronDe(m.nombre));
+    parche.alt = '';
+    foto.append(parche);
+  }
+  const aviso = fila.querySelector('.etiqueta') || fila.querySelector('.insignia-nuevo');
+  if (aviso) foto.append(aviso);
+  fila.querySelector('.mod-nombre').parentElement.classList.add('ficha-info');
+  fila.classList.add('ficha');
+  fila.prepend(foto);
+}
+
 // Tarjetas abiertas: sobreviven a los repintados de la lista.
 const expandidas = new Set();
 
@@ -240,7 +265,8 @@ function decorarTarjeta(m, fila, info) {
   }
 
   // Miniatura con las fotos que subió el mando; al pulsar la tarjeta, se abre la galería.
-  if (m.imagenes?.length) {
+  // Las skins llevan la foto arriba, en formato ficha (fichaSkin).
+  if (m.imagenes?.length && m.categoria !== 'skin') {
     const texto = el('div', 'hg-texto');
     texto.append(...info.childNodes);
     const mini = el('button', 'hg-mini');
@@ -369,8 +395,6 @@ function pintarSaludo() {
     c.textContent = cuentaAtras(prox.inicio);
     linea.append(c);
     if (prox.apuntado) linea.append(el('span', 'op-apuntado', 'Apuntado'));
-  } else if (operaciones) {
-    linea.append(el('span', 'saludo-proxima-etiqueta', 'No hay operaciones programadas'));
   }
   t.append(linea);
   s.append(anillo, t);

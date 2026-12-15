@@ -71,7 +71,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 .inferior { grid-column: 1 / -1; grid-row: 3; display: flex; align-items: flex-end; gap: 30px; }
 .noticias-bloque { flex: 1; min-width: 0; }
-.bloque-cabecera { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.bloque-cabecera { display: flex; align-items: baseline; gap: 18px; margin-bottom: 10px; }
 .credito { margin-top: 10px; text-align: right; min-height: 14px; font-size: 10.5px; color: var(--texto-suave); letter-spacing: 0.1em; text-transform: uppercase; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
 .tira-noticias { display: flex; gap: 14px; overflow-x: auto; padding: 6px 0 6px; margin-top: -6px; scroll-snap-type: x mandatory; }
 .tira-noticias::-webkit-scrollbar { display: none; }

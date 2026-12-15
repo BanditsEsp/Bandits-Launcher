@@ -352,6 +352,7 @@ function pintarGrupos(contenedor, mods, vacio) {
     const rejilla = el('div', 'grupo-rejilla');
     ordenarNuevasPrimero(lista).forEach((m, j) => {
       const t = crearTarjeta(m);
+      if (typeof fichaSkin === 'function') fichaSkin(m, t);
       t.style.setProperty('--i', i + j);
       rejilla.appendChild(t);
     });
