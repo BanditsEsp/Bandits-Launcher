@@ -533,7 +533,7 @@ function rellenarAjustes() {
   $('aj-auto').checked = a.autoActualizar;
   $('aj-saltar').checked = a.saltarLauncherDcs !== false;
   $('aj-discord').checked = a.discord !== false;
-  $('aj-version').textContent = `Launcher v${versionCorta(estado.version)}`;
+  $('aj-version').textContent = `Launcher v${versionCorta(estado.version)} · Desarrollado por Mario Denes y Jorge Ruiz`;
 }
 $('aj-saved-elegir').addEventListener('click', async () => { const r = await launcher.elegirCarpeta(); if (r) $('aj-saved').value = r; });
 $('aj-exe-elegir').addEventListener('click', async () => { const r = await launcher.elegirExe(); if (r) $('aj-exe').value = r; });

@@ -3,6 +3,7 @@
   "productName": "Bandits Launcher",
   "version": "1.3.0",
   "description": "Launcher de Bandits Squad para DCS World",
+  "author": "Mario Denes y Jorge Ruiz",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
