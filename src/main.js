@@ -234,10 +234,15 @@ function configurarActualizador() {
     actualizador = autoUpdater;
     autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = true;
+    // La descarga diferencial (solo los trozos que cambian) se quedaba colgada con GitHub: siempre completa.
+    autoUpdater.disableDifferentialDownload = true;
     autoUpdater.on('update-available', (info) => {
       if (['nada', 'error', 'disponible'].includes(actualizacion.estado)) cambiarActualizacion({ estado: 'disponible', version: info.version });
     });
-    autoUpdater.on('download-progress', (p) => cambiarActualizacion({ ...actualizacion, estado: 'descargando', porcentaje: Math.round(p.percent) }));
+    autoUpdater.on('download-progress', (p) => {
+      ultimoProgreso = Date.now();
+      cambiarActualizacion({ ...actualizacion, estado: 'descargando', porcentaje: Math.round(p.percent) });
+    });
     autoUpdater.on('update-downloaded', () => {
       cambiarActualizacion({ ...actualizacion, estado: 'lista' });
       instalarActualizacion();
@@ -252,6 +257,29 @@ function configurarActualizador() {
   } catch { /* sin actualizador */ }
 }
 
+// Si la descarga se queda parada más de un minuto se corta, y el botón pasa a «Falló la actualización ·
+// reintentar» en vez de quedarse colgado para siempre.
+const PARADA_MAXIMA_MS = 60 * 1000;
+let ultimoProgreso = 0;
+// Si se ha parado, se reintenta sola hasta 3 veces (las descargas de GitHub a veces se quedan colgadas).
+function descargarActualizacion(intento = 1) {
+  const { CancellationToken } = require('builder-util-runtime');
+  const token = new CancellationToken();
+  let parada = false;
+  ultimoProgreso = Date.now();
+  cambiarActualizacion({ ...actualizacion, estado: 'descargando', porcentaje: 0 });
+  const vigilante = setInterval(() => {
+    if (Date.now() - ultimoProgreso > PARADA_MAXIMA_MS) { parada = true; token.cancel(); }
+  }, 5000);
+  actualizador.downloadUpdate(token)
+    .catch((err) => {
+      console.warn(`Descarga de actualización (intento ${intento}):`, err?.message);
+      if (parada && intento < 3) descargarActualizacion(intento + 1);
+      else cambiarActualizacion({ ...actualizacion, estado: 'error' });
+    })
+    .finally(() => clearInterval(vigilante));
+}
+
 function instalarActualizacion() {
   if (dcsAbierto) return;
   setTimeout(() => actualizador.quitAndInstall(true, true), 800);
@@ -263,11 +291,7 @@ function registrarIpc() {
     if (dcsAbierto) throw new Error('Cierra DCS antes de actualizar el launcher.');
     if (actualizacion.estado === 'lista') instalarActualizacion();
     else if (actualizacion.estado === 'disponible' || actualizacion.estado === 'error') {
-      cambiarActualizacion({ ...actualizacion, estado: 'descargando', porcentaje: 0 });
-      actualizador.downloadUpdate().catch((err) => {
-        console.warn('Descarga de actualización:', err?.message);
-        cambiarActualizacion({ ...actualizacion, estado: 'error' });
-      });
+      descargarActualizacion();
     }
     return actualizacion;
   });
