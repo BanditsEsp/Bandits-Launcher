@@ -451,6 +451,17 @@ function registrarIpc() {
     return r.canceled ? null : r.filePaths[0];
   });
 
+  // Ajustes: encontrar las rutas solas (lo mismo que al instalar) y decir si una ruta existe.
+  ipcMain.handle('detectar-rutas', async () => ({ savedGames: await detectarSavedGames(), dcsExe: await detectarDcsExe() }));
+  ipcMain.handle('comprobar-ruta', (_e, ruta, tipo) => {
+    try {
+      const st = fs.statSync(String(ruta));
+      return tipo === 'exe' ? st.isFile() && /\.exe$/i.test(ruta) : st.isDirectory();
+    } catch {
+      return false;
+    }
+  });
+
   ipcMain.handle('elegir-carpeta', async () => {
     const r = await dialog.showOpenDialog(ventana, {
       title: 'Elige la carpeta Saved Games\\DCS',

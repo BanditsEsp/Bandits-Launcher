@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('launcher', {
   desactivarTodo: () => ipcRenderer.invoke('desactivar-todo'),
   elegirExe: () => ipcRenderer.invoke('elegir-exe'),
   elegirCarpeta: () => ipcRenderer.invoke('elegir-carpeta'),
+  detectarRutas: () => ipcRenderer.invoke('detectar-rutas'),
+  comprobarRuta: (ruta, tipo) => ipcRenderer.invoke('comprobar-ruta', ruta, tipo),
   recurso: (url) => ipcRenderer.invoke('recurso', url),
   abrirEnlace: (url) => ipcRenderer.invoke('abrir-enlace', url),
   graficosLeer: () => ipcRenderer.invoke('graficos-leer'),

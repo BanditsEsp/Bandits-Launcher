@@ -470,6 +470,9 @@ function pintar() {
   chip.className = `chip mal${estado.sinConexion ? '' : ' oculto'}`;
   $('btn-lanzar').disabled = ocupado || estado.dcsAbierto;
   $('btn-lanzar-texto').textContent = estado.dcsAbierto ? 'DCS en marcha' : 'Lanzar DCS';
+  const porBajar = estado.mods.filter((m) => m.seleccionado && !m.alDia).length;
+  $('btn-lanzar-sub').textContent = estado.dcsAbierto ? 'En vuelo' : porBajar ? `${porBajar} por descargar antes` : 'Listo para despegar';
+  $('btn-lanzar').classList.toggle('en-vuelo', Boolean(estado.dcsAbierto));
   for (const b of $$('.btn-actualizar')) b.disabled = ocupado || estado.dcsAbierto;
   for (const b of $$('.btn-refrescar')) b.disabled = ocupado;
   pintarActualizacion();
@@ -552,6 +555,7 @@ function rellenarAjustes() {
   const a = estado.ajustes;
   $('aj-saved').value = a.savedGames || '';
   $('aj-exe').value = a.dcsExe || '';
+  for (const id of Object.keys(RUTAS)) validarRuta(id);
   $('aj-args').value = a.argumentos || '';
   $('aj-sesion').checked = a.modoSesion;
   $('aj-auto').checked = a.autoActualizar;
@@ -559,8 +563,32 @@ function rellenarAjustes() {
   $('aj-discord').checked = a.discord !== false;
   $('aj-version').textContent = `Launcher v${versionCorta(estado.version)} · Desarrollado por Mario Denes y Jorge Ruiz`;
 }
-$('aj-saved-elegir').addEventListener('click', async () => { const r = await launcher.elegirCarpeta(); if (r) $('aj-saved').value = r; });
-$('aj-exe-elegir').addEventListener('click', async () => { const r = await launcher.elegirExe(); if (r) $('aj-exe').value = r; });
+// Rutas de Ajustes: el icono del campo se pone verde si la ruta existe y ámbar si no.
+const RUTAS = { 'aj-saved': 'carpeta', 'aj-exe': 'exe' };
+async function validarRuta(id) {
+  const valor = $(id).value.trim();
+  const ok = Boolean(valor) && (await launcher.comprobarRuta(valor, RUTAS[id]));
+  const campo = $(id).closest('.campo-ruta');
+  campo.classList.toggle('ok', ok);
+  campo.classList.toggle('mal', !ok);
+  campo.title = ok ? 'Encontrada' : valor ? 'No existe esa ruta' : 'Sin elegir';
+}
+for (const id of Object.keys(RUTAS)) $(id).addEventListener('input', () => validarRuta(id));
+$('aj-saved-elegir').addEventListener('click', async () => { const r = await launcher.elegirCarpeta(); if (r) { $('aj-saved').value = r; validarRuta('aj-saved'); } });
+$('aj-exe-elegir').addEventListener('click', async () => { const r = await launcher.elegirExe(); if (r) { $('aj-exe').value = r; validarRuta('aj-exe'); } });
+for (const [id, clave, nombre] of [['aj-saved', 'savedGames', 'la carpeta Saved Games de DCS'], ['aj-exe', 'dcsExe', 'DCS.exe']]) {
+  $(`${id}-detectar`).addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    b.classList.add('buscando');
+    try {
+      const r = await launcher.detectarRutas();
+      if (r[clave]) { $(id).value = r[clave]; await validarRuta(id); }
+      if (!r[clave] || !$(id).closest('.campo-ruta').classList.contains('ok')) avisar(`No encuentro ${nombre}. Elígela con el otro botón.`, 'info');
+    } finally {
+      setTimeout(() => b.classList.remove('buscando'), 500);
+    }
+  });
+}
 $('aj-abrir-saved').addEventListener('click', () => launcher.abrirCarpeta('savedGames'));
 $('aj-reparar').addEventListener('click', async () => {
   if (estado.dcsAbierto) return avisar('Cierra DCS antes de repararlo.');
@@ -622,7 +650,12 @@ for (const b of $$('.btn-instalar-nuevo')) {
   b.addEventListener('click', () => accion(() => instalarTodoNuevo(b.closest('#vista-mods') ? 'mod' : 'livery'), 'Instalando novedades…'));
 }
 for (const b of $$('.btn-actualizar')) b.addEventListener('click', () => accion(() => launcher.sincronizar(), 'Actualizando…'));
-$('btn-lanzar').addEventListener('click', () => accion(() => launcher.lanzar(), 'Preparando mods…'));
+$('btn-lanzar').addEventListener('click', () => {
+  const b = $('btn-lanzar');
+  animar(b, 'despegando');
+  setTimeout(() => b.classList.remove('despegando'), 1150);
+  accion(() => launcher.lanzar(), 'Preparando mods…');
+});
 $('rail-modulos').addEventListener('click', async () => {
   if (ocupado) return avisar('Espera a que termine la descarga', 'info');
   if (estado.dcsAbierto) return avisar('DCS ya está abierto: los módulos se gestionan desde su pantalla de inicio.', 'info');
