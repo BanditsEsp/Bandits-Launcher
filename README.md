@@ -34,6 +34,13 @@ En `fuentes.json`. Solo se publica la versión indicada en `"version"`. Cuando e
 ]
 ```
 
+## Instalar
+
+Enlace fijo para los pilotos (siempre el mismo archivo, así va ganando confianza en Windows):
+https://github.com/catalindenesalin-gif/Bandits-Launcher/releases/download/instalador/Bandits-Launcher-Instalador.exe
+
+Al abrirlo, el launcher se actualiza solo a la última versión. Para cambiar ese archivo: Actions → Instalador fijo → Run workflow (solo de vez en cuando).
+
 ## Noticias
 
 Issues con la etiqueta `noticia` (abajo) o `launcher` (arriba).

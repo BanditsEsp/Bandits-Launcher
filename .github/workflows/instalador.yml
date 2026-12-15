@@ -1,0 +1,38 @@
+name: Instalador fijo
+
+# Copia el instalador de la última versión a la release "instalador", con un nombre que no cambia.
+# Se ejecuta a mano (Actions → Instalador fijo → Run workflow). Hazlo solo de vez en cuando:
+# cada vez que cambia el archivo, Windows vuelve a tratarlo como desconocido.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/instalador.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copiar instalador
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          TAG="$(gh api "repos/$REPO/releases/latest" --jq .tag_name)"
+          gh release download "$TAG" -R "$REPO" --pattern 'Bandits-Launcher-Setup-*.exe' --dir dl
+          mv dl/*.exe Bandits-Launcher-Instalador.exe
+          NOTAS="Instalador de Bandits Launcher (basado en $TAG). Al abrir el launcher se actualiza solo a la última versión.
+
+          Si Windows avisa de que no reconoce el programa: pulsa «Más información» y luego «Ejecutar de todas formas»."
+          if gh release view instalador -R "$REPO" >/dev/null 2>&1; then
+            gh release edit instalador -R "$REPO" --notes "$NOTAS"
+          else
+            gh release create instalador -R "$REPO" --title "Instalador" --notes "$NOTAS" --prerelease --latest=false --target main
+          fi
+          gh release upload instalador Bandits-Launcher-Instalador.exe -R "$REPO" --clobber
+          sha256sum Bandits-Launcher-Instalador.exe >> "$GITHUB_STEP_SUMMARY"
