@@ -431,6 +431,107 @@ function publicar(version, extra = []) {
   assert.ok(orden.indexOf('Uninstall') < orden.indexOf('Remove-Item'), 'primero el desinstalador, luego los datos');
   paso('desinstalar: espera a que se cierre, desinstala y borra solo sus datos');
 
+  console.log('Cuenta del escuadrón');
+  {
+    const crypto = require('crypto');
+    const { Cuenta, crearPkce, urlsDeImagenes } = require('../src/core/cuenta');
+    const b64 = (b) => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+    const { verifier, challenge } = crearPkce();
+    assert.ok(/^[A-Za-z0-9_-]{43,128}$/.test(verifier));
+    assert.strictEqual(challenge, b64(crypto.createHash('sha256').update(verifier).digest()));
+    paso('PKCE: verifier válido y challenge = base64url(sha256)');
+
+    // Web falsa: guarda el challenge al «autorizar» y comprueba el verifier al canjear.
+    const codigos = new Map();
+    let tokenValido = 'bndl_prueba';
+    let peticionesLogout = 0;
+    const web = http.createServer(async (req, res) => {
+      const u = new URL(req.url, 'http://x');
+      const json = (codigo, cuerpo) => { res.writeHead(codigo, { 'Content-Type': 'application/json' }); res.end(cuerpo ? JSON.stringify(cuerpo) : ''); };
+      let cuerpo = '';
+      for await (const t of req) cuerpo += t;
+      if (u.pathname === '/api/launcher/token') {
+        const b = JSON.parse(cuerpo);
+        const c = codigos.get(b.code);
+        codigos.delete(b.code);
+        const vale = c && c.redirect === b.redirect_uri && c.challenge === b64(crypto.createHash('sha256').update(b.code_verifier).digest());
+        return vale ? json(200, { token: tokenValido, apodo: 'Dreig' }) : json(400, { error: 'invalid_grant' });
+      }
+      if (req.headers.authorization !== `Bearer ${tokenValido}`) return json(401, { error: 'unauthenticated' });
+      if (u.pathname === '/api/launcher/perfil') return json(200, { version: 1, piloto: { apodo: 'Dreig', avatar: 'https://cdn.discordapp.com/a.png' }, modulos: [{ nombre: 'F-16C', icono: 'https://banditsesp.com/i.png' }] });
+      if (u.pathname === '/api/launcher/logout') { peticionesLogout++; return json(204); }
+      json(404);
+    });
+    await new Promise((r) => web.listen(0, '127.0.0.1', r));
+    const urlWeb = `http://127.0.0.1:${web.address().port}`;
+
+    // «Navegador»: comprueba lo que pide el launcher, «autoriza» y vuelve a 127.0.0.1.
+    let abierto = null;
+    const navegador = (modo) => async (url) => {
+      const u = new URL(url);
+      abierto = u;
+      assert.strictEqual(u.origin + u.pathname, `${urlWeb}/launcher/autorizar`);
+      assert.strictEqual(u.searchParams.get('code_challenge_method'), 'S256');
+      const vuelta = new URL(u.searchParams.get('redirect_uri'));
+      assert.strictEqual(vuelta.hostname, '127.0.0.1');
+      if (modo === 'espera') return;
+      const state = modo === 'otro-state' ? 'state-de-otro' : u.searchParams.get('state');
+      if (modo === 'cancelar') return fetch(`${vuelta}?error=access_denied&state=${state}`);
+      const code = crypto.randomBytes(16).toString('hex');
+      codigos.set(code, { challenge: modo === 'challenge-malo' ? 'x'.repeat(43) : u.searchParams.get('code_challenge'), redirect: vuelta.toString() });
+      const r = await fetch(`${vuelta}?code=${code}&state=${state}`);
+      if (modo === 'otro-state') assert.strictEqual(r.status, 400);
+    };
+    const cifrado = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(`cifrado:${s}`), decryptString: (b) => b.toString().replace(/^cifrado:/, '') };
+    const dirCuenta = path.join(raiz, 'cuenta');
+    fs.mkdirSync(dirCuenta);
+    const nueva = (modo) => new Cuenta({ web: urlWeb, dirDatos: dirCuenta, cifrado, abrirNavegador: navegador(modo) });
+
+    const c = nueva('bien');
+    assert.deepStrictEqual(await c.iniciarSesion(), { conectado: true, apodo: 'Dreig', esperando: false });
+    assert.ok(fs.readFileSync(path.join(dirCuenta, 'cuenta.bin'), 'utf8').startsWith('cifrado:'), 'el token se guarda cifrado');
+    const otraVez = nueva('bien');
+    await otraVez.cargar();
+    assert.strictEqual(otraVez.estado().conectado, true, 'la sesión sigue al reabrir el launcher');
+    paso('iniciar sesión: navegador, vuelta a 127.0.0.1, canje con PKCE y token cifrado en disco');
+
+    const perfil = await otraVez.perfil();
+    assert.strictEqual(perfil.piloto.apodo, 'Dreig');
+    assert.deepStrictEqual([...urlsDeImagenes(perfil)], ['https://cdn.discordapp.com/a.png', 'https://banditsesp.com/i.png']);
+    paso('perfil con el token y solo sus imágenes permitidas');
+
+    await assert.rejects(nueva('cancelar').iniciarSesion(), (e) => e.codigo === 'cancelado');
+    await assert.rejects(nueva('challenge-malo').iniciarSesion(), (e) => e.codigo === 'rechazado');
+    const esperando = nueva('espera');
+    const promesa = esperando.iniciarSesion();
+    await new Promise((r) => setTimeout(r, 50));
+    assert.strictEqual(esperando.estado().esperando, true);
+    // Un state que no es el suyo no cierra la espera; cancelar sí.
+    await fetch(`${new URL(abierto.searchParams.get('redirect_uri'))}?code=x&state=otro`).then((r) => assert.strictEqual(r.status, 400));
+    assert.strictEqual(esperando.estado().esperando, true);
+    esperando.cancelar();
+    await assert.rejects(promesa, (e) => e.codigo === 'cancelado');
+    assert.strictEqual(esperando.estado().esperando, false);
+    paso('cancelar en la web, PKCE que no cuadra, state ajeno y cancelar en el launcher');
+
+    tokenValido = 'bndl_otro'; // quitado desde la web
+    await assert.rejects(otraVez.perfil(), (e) => e.codigo === 'sin-sesion');
+    assert.strictEqual(otraVez.estado().conectado, false);
+    assert.ok(!existe(path.join(dirCuenta, 'cuenta.bin')), 'con un 401 se olvida la sesión');
+    paso('sesión quitada desde la web: el launcher la olvida');
+
+    tokenValido = 'bndl_prueba';
+    const cerrar = nueva('bien');
+    await cerrar.iniciarSesion();
+    await cerrar.cerrarSesion();
+    assert.strictEqual(peticionesLogout, 1);
+    assert.ok(!existe(path.join(dirCuenta, 'cuenta.bin')));
+    paso('cerrar sesión: avisa a la web y borra el token del PC');
+
+    web.close();
+  }
+
   servidor.closeAllConnections();
   servidor.close();
   fs.rmSync(raiz, { recursive: true, force: true });

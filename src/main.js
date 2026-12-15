@@ -9,6 +9,7 @@ const opcionesDcs = require('./core/opciones-dcs');
 const { PresenciaDiscord } = require('./core/discord');
 const { detectarSavedGames, detectarDcsExe, sitiosDcs } = require('./core/rutas');
 const { lanzarDcs, dcsEnEjecucion, reparacionDcs, abrirReparacion, lanzarDesinstalacion } = require('./core/lanzador');
+const { registrarCuenta } = require('./cuenta-ipc');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
 if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) config.urlBase = process.env.LAUNCHER_URL_BASE;
@@ -544,6 +545,8 @@ if (!app.requestSingleInstanceLock()) {
     await recuperarSesion();
     await refrescarRepositorio();
     registrarIpc();
+    // Cuenta del escuadrón (vista «Perfil»). En desarrollo, LAUNCHER_WEB apunta a una web local.
+    await registrarCuenta({ dirDatos, web: (!app.isPackaged && process.env.LAUNCHER_WEB) || config.web || 'https://banditsesp.com' });
     crearVentana();
     ventana.webContents.once('did-finish-load', () => setTimeout(() => enCola(detectarEnPc), 1500));
     setInterval(() => enCola(async () => {

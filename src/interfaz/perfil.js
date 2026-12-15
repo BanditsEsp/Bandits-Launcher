@@ -1,0 +1,356 @@
+// Vista «Perfil»: la ficha del piloto con la cuenta del escuadrón (la misma de la web).
+// Usa las utilidades de app.js ($, el, avisar, confirmar). Todo el texto entra con
+// textContent: nada de lo que llega de la web se interpreta como HTML.
+
+const cuenta = launcher.cuenta;
+let perfilActual = null;
+let cargandoPerfil = false;
+const imagenesPerfil = new Map(); // url -> blob: URL
+
+const fechaCorta = (iso) => (iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—');
+const fechaLarga = (iso) => (iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const numero = (n, dec = 0) => (n == null ? '—' : Number(n).toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec }));
+
+// Las imágenes remotas no se pueden poner directamente (la CSP solo deja las
+// locales): las pide el proceso principal, que las guarda en caché. Mientras
+// cargan, y si fallan, la imagen sigue ocupando su sitio pero no se ve (clase
+// pf-img-oculta): así no se descolocan las filas. Devuelve si se ha podido poner.
+function ponerImagen(img, url) {
+  img.classList.add('pf-img-oculta');
+  if (!url) return Promise.resolve(false);
+  return new Promise(async (fin) => {
+    try {
+      if (!imagenesPerfil.has(url)) imagenesPerfil.set(url, URL.createObjectURL(new Blob([await cuenta.imagen(url)])));
+    } catch {
+      return fin(false);
+    }
+    img.onload = () => { img.classList.remove('pf-img-oculta'); fin(true); };
+    img.onerror = () => fin(false);
+    img.src = imagenesPerfil.get(url);
+  });
+}
+
+function imagen(clase, url, alt = '') {
+  const img = el('img', clase);
+  img.alt = alt;
+  ponerImagen(img, url);
+  return img;
+}
+
+function seccion(titulo, extra) {
+  const s = el('section', 'pf-seccion');
+  const cab = el('div', 'pf-seccion-cab');
+  cab.append(el('h2', null, titulo));
+  if (extra) cab.append(el('span', 'pf-contador', extra));
+  s.append(cab);
+  return s;
+}
+
+function cifra(etiqueta, valor, nota, icono, esTexto = false) {
+  const c = el('div', `pf-cifra${esTexto ? ' es-texto' : ''}`);
+  if (icono) c.append(imagen('pf-cifra-icono', icono));
+  const t = el('div', 'pf-cifra-texto');
+  t.append(el('span', 'pf-cifra-etiqueta', etiqueta), el('span', 'pf-cifra-valor', valor));
+  if (nota) t.append(el('span', 'pf-cifra-nota', nota));
+  c.append(t);
+  return c;
+}
+
+function enlaceWeb(nodo, url) {
+  if (!url) return;
+  nodo.classList.add('pf-enlace');
+  nodo.title = 'Abrir en la web';
+  nodo.addEventListener('click', () => cuenta.abrirWeb(url));
+}
+
+// ── Sin sesión ──────────────────────────────────────────────────────────────
+
+function pintarSinSesion(esperando = false) {
+  perfilActual = null;
+  for (const id of ['pf-web', 'pf-refrescar', 'pf-cerrar']) $(id).classList.add('oculto-total');
+  pintarRail(null);
+
+  const c = $('pf-contenido');
+  c.replaceChildren();
+  const caja = el('div', 'pf-entrar');
+  const emblema = el('img', 'pf-entrar-emblema');
+  emblema.src = 'emblema.png';
+  emblema.alt = '';
+  caja.append(emblema, el('h2', null, 'Tu cuenta del escuadrón'));
+
+  if (esperando) {
+    caja.append(el('p', null, 'Termina en el navegador: entra con tu cuenta y pulsa «Autorizar». El launcher te espera aquí.'));
+    const fila = el('div', 'pf-entrar-botones');
+    const cancelar = el('button', 'btn-contorno', 'Cancelar');
+    cancelar.addEventListener('click', () => cuenta.cancelar());
+    const otra = el('button', 'btn-texto', 'Abrir el navegador otra vez');
+    otra.addEventListener('click', () => { cuenta.cancelar(); setTimeout(iniciarSesion, 50); });
+    fila.append(el('span', 'pf-esperando'), cancelar, otra);
+    caja.append(fila);
+  } else {
+    caja.append(el('p', null, 'Inicia sesión con la misma cuenta de banditsesp.com para ver aquí tu ficha de piloto: horas, misiones, actividad en el servidor, condecoraciones y módulos.'));
+    const entrar = el('button', 'btn-primario', 'Iniciar sesión');
+    entrar.addEventListener('click', iniciarSesion);
+    caja.append(entrar, el('p', 'nota', 'Se abrirá tu navegador. La sesión se queda guardada en este PC hasta que la cierres.'));
+  }
+  c.append(caja);
+}
+
+// Cada intento lleva su número: si se cancela uno para abrir otro, la respuesta
+// tardía del primero no debe pintar encima del segundo.
+let intentoSesion = 0;
+
+async function iniciarSesion() {
+  const intento = ++intentoSesion;
+  pintarSinSesion(true);
+  const r = await cuenta.iniciar();
+  if (intento !== intentoSesion) return;
+  if (r.error) {
+    if (r.codigo !== 'cancelado') avisar(r.error);
+    return pintarSinSesion(false);
+  }
+  avisar(`Sesión iniciada${r.apodo ? ` como ${r.apodo}` : ''}.`, 'info');
+  cargarPerfil();
+}
+
+// ── Con sesión ──────────────────────────────────────────────────────────────
+
+function pintarRail(perfil) {
+  const avatar = $('rail-perfil-avatar');
+  const icono = document.querySelector('#rail-perfil svg');
+  // El icono de siempre hasta que el avatar se ha cargado bien; si no carga, se queda el icono.
+  avatar.classList.add('oculto-total');
+  icono.classList.remove('oculto-total');
+  if (!perfil?.piloto?.avatar) return;
+  ponerImagen(avatar, perfil.piloto.avatar).then((ok) => {
+    if (!ok || perfilActual !== perfil) return;
+    avatar.classList.remove('oculto-total');
+    icono.classList.add('oculto-total');
+  });
+}
+
+function pintarCabecera(p) {
+  const piloto = p.piloto;
+  const cab = el('div', 'pf-ficha');
+  const avatar = el('img', 'pf-avatar');
+  avatar.alt = piloto.apodo;
+  cab.append(avatar);
+  // Un avatar de Discord que ya no existe: el emblema del escuadrón en su lugar.
+  ponerImagen(avatar, piloto.avatar).then((ok) => {
+    if (ok) return;
+    avatar.onload = () => avatar.classList.remove('pf-img-oculta');
+    avatar.src = 'emblema.png';
+  });
+  const datos = el('div', 'pf-ficha-datos');
+  datos.append(el('div', 'pf-apodo', piloto.apodo));
+  if (piloto.nombreReal) datos.append(el('div', 'pf-nombre', piloto.nombreReal));
+  const chips = el('div', 'pf-chips');
+  chips.append(el('span', `pf-chip situacion-${piloto.situacion?.clave || 'active'}`, piloto.situacion?.texto || 'Activo'));
+  if (piloto.mando) chips.append(el('span', 'pf-chip mando', 'Mando'));
+  chips.append(el('span', 'pf-chip', `En el escuadrón desde ${fechaCorta(piloto.enEscuadronDesde)}`));
+  datos.append(chips);
+  cab.append(datos);
+  return cab;
+}
+
+function pintarCifras(p) {
+  const c = p.cifras;
+  const fila = el('div', 'pf-cifras');
+  fila.append(
+    cifra('Misiones', numero(c.misiones)),
+    cifra('Horas de vuelo', `${numero(c.horas, 1)} h`),
+    cifra('Aeronave favorita', c.aeronaveFavorita?.nombre || 'Sin elegir', null, c.aeronaveFavorita?.icono || null, true),
+  );
+  const mv = c.masVolada;
+  const nota = !mv ? null : mv.metrica === 'time' ? `${numero(mv.horas, 1)} h en el servidor` : `${mv.misiones} ${mv.misiones === 1 ? 'misión' : 'misiones'}`;
+  fila.append(cifra('Más volada', mv?.nombre || 'Sin datos', nota, mv?.icono || null, true));
+  return fila;
+}
+
+function pintarServidor(s) {
+  const sec = seccion('En el servidor');
+  if (!s) {
+    sec.append(el('p', 'pf-vacio', 'Tu cuenta de DCS no está vinculada todavía. Vincúlala desde el servidor para ver aquí tu actividad.'));
+    return sec;
+  }
+  if (s.aviso) sec.append(el('p', 'pf-aviso', s.aviso));
+  const kpis = el('div', 'pf-kpis');
+  const kpi = (etiqueta, valor) => { const k = el('div', 'pf-kpi'); k.append(el('span', 'pf-kpi-valor', valor), el('span', 'pf-kpi-etiqueta', etiqueta)); return k; };
+  kpis.append(
+    kpi('Despegues', numero(s.despegues)),
+    kpi('Aterrizajes', s.porcentajeAterrizajes == null ? numero(s.aterrizajes) : `${numero(s.aterrizajes)} · ${s.porcentajeAterrizajes}%`),
+    kpi('Sesiones', numero(s.sesiones)),
+    kpi('Min. por sesión', numero(s.minutosPorSesion)),
+    kpi('Eyecciones', numero(s.eyecciones)),
+    kpi('Último vuelo', s.ultimoVuelo ? fechaCorta(s.ultimoVuelo) : '—'),
+  );
+  sec.append(kpis);
+
+  const filas = s.aeronaves?.filas || [];
+  if (filas.length) {
+    const lista = el('div', 'pf-barras');
+    const unidad = s.aeronaves.metrica === 'hours' ? ' h' : '';
+    for (const f of filas) {
+      const b = el('div', 'pf-barra');
+      const nombre = el('div', 'pf-barra-nombre');
+      nombre.append(imagen('pf-barra-icono', f.icono), el('span', null, f.nombre));
+      const pista = el('div', 'pf-barra-pista');
+      const relleno = el('div', 'pf-barra-relleno');
+      relleno.style.width = `${Math.max(2, Math.min(100, f.porcentaje))}%`;
+      pista.append(relleno);
+      b.append(nombre, pista, el('span', 'pf-barra-valor', `${numero(f.valor, unidad ? 1 : 0)}${unidad}`));
+      lista.append(b);
+    }
+    sec.append(lista);
+  }
+
+  if (s.areas?.length) {
+    const areas = el('div', 'pf-areas');
+    for (const a of s.areas) {
+      const chip = el('span', 'pf-area', `${a.nombre} · ${a.veces}`);
+      chip.style.setProperty('--color-area', /^#[0-9a-f]{3,8}$/i.test(a.color) ? a.color : 'var(--acento)');
+      areas.append(chip);
+    }
+    sec.append(areas);
+  }
+  return sec;
+}
+
+function pintarHistorial(lista) {
+  const sec = seccion('Historial operativo');
+  if (!lista.length) {
+    sec.append(el('p', 'pf-vacio', 'Todavía no hay misiones en tu historial.'));
+    return sec;
+  }
+  for (const m of lista) {
+    const fila = el('div', 'pf-mision');
+    fila.append(imagen('pf-mision-icono', m.aeronave?.icono));
+    const t = el('div', 'pf-mision-texto');
+    t.append(el('span', 'pf-mision-titulo', m.titulo), el('span', 'pf-mision-detalle', [m.escuadron, m.indicativo, m.aeronave?.nombre].filter(Boolean).join(' · ')));
+    fila.append(t, el('time', 'pf-mision-fecha', fechaCorta(m.fecha)));
+    enlaceWeb(fila, m.url);
+    sec.append(fila);
+  }
+  return sec;
+}
+
+function pintarActividad(lista) {
+  const sec = seccion('Actividad');
+  if (!lista.length) {
+    sec.append(el('p', 'pf-vacio', 'Sin actividad todavía.'));
+    return sec;
+  }
+  const ul = el('ul', 'pf-actividad');
+  for (const a of lista) {
+    const li = el('li', `pf-evento tipo-${String(a.tipo || '').replace(/[^a-z-]/g, '')}`);
+    const t = el('div', 'pf-evento-texto');
+    t.append(el('span', 'pf-evento-titulo', a.titulo));
+    if (a.detalle) t.append(el('span', 'pf-evento-detalle', a.detalle));
+    li.append(el('span', 'pf-evento-punto'), t, el('time', 'pf-evento-fecha', fechaLarga(a.fecha)));
+    ul.append(li);
+  }
+  sec.append(ul);
+  return sec;
+}
+
+function pintarCondecoraciones(grupos) {
+  const total = grupos.reduce((n, g) => n + g.items.filter((i) => i.obtenida).length, 0);
+  const sec = seccion('Condecoraciones', total ? `${total} obtenidas` : null);
+  if (!grupos.length) {
+    sec.append(el('p', 'pf-vacio', 'Todavía no tienes condecoraciones.'));
+    return sec;
+  }
+  for (const g of grupos) {
+    if (g.grupo) sec.append(el('div', 'pf-grupo', g.grupo));
+    const rejilla = el('div', 'pf-medallas');
+    for (const c of g.items) {
+      const m = el('div', `pf-medalla${c.obtenida ? '' : ' bloqueada'}`);
+      m.title = c.obtenida ? [c.nombre, c.descripcion].filter(Boolean).join('\n') : `${c.nombre} (sin obtener)`;
+      m.append(imagen('pf-medalla-img', c.imagen, c.nombre), el('span', 'pf-medalla-nombre', c.nombre));
+      rejilla.append(m);
+    }
+    sec.append(rejilla);
+  }
+  return sec;
+}
+
+function pintarModulos(lista) {
+  const sec = seccion('Módulos', lista.length ? `${lista.length} adquiridos` : null);
+  if (!lista.length) {
+    sec.append(el('p', 'pf-vacio', 'No hay módulos registrados. Se sacan de tus roles de Discord.'));
+    return sec;
+  }
+  const rejilla = el('div', 'pf-modulos');
+  for (const m of lista) {
+    const chip = el('div', 'pf-modulo');
+    chip.title = m.nombre;
+    chip.append(imagen('pf-modulo-icono', m.icono), el('span', null, m.nombre));
+    rejilla.append(chip);
+  }
+  sec.append(rejilla);
+  return sec;
+}
+
+function pintarPerfil(p) {
+  perfilActual = p;
+  for (const id of ['pf-web', 'pf-refrescar', 'pf-cerrar']) $(id).classList.remove('oculto-total');
+  pintarRail(p);
+
+  const c = $('pf-contenido');
+  c.replaceChildren();
+  if (p.sinConexion) c.append(el('p', 'pf-aviso', 'Sin conexión con la web: es la última ficha que se descargó.'));
+  c.append(pintarCabecera(p), pintarCifras(p));
+  const columnas = el('div', 'pf-columnas');
+  const izq = el('div', 'pf-columna');
+  const der = el('div', 'pf-columna');
+  izq.append(pintarServidor(p.servidor), pintarHistorial(p.historial || []), pintarCondecoraciones(p.condecoraciones || []));
+  der.append(pintarActividad(p.actividad || []), pintarModulos(p.modulos || []));
+  columnas.append(izq, der);
+  c.append(columnas);
+}
+
+async function cargarPerfil() {
+  if (cargandoPerfil) return;
+  cargandoPerfil = true;
+  if (!perfilActual) $('pf-contenido').replaceChildren(el('p', 'pf-vacio', 'Cargando tu ficha…'));
+  try {
+    const r = await cuenta.perfil();
+    if (r.error) {
+      if (r.codigo === 'sin-sesion') {
+        if (perfilActual || vistaActual === 'perfil') avisar(r.error, 'info');
+        return pintarSinSesion(false);
+      }
+      avisar(r.error);
+      if (!perfilActual) $('pf-contenido').replaceChildren(el('p', 'pf-vacio', r.error));
+      return;
+    }
+    pintarPerfil(r.perfil);
+  } finally {
+    cargandoPerfil = false;
+  }
+}
+
+$('pf-refrescar').addEventListener('click', cargarPerfil);
+$('pf-web').addEventListener('click', () => perfilActual?.piloto?.perfilUrl && cuenta.abrirWeb(perfilActual.piloto.perfilUrl));
+$('pf-cerrar').addEventListener('click', async () => {
+  const si = await confirmar({
+    titulo: '¿Cerrar sesión?',
+    texto: 'Este PC dejará de estar conectado a tu cuenta del escuadrón. Podrás volver a entrar cuando quieras.',
+    aceptar: 'Cerrar sesión',
+    peligro: true,
+  });
+  if (!si) return;
+  await cuenta.cerrar();
+  pintarSinSesion(false);
+});
+
+// Al entrar en la vista se refresca; app.js ya se encarga de enseñarla.
+$('rail-perfil').addEventListener('click', () => {
+  if (perfilActual) cargarPerfil();
+});
+
+(async () => {
+  const e = await cuenta.estado();
+  if (e.conectado) cargarPerfil();
+  else pintarSinSesion(false);
+})();
