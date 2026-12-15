@@ -12,8 +12,7 @@ const TOKEN = process.env.GITHUB_TOKEN;
 const RAIZ = path.join(__dirname, '..');
 const BANDEJA = path.join(RAIZ, 'subir-skins');
 const ARCHIVO_MANIFEST = path.join(RAIZ, 'manifest.json');
-const ARCHIVO_CONFIG = path.join(RAIZ, 'skins.json');
-const ARCHIVO_FUENTES = path.join(RAIZ, 'fuentes.json');
+const ARCHIVO_HUELLAS = path.join(RAIZ, 'hangar-huellas.json');
 const DIR_LISTAS = path.join(RAIZ, 'listas');
 const TAG_ORIGEN = 'skins';
 const TAG_LAUNCHER = 'skins-launcher';
@@ -54,7 +53,6 @@ const PISTAS = [
 
 const resumen = [];
 const anota = (t) => { console.log(t); resumen.push(t); };
-const fallos = [];
 
 async function api(ruta, opciones = {}) {
   const url = ruta.startsWith('http') ? ruta : `https://api.github.com${ruta}`;
@@ -169,7 +167,7 @@ function planificar(dir, nombreArchivo, config = {}) {
   if (primeras.has('Config') || primeras.has('MissionEditor')) throw new Error('contiene Config o MissionEditor (no permitido)');
 
   if (config.destino) {
-    if (!/^(Mods|Liveries|Scripts|Kneeboard|Missions|Sounds|Tracks)\/[^.]/.test(config.destino) || config.destino.includes('..')) throw new Error('destino no válido en skins.json');
+    if (!/^(Mods|Liveries|Scripts|Kneeboard|Missions|Sounds|Tracks)\/[^.]/.test(config.destino) || config.destino.includes('..')) throw new Error('destino no válido');
     return { tipo: config.destino.startsWith('Liveries/') ? 'livery' : 'mod', aviones: config.avion ? [config.avion] : [], copias: [{ origen: '', destino: config.destino }] };
   }
 
@@ -198,7 +196,7 @@ function planificar(dir, nombreArchivo, config = {}) {
       || (padre && AVIONES[padre] ? padre : null)
       || adivinarAvion(lua)
       || padre;
-    if (!avion) throw new Error('no se reconoce el avión (ponlo en skins.json o mete la skin en una carpeta con el nombre del avión)');
+    if (!avion) throw new Error('no se reconoce el avión (elige su carpeta en el panel o mete la skin en una carpeta con el nombre del avión)');
     const nombreSkin = partes.length ? partes[partes.length - 1] : nombreBonito(nombreArchivo);
     aviones.add(avion);
     copias.push({ origen: partes.join('/'), destino: `Liveries/${avion}/${nombreSkin}` });
@@ -226,7 +224,7 @@ function coincide(nombre, patron) {
 
 function listarArchivo(archivo) {
   return execFileSync('7z', ['l', '-ba', '-slt', archivo], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
-    .split('\n').filter((l) => l.startsWith('Path = ')).map((l) => l.slice(7).replace(/\\/g, '/'));
+    .split(/\r?\n/).filter((l) => l.startsWith('Path = ')).map((l) => l.slice(7).replace(/\\/g, '/'));
 }
 
 function idDrive(valor) {
@@ -257,251 +255,391 @@ async function pedirDrive(id, opciones = {}) {
   throw new Error('Drive no deja descargarlo (tiene que estar compartido como «Cualquier persona con el enlace»)');
 }
 
-// Las fuentes externas solo se publican en la versión aprobada en fuentes.json ("version").
-// Si el autor saca otra, se avisa en una Issue y no cambia nada hasta que se apruebe.
-const porAprobar = [];
-
-async function obtenerFuente(f, tmp, previo, launcher, id) {
-  const nombreF = f.nombre || f.github || f.drive;
-  if (f.github) {
-    if (!/^[\w.-]+\/[\w.-]+$/.test(f.github)) throw new Error('"github" debe ser usuario/repositorio');
-    const ultima = await api(`/repos/${f.github}/releases/latest`);
-    if (!ultima) throw new Error(`no hay releases en ${f.github}`);
-    if (!f.version) {
-      porAprobar.push(`- **${nombreF}**: para publicarlo pon \`"version": "${ultima.tag_name}"\` en fuentes.json.`);
-      throw new Error('sin aprobar');
-    }
-    if (ultima.tag_name !== f.version) {
-      porAprobar.push(`- **${nombreF}**: hay versión nueva \`${ultima.tag_name}\` (publicada: \`${f.version}\`). Revísala en https://github.com/${f.github}/releases y, si está bien, cambia \`"version"\` en fuentes.json.`);
-    }
-    const rel = ultima.tag_name === f.version ? ultima : await api(`/repos/${f.github}/releases/tags/${encodeURIComponent(f.version)}`);
-    if (!rel) throw new Error(`no existe la versión ${f.version} en ${f.github}`);
-    const asset = rel.assets.find((a) => (f.archivo ? coincide(a.name, f.archivo) : EXTENSIONES.test(a.name)));
-    if (!asset) throw new Error(`no hay ningún ${f.archivo || 'zip'} en la última release de ${f.github}`);
-    const info = { nombre: asset.name, version: rel.tag_name, actualizado: rel.published_at || asset.updated_at, origen: `${f.github}/${asset.name}`, urlDirecta: asset.browser_download_url };
-    if (previo && previo.version === info.version && previo.origen === info.origen && previo.sha256
-      && (previo.url === info.urlDirecta || launcher.assets.some((a) => a.name === `${id}.zip`))) return { ...info, reutilizar: true };
-    anota(`Descargando ${info.origen} (${(asset.size / 1048576).toFixed(0)} MB)…`);
-    const archivo = path.join(tmp, asset.name);
-    const res = await fetch(asset.browser_download_url);
-    if (!res.ok) throw new Error(`no se pudo descargar (HTTP ${res.status})`);
-    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(archivo));
-    return { ...info, archivo };
-  }
-  if (f.drive) {
-    const idD = idDrive(f.drive);
-    if (!idD) throw new Error('enlace de Drive no válido');
-    const prueba = await pedirDrive(idD, { headers: { Range: 'bytes=0-0' } });
-    const total = Number(((prueba.headers.get('content-range') || '').split('/')[1]) || prueba.headers.get('content-length') || 0);
-    const nombre = nombreDeCabecera(prueba.headers.get('content-disposition')) || `${idD}.zip`;
-    const modificado = prueba.headers.get('last-modified') || '';
-    await prueba.body?.cancel().catch(() => {});
-    const version = `${total}${modificado ? `-${new Date(modificado).getTime()}` : ''}`;
-    const info = { nombre, version, origen: `drive:${idD}/${nombre}`, urlDirecta: null };
-    if (version !== f.version) {
-      const aprobar = `cambia \`"version"\` en fuentes.json a \`"${version}"\``;
-      porAprobar.push(f.version
-        ? `- **${nombreF}**: el archivo de Drive ha cambiado (${nombre}, ${(total / 1048576).toFixed(0)} MB). Si es una actualización buena, ${aprobar}.`
-        : `- **${nombreF}**: para publicarlo, ${aprobar}.`);
-      const sigue = previo && previo.version === f.version && previo.sha256 && launcher.assets.some((a) => a.name === `${id}.zip`);
-      if (sigue) return { ...info, version: previo.version, origen: previo.origen, actualizado: previo.actualizado, reutilizar: true };
-      throw new Error('sin aprobar');
-    }
-    if (previo && previo.version === version && previo.origen === info.origen && previo.sha256 && launcher.assets.some((a) => a.name === `${id}.zip`)) {
-      return { ...info, actualizado: previo.actualizado, reutilizar: true };
-    }
-    anota(`Descargando de Drive ${nombre} (${(total / 1048576).toFixed(0)} MB)…`);
-    const res = await pedirDrive(idD);
-    const archivo = path.join(tmp, nombre.replace(/[\\/:*?"<>|]/g, '_'));
-    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(archivo));
-    return { ...info, actualizado: modificado ? new Date(modificado).toISOString() : new Date().toISOString(), archivo };
-  }
-  throw new Error('falta "github" o "drive"');
-}
-
-async function procesarExterno(f, launcher, id, previo) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'externo-'));
-  try {
-    const info = await obtenerFuente(f, tmp, previo, launcher, id);
-    const base = { version: info.version, actualizado: info.actualizado, origen: info.origen };
-    if (info.reutilizar) {
-      return { ...base, tipo: previo.tipo, aviones: previo.avionCarpeta ? previo.avionCarpeta.split(', ') : [], url: previo.url, sha256: previo.sha256, tamano: previo.tamano, destino: previo.destino, ejecutable: previo.ejecutable };
-    }
-    const archivo = info.archivo;
-    const esZip = /\.zip$/i.test(info.nombre);
-    const subir = async (ruta) => {
-      const subido = await subirAsset(launcher, ruta, `${id}.zip`);
-      return { url: subido.browser_download_url, sha256: sha256(ruta), tamano: fs.statSync(ruta).size };
-    };
-    const directo = () => ({ url: info.urlDirecta, sha256: sha256(archivo), tamano: fs.statSync(archivo).size });
-
-    if (f.tipo === 'instalador') {
-      const exe = String(f.ejecutable || '').replace(/\\/g, '/');
-      if (!/\.exe$/i.test(exe) || exe.includes('..') || exe.startsWith('/')) throw new Error('falta "ejecutable" (ruta del .exe dentro del zip)');
-      if (!esZip) throw new Error('los instaladores tienen que venir en .zip');
-      if (!listarArchivo(archivo).includes(exe)) throw new Error(`no se encuentra ${exe} dentro del zip`);
-      return { ...base, ...(info.urlDirecta ? directo() : await subir(archivo)), tipo: 'instalador', aviones: [], destino: '.', ejecutable: exe };
-    }
-
-    const extraido = path.join(tmp, 'x');
-    execFileSync('7z', ['x', '-y', '-p-', `-o${extraido}`, archivo], { stdio: 'ignore' });
-    const plan = planificar(extraido, info.nombre, f);
-    const c = plan.copias[0];
-    if (info.urlDirecta && esZip && plan.copias.length === 1) {
-      if (c.origen === '' && c.destino === '') return { ...base, ...directo(), tipo: plan.tipo, aviones: plan.aviones, destino: '.' };
-      if (c.origen && !c.origen.includes('/') && c.destino.endsWith(`/${c.origen}`) && listar(extraido).every((a) => a.startsWith(`${c.origen}/`))) {
-        return { ...base, ...directo(), tipo: plan.tipo, aviones: plan.aviones, destino: c.destino.slice(0, -(c.origen.length + 1)) };
-      }
-    }
-    const zip = path.join(tmp, `${id}.zip`);
-    fabricarZip(extraido, plan, zip);
-    return { ...base, ...(await subir(zip)), tipo: plan.tipo, aviones: plan.aviones, destino: '.' };
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-}
-
-async function procesar(asset, config, releaseLauncher, id) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skin-'));
-  try {
-    const original = path.join(tmp, asset.name);
-    await descargar(asset, original);
-    const extraido = path.join(tmp, 'x');
-    try {
-      execFileSync('7z', ['x', '-y', '-p-', `-o${extraido}`, original], { stdio: 'ignore' });
-    } catch {
-      throw new Error('no se pudo abrir el archivo');
-    }
-    const plan = planificar(extraido, asset.name, config);
-    const zip = path.join(tmp, `${id}.zip`);
-    fabricarZip(extraido, plan, zip);
-    const subido = await subirAsset(releaseLauncher, zip, `${id}.zip`);
-    return { ...plan, sha256: sha256(zip), url: subido.browser_download_url, tamano: fs.statSync(zip).size };
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-}
-
 function versionDe(asset) {
   const d = new Date(asset.updated_at);
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getUTCFullYear()}.${p(d.getUTCMonth() + 1)}.${p(d.getUTCDate())}.${p(d.getUTCHours())}${p(d.getUTCMinutes())}`;
 }
 
+// ── Lo que se publica lo decide la web (Admin › Hangar) ─────────────────────────
+//
+//   1. GET  {HANGAR_API}            la lista: cada pieza, de dónde sale y su último build;
+//   2. se descarga, se comprueba, se empaqueta y se sube a la release «skins-launcher»;
+//   3. POST {HANGAR_API}/resultado  qué ha salido (o por qué no) de cada una.
+//
+// Las versiones nuevas de los mods de GitHub o Drive NO se publican solas: se avisan
+// a la web («ultimaVersion») y el mando las aprueba con un botón en el panel.
+
+const API_HANGAR = (process.env.HANGAR_API || 'https://banditsesp.com/api/hangar/pipeline').replace(/\/$/, '');
+const TOKEN_HANGAR = process.env.HANGAR_PIPELINE_TOKEN;
+
+async function web(ruta = '', opciones = {}) {
+  if (!TOKEN_HANGAR) throw new Error('Falta HANGAR_PIPELINE_TOKEN (secreto del repositorio)');
+  const res = await fetch(`${API_HANGAR}${ruta}`, {
+    ...opciones,
+    headers: { Authorization: `Bearer ${TOKEN_HANGAR}`, Accept: 'application/json', 'Content-Type': 'application/json', ...(opciones.headers || {}) },
+  });
+  if (!res.ok) throw new Error(`web ${opciones.method || 'GET'} ${ruta || '/'} → HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  return res.json();
+}
+
+// Un error que además lleva la última versión que ha sacado el autor.
+function errorCon(mensaje, ultima) {
+  const e = new Error(mensaje);
+  e.ultima = ultima;
+  return e;
+}
+
+async function bajar(url, destino, cabeceras = {}) {
+  const res = await fetch(url, { headers: cabeceras });
+  if (!res.ok) throw new Error(`no se pudo descargar (HTTP ${res.status})`);
+  await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(destino));
+  return res;
+}
+
+const limpiarNombre = (n) => String(n || 'archivo').replace(/[^\w.-]+/g, '.').replace(/^\.+/, '').slice(0, 150) || 'archivo';
+const rutaExe = (exe) => String(exe || '').replace(/\\/g, '/');
+
+// Instaladores (PoBit, SRS…): se reparten en un zip con el .exe dentro. Un .exe suelto
+// se mete en un zip, en la ruta que dice la web.
+async function empaquetarInstalador(archivo, nombre, it, launcher, tmp) {
+  const exe = rutaExe(it.ejecutable);
+  if (!/\.exe$/i.test(exe) || exe.includes('..') || exe.startsWith('/')) throw new Error('falta la ruta del instalador (.exe) en el panel');
+  let zip = archivo;
+  if (/\.(exe|msi)$/i.test(nombre)) {
+    const montaje = fs.mkdtempSync(path.join(tmp, 'exe-'));
+    fs.mkdirSync(path.join(montaje, path.dirname(exe)), { recursive: true });
+    fs.copyFileSync(archivo, path.join(montaje, ...exe.split('/')));
+    zip = path.join(tmp, `${it.id}.zip`);
+    fs.rmSync(zip, { force: true });
+    execFileSync('7z', ['a', '-tzip', '-mx=5', zip, '.'], { cwd: montaje, stdio: 'ignore' });
+  } else if (!/\.zip$/i.test(nombre)) {
+    throw new Error('los instaladores tienen que venir en .zip o .exe');
+  }
+  if (!listarArchivo(zip).includes(exe)) throw new Error(`no se encuentra ${exe} dentro del zip`);
+  const subido = await subirAsset(launcher, zip, `${it.id}.zip`);
+  return { url: subido.browser_download_url, sha256: sha256(zip), tamano: fs.statSync(zip).size, tipo: 'instalador', aviones: [], destino: '.', ejecutable: exe };
+}
+
+// Skins y mods que se copian a Saved Games: se reordenan en un zip con la estructura de DCS.
+async function empaquetarCopia(archivo, nombre, it, launcher, tmp) {
+  const extraido = path.join(tmp, 'x');
+  try {
+    execFileSync('7z', ['x', '-y', '-p-', `-o${extraido}`, archivo], { stdio: 'ignore' });
+  } catch {
+    throw new Error('no se pudo abrir el archivo');
+  }
+  const plan = planificar(extraido, nombre, { avion: it.avion || undefined });
+  const zip = path.join(tmp, `${it.id}.zip`);
+  fabricarZip(extraido, plan, zip);
+  const subido = await subirAsset(launcher, zip, `${it.id}.zip`);
+  return { url: subido.browser_download_url, sha256: sha256(zip), tamano: fs.statSync(zip).size, tipo: plan.tipo, aviones: plan.aviones, destino: '.', ejecutable: null };
+}
+
+const empaquetar = (archivo, nombre, it, launcher, tmp) => (it.instalador
+  ? empaquetarInstalador(archivo, nombre, it, launcher, tmp)
+  : empaquetarCopia(archivo, nombre, it, launcher, tmp));
+
+function aBuild(d, extra) {
+  return {
+    version: String(d.version),
+    url: d.url,
+    sha256: d.sha256 || null,
+    tamano: d.tamano || 0,
+    tipo: d.tipo,
+    avionCarpeta: (d.aviones || []).join(', '),
+    destino: d.destino || '.',
+    ejecutable: d.ejecutable || null,
+    ...extra,
+  };
+}
+
+// El mismo instalador o no, según lo que pide ahora la web.
+const mismoModo = (previo, it) => (previo.tipo === 'instalador') === Boolean(it.instalador)
+  && (!it.instalador || previo.ejecutable === rutaExe(it.ejecutable));
+
+// Archivo subido a la release «skins» (desde el panel o a mano).
+async function desdeArchivo(it, origen, launcher, previo) {
+  const asset = origen.assets.find((a) => a.name === it.asset);
+  if (!asset) throw new Error(`no está «${it.asset}» en la release «Skins y mods»`);
+  const huellaCfg = JSON.stringify(it.avion || null);
+  const preparado = launcher.assets.some((a) => a.name === `${it.id}.zip`);
+  if (previo?.sha256 && preparado && previo.origen === asset.name && previo.subido === asset.updated_at
+    && previo.cfgAvion === huellaCfg && mismoModo(previo, it)) return previo;
+
+  anota(`Procesando ${asset.name} (${(asset.size / 1048576).toFixed(0)} MB)…`);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skin-'));
+  try {
+    const archivo = path.join(tmp, asset.name);
+    await descargar(asset, archivo);
+    const d = await empaquetar(archivo, asset.name, it, launcher, tmp);
+    // La versión solo cambia si se vuelve a subir el archivo: así no se descarga todo otra vez sin motivo.
+    const version = previo && previo.origen === asset.name && previo.subido === asset.updated_at ? previo.version : versionDe(asset);
+    anota(`✔ ${it.nombre}: ${d.tipo === 'livery' ? `skin de ${d.aviones.join(', ')}` : d.tipo}`);
+    return aBuild({ ...d, version }, { actualizado: asset.updated_at, subido: asset.updated_at, origen: asset.name, cfgAvion: huellaCfg });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// Releases de GitHub o un archivo de Google Drive, en la versión que aprobó el mando.
+async function desdeExterno(it, launcher, previo) {
+  const preparado = launcher.assets.some((a) => a.name === `${it.id}.zip`);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'externo-'));
+  let info = null;
+  try {
+    if (it.origen === 'github') {
+      if (!/^[\w.-]+\/[\w.-]+$/.test(it.github || '')) throw new Error('el repositorio de GitHub tiene que ser usuario/repositorio');
+      const ultima = await api(`/repos/${it.github}/releases/latest`);
+      if (!ultima) throw new Error(`no hay releases en ${it.github}`);
+      if (!it.version) throw errorCon(`aprueba una versión en el panel (la última es ${ultima.tag_name})`, ultima.tag_name);
+      const rel = ultima.tag_name === it.version ? ultima : await api(`/repos/${it.github}/releases/tags/${encodeURIComponent(it.version)}`);
+      if (!rel) throw errorCon(`no existe la versión ${it.version} en ${it.github}`, ultima.tag_name);
+      const asset = rel.assets.find((a) => (it.archivo ? coincide(a.name, it.archivo) : /\.(zip|rar|7z|exe)$/i.test(a.name)));
+      if (!asset) throw errorCon(`no hay ningún ${it.archivo || 'zip'} en la versión ${it.version} de ${it.github}`, ultima.tag_name);
+      info = { ultima: ultima.tag_name, nombre: asset.name, version: rel.tag_name, actualizado: rel.published_at || asset.updated_at, origen: `${it.github}/${asset.name}`, urlDirecta: asset.browser_download_url, tamano: asset.size };
+      if (previo?.sha256 && previo.version === info.version && previo.origen === info.origen && mismoModo(previo, it)
+        && (previo.url === info.urlDirecta || preparado)) return { build: previo, ultima: info.ultima };
+      anota(`Descargando ${info.origen} (${(asset.size / 1048576).toFixed(0)} MB)…`);
+      info.archivo = path.join(tmp, limpiarNombre(asset.name));
+      await bajar(asset.browser_download_url, info.archivo);
+    } else {
+      const idD = idDrive(it.url || '');
+      if (!idD) throw new Error('enlace de Google Drive no válido');
+      const prueba = await pedirDrive(idD, { headers: { Range: 'bytes=0-0' } });
+      const total = Number(((prueba.headers.get('content-range') || '').split('/')[1]) || prueba.headers.get('content-length') || 0);
+      const nombre = nombreDeCabecera(prueba.headers.get('content-disposition')) || `${idD}.zip`;
+      const modificado = prueba.headers.get('last-modified') || '';
+      await prueba.body?.cancel().catch(() => {});
+      const version = `${total}${modificado ? `-${new Date(modificado).getTime()}` : ''}`;
+      // Si el archivo de Drive ha cambiado y no se ha aprobado, siguen con el que ya tenían.
+      if (version !== it.version) {
+        if (previo?.sha256 && preparado && previo.version === it.version) return { build: previo, ultima: version };
+        throw errorCon(`aprueba la versión ${version} en el panel`, version);
+      }
+      const origenD = `drive:${idD}/${nombre}`;
+      if (previo?.sha256 && preparado && previo.version === version && previo.origen === origenD && mismoModo(previo, it)) return { build: previo, ultima: version };
+      anota(`Descargando de Drive ${nombre} (${(total / 1048576).toFixed(0)} MB)…`);
+      const res = await pedirDrive(idD);
+      info = { ultima: version, nombre, version, actualizado: modificado ? new Date(modificado).toISOString() : new Date().toISOString(), origen: origenD, urlDirecta: null };
+      info.archivo = path.join(tmp, limpiarNombre(nombre));
+      await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(info.archivo));
+    }
+
+    const extra = { actualizado: info.actualizado, origen: info.origen };
+    const esZip = /\.zip$/i.test(info.nombre);
+    // Un zip de GitHub que ya viene bien (con la estructura de DCS o con el instalador dentro)
+    // se reparte tal cual desde el repositorio del autor, sin copiarlo a nuestra release.
+    const directo = () => ({ url: info.urlDirecta, sha256: sha256(info.archivo), tamano: fs.statSync(info.archivo).size });
+    if (info.urlDirecta && esZip && it.instalador) {
+      const exe = rutaExe(it.ejecutable);
+      if (!listarArchivo(info.archivo).includes(exe)) throw errorCon(`no se encuentra ${exe} dentro del zip`, info.ultima);
+      return { build: aBuild({ ...directo(), version: info.version, tipo: 'instalador', aviones: [], destino: '.', ejecutable: exe }, extra), ultima: info.ultima };
+    }
+    if (info.urlDirecta && esZip && !it.instalador) {
+      const extraido = path.join(tmp, 'x');
+      execFileSync('7z', ['x', '-y', '-p-', `-o${extraido}`, info.archivo], { stdio: 'ignore' });
+      const plan = planificar(extraido, info.nombre, { avion: it.avion || undefined });
+      const c = plan.copias[0];
+      if (plan.copias.length === 1 && c.origen === '' && c.destino === '') {
+        return { build: aBuild({ ...directo(), version: info.version, tipo: plan.tipo, aviones: plan.aviones, destino: '.' }, extra), ultima: info.ultima };
+      }
+      if (plan.copias.length === 1 && c.origen && !c.origen.includes('/') && c.destino.endsWith(`/${c.origen}`) && listar(extraido).every((a) => a.startsWith(`${c.origen}/`))) {
+        return { build: aBuild({ ...directo(), version: info.version, tipo: plan.tipo, aviones: plan.aviones, destino: c.destino.slice(0, -(c.origen.length + 1)) }, extra), ultima: info.ultima };
+      }
+      fs.rmSync(extraido, { recursive: true, force: true });
+    }
+    const d = await empaquetar(info.archivo, info.nombre, it, launcher, tmp);
+    anota(`✔ ${it.nombre}: ${d.tipo} ${info.version}`);
+    return { build: aBuild({ ...d, version: info.version }, extra), ultima: info.ultima };
+  } catch (err) {
+    if (err.ultima === undefined && info?.ultima) err.ultima = info.ultima;
+    throw err;
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// Descarga directa (el instalador oficial de Tacview, por ejemplo), con la versión que pone el mando.
+async function desdeUrl(it, launcher, previo) {
+  if (!/^https:\/\//.test(it.url || '')) throw new Error('falta la dirección de descarga (https)');
+  if (!it.version) throw new Error('pon en el panel qué versión es');
+  const preparado = launcher.assets.some((a) => a.name === `${it.id}.zip`);
+  if (previo?.sha256 && preparado && previo.version === it.version && previo.origen === it.url && mismoModo(previo, it)) return previo;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'url-'));
+  try {
+    anota(`Descargando ${it.url}…`);
+    const res = await fetch(it.url, { redirect: 'follow' });
+    if (!res.ok) throw new Error(`no se pudo descargar (HTTP ${res.status})`);
+    const nombre = limpiarNombre(nombreDeCabecera(res.headers.get('content-disposition')) || decodeURIComponent(new URL(res.url).pathname.split('/').pop() || 'archivo.zip'));
+    const archivo = path.join(tmp, nombre);
+    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(archivo));
+    const d = await empaquetar(archivo, nombre, it, launcher, tmp);
+    anota(`✔ ${it.nombre}: ${d.tipo} ${it.version}`);
+    return aBuild({ ...d, version: it.version }, { actualizado: new Date().toISOString(), origen: it.url });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// Un archivo subido desde el panel (está en MinIO): pasa a la release «skins» como uno más.
+async function recogerSubida(it, origen) {
+  if (!/^https:\/\//.test(it.subida.url || '')) throw new Error('la subida no tiene una dirección válida');
+  const nombre = limpiarNombre(it.subida.nombre);
+  // Si otra pieza ya tiene un archivo con ese nombre, este lleva delante su id.
+  const ajeno = origen.assets.some((a) => a.name === nombre && a.name !== it.asset);
+  const nombreAsset = ajeno ? `${it.id}--${nombre}` : nombre;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'subida-'));
+  try {
+    anota(`Recogiendo la subida del panel: ${it.subida.nombre}…`);
+    const archivo = path.join(tmp, nombreAsset);
+    await bajar(it.subida.url, archivo);
+    if (it.subida.tamano && fs.statSync(archivo).size !== Number(it.subida.tamano)) throw new Error('la subida está incompleta');
+    return await subirAsset(origen, archivo, nombreAsset);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+async function borrarAsset(release, nombre) {
+  const a = release.assets.find((x) => x.name === nombre);
+  if (!a) return;
+  await api(`/repos/${REPO}/releases/assets/${a.id}`, { method: 'DELETE' });
+  release.assets = release.assets.filter((x) => x.id !== a.id);
+}
+
+async function procesarItem(it, origen, launcher, usadosEnOrigen) {
+  const r = { id: it.id, ok: false };
+  const previo = it.build || null;
+  let nuevoAsset = null;
+  try {
+    if (it.subida) {
+      nuevoAsset = await recogerSubida(it, origen);
+      r.subida = it.subida.url;
+      r.asset = nuevoAsset.name;
+      it = { ...it, origen: 'archivo', asset: nuevoAsset.name };
+    }
+    if (it.origen === 'archivo') {
+      r.build = await desdeArchivo(it, origen, launcher, previo);
+    } else if (it.origen === 'github' || it.origen === 'drive') {
+      const d = await desdeExterno(it, launcher, previo);
+      r.build = d.build;
+      r.ultimaVersion = d.ultima ?? null;
+    } else if (it.origen === 'url') {
+      r.build = await desdeUrl(it, launcher, previo);
+    } else {
+      throw new Error(`no se sabe de dónde sale (${it.origen})`);
+    }
+    r.ok = true;
+    // El archivo que había antes en «skins» sobra si ya no lo usa nadie.
+    if (nuevoAsset && it.assetAnterior && it.assetAnterior !== nuevoAsset.name && !usadosEnOrigen.has(it.assetAnterior)) {
+      await borrarAsset(origen, it.assetAnterior);
+      anota(`Retirado de «Skins y mods» el archivo anterior: ${it.assetAnterior}`);
+    }
+  } catch (err) {
+    r.error = String(err.message || err).slice(0, 1900);
+    if (err.ultima) r.ultimaVersion = err.ultima;
+    anota(`✖ ${it.nombre}: ${r.error}`);
+    // Una subida que no vale no se queda en la release: el mando sube otra.
+    if (nuevoAsset && nuevoAsset.name !== it.assetAnterior) await borrarAsset(origen, nuevoAsset.name).catch(() => {});
+  }
+  return r;
+}
+
+// Los launcher antiguos (hasta 1.7.2) leen manifest.json del repositorio: se sigue
+// escribiendo, con lo publicado, igual que antes.
+function entradaManifest(it, b) {
+  const aviones = (b.avionCarpeta || '').split(', ').filter(Boolean);
+  return {
+    id: it.id,
+    nombre: it.nombre,
+    tipo: b.tipo,
+    avion: it.aeronave || aviones.map((a) => AVIONES[a] || a).join(', '),
+    avionCarpeta: b.avionCarpeta || '',
+    destino: b.destino || '.',
+    version: b.version,
+    actualizado: b.actualizado || '',
+    origen: b.origen || '',
+    url: b.url,
+    sha256: b.sha256,
+    tamano: b.tamano,
+    descripcion: it.descripcion || '',
+    obligatorio: Boolean(it.obligatorio),
+    ...(b.ejecutable ? { ejecutable: b.ejecutable } : {}),
+  };
+}
+
+// Con el cron de cada 10 minutos: ¿hay algo que hacer? Se compara lo que pide la web
+// con lo que pedía en el último intento (hangar-huellas.json). Sin cambios no se instala
+// 7-Zip ni se repasa GitHub: eso queda para la pasada completa de cada 6 horas, que
+// también reintenta lo que falló.
+const huella = (it) => JSON.stringify([it.origen, it.asset, it.version, it.url, it.github, it.archivo, it.instalador, it.ejecutable, it.avion, it.subida?.url || null]);
+
+function leerHuellas() {
+  try { return JSON.parse(fs.readFileSync(ARCHIVO_HUELLAS, 'utf8')); } catch { return {}; }
+}
+
+function hayTrabajo(items) {
+  const antes = leerHuellas();
+  return items.filter((it) => antes[it.id] !== huella(it) && (it.subida || it.asset || it.version || it.url));
+}
+
 async function main() {
-  const origen = await obtenerRelease(TAG_ORIGEN, 'Skins y mods',
-    'Skins y mods del launcher (.zip, .rar o .7z).');
-  const launcher = await obtenerRelease(TAG_LAUNCHER, 'Archivos del launcher (automático, no tocar)',
-    'Generado automáticamente.');
+  const { items } = await web('');
+  if (process.argv.includes('--comprobar')) {
+    const pendientes = hayTrabajo(items);
+    console.log(pendientes.length ? `Pendientes: ${pendientes.map((i) => i.id).join(', ')}` : 'Nada nuevo en la web');
+    if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `trabajo=${pendientes.length ? 'true' : 'false'}\n`);
+    return;
+  }
+
+  const origen = await obtenerRelease(TAG_ORIGEN, 'Skins y mods', 'Skins y mods del launcher (.zip, .rar o .7z).');
+  const launcher = await obtenerRelease(TAG_LAUNCHER, 'Archivos del launcher (automático, no tocar)', 'Generado automáticamente.');
   await vaciarBandeja(origen);
   await rescatarAjenos(launcher, origen);
 
-  for (const a of origen.assets.filter((x) => x.name === 'Bandits-Prueba-Launcher.zip' && x.size === 340)) {
-    await api(`/repos/${REPO}/releases/assets/${a.id}`, { method: 'DELETE' });
-    origen.assets = origen.assets.filter((x) => x.id !== a.id);
-    anota('Borrada la skin de prueba Bandits-Prueba-Launcher.zip');
+  // Lo que usa cada pieza en «skins» antes de procesar (una subida puede sustituirlo).
+  const usadosEnOrigen = new Set(items.filter((i) => i.origen === 'archivo' && i.asset && !i.subida).map((i) => i.asset));
+  const resultados = [];
+  for (const it of items) {
+    if (it.origen === 'archivo' && !it.asset && !it.subida) continue; // ficha sin archivo todavía
+    resultados.push(await procesarItem({ ...it, assetAnterior: it.origen === 'archivo' ? it.asset : null }, origen, launcher, usadosEnOrigen));
   }
 
-  const config = fs.existsSync(ARCHIVO_CONFIG) ? JSON.parse(fs.readFileSync(ARCHIVO_CONFIG, 'utf8')) : {};
-  const anterior = fs.existsSync(ARCHIVO_MANIFEST) ? JSON.parse(fs.readFileSync(ARCHIVO_MANIFEST, 'utf8')) : { mods: [] };
-  const previos = new Map([...(anterior.mods || []), ...(anterior.instaladores || [])].map((m) => [m.id, m]));
-  const mods = [];
-  const usados = new Set();
+  // Cada pieza con su build (el nuevo o, si ha fallado, el que ya tenía).
+  const porId = new Map(items.map((i) => [i.id, i]));
+  const conBuild = resultados.map((r) => ({ it: porId.get(r.id), r, b: r.build || porId.get(r.id).build })).filter((x) => x.b?.url);
 
-  for (const asset of origen.assets.filter((a) => EXTENSIONES.test(a.name))) {
-    let id = slug(asset.name.replace(EXTENSIONES, ''));
-    while (usados.has(id)) id += '-2';
-    usados.add(id);
-    const cfg = config[asset.name] || {};
-    const previo = previos.get(id);
-    // La versión solo cambia si se vuelve a subir el archivo («subido» es la fecha del asset que se procesó).
-    // Así, copiar los archivos a otro repo no obliga a los pilotos a descargarlo todo otra vez.
-    const version = previo && previo.origen === asset.name && previo.subido === asset.updated_at ? previo.version : versionDe(asset);
-    const preparado = launcher.assets.find((a) => a.name === `${id}.zip`);
-    const huellaCfg = JSON.stringify(cfg.avion || null);
-
-    let datos;
-    if (previo && previo.version === version && previo.origen === asset.name && previo.cfgAvion === huellaCfg && preparado && previo.sha256) {
-      datos = { tipo: previo.tipo, aviones: previo.avionCarpeta ? previo.avionCarpeta.split(', ') : [], sha256: previo.sha256, url: previo.url, tamano: previo.tamano };
-    } else {
-      try {
-        anota(`Procesando ${asset.name} (${(asset.size / 1048576).toFixed(0)} MB)…`);
-        datos = await procesar(asset, cfg, launcher, id);
-        anota(`✔ ${asset.name}: ${datos.tipo === 'mod' ? 'mod' : `skin de ${datos.aviones.join(', ')}`}`);
-      } catch (err) {
-        anota(`✖ ${asset.name}: ${err.message}. No se publica.`);
-        fallos.push(`- **${asset.name}**: ${err.message}.`);
-        continue;
-      }
-    }
-    mods.push({
-      id,
-      nombre: cfg.nombre || nombreBonito(asset.name),
-      tipo: datos.tipo,
-      avion: datos.aviones.map((a) => AVIONES[a] || a).join(', '),
-      avionCarpeta: datos.aviones.join(', '),
-      cfgAvion: huellaCfg,
-      destino: '.',
-      version,
-      actualizado: version === previo?.version ? previo.actualizado : asset.updated_at,
-      subido: asset.updated_at,
-      origen: asset.name,
-      url: datos.url,
-      sha256: datos.sha256,
-      tamano: datos.tamano,
-      descripcion: cfg.descripcion || '',
-      obligatorio: Boolean(cfg.obligatorio),
-    });
+  // Lista de archivos y «muestra» de cada una (para reconocer lo que el piloto ya tiene).
+  const entradas = conBuild.map(({ it, b }) => entradaManifest(it, b));
+  await asegurarListas(entradas);
+  for (const [i, { r }] of conBuild.entries()) {
+    if (r.ok && r.build) r.build = { ...r.build, ...(entradas[i].muestra ? { muestra: entradas[i].muestra } : {}) };
   }
 
-  const fuentes = fs.existsSync(ARCHIVO_FUENTES) ? JSON.parse(fs.readFileSync(ARCHIVO_FUENTES, 'utf8')) : [];
-  for (const f of fuentes) {
-    let id = slug(f.nombre || f.github || idDrive(f.drive) || 'externo');
-    while (usados.has(id)) id += '-2';
-    usados.add(id);
-    try {
-      const d = await procesarExterno(f, launcher, id, previos.get(id));
-      if (d.version !== previos.get(id)?.version) anota(`✔ ${f.nombre || f.github}: ${d.tipo}${d.aviones.length ? ` de ${d.aviones.join(', ')}` : ''}`);
-      mods.push({
-        id,
-        nombre: f.nombre || f.github || d.origen.split('/').pop().replace(EXTENSIONES, ''),
-        tipo: d.tipo,
-        avion: d.aviones.map((a) => AVIONES[a] || a).join(', '),
-        avionCarpeta: d.aviones.join(', '),
-        destino: d.destino,
-        version: d.version,
-        actualizado: d.actualizado,
-        origen: d.origen,
-        url: d.url,
-        sha256: d.sha256,
-        tamano: d.tamano,
-        descripcion: f.descripcion || '',
-        obligatorio: Boolean(f.obligatorio),
-        ...(d.ejecutable ? { ejecutable: d.ejecutable } : {}),
-      });
-    } catch (err) {
-      anota(`✖ ${f.nombre || f.github || f.drive}: ${err.message}`);
-      if (err.message === 'sin aprobar') continue;
-      fallos.push(`- **${f.nombre || f.github || f.drive}**: ${err.message}.`);
-      const previo = previos.get(id);
-      if (previo) mods.push(previo);
-    }
-  }
-
-  for (const a of launcher.assets) {
-    if (!mods.some((m) => `${m.id}.zip` === a.name)) {
-      await api(`/repos/${REPO}/releases/assets/${a.id}`, { method: 'DELETE' });
+  // Los zips de «skins-launcher» que ya no son de ninguna pieza.
+  const vivos = new Set(conBuild.map(({ it }) => `${it.id}.zip`));
+  for (const a of [...launcher.assets]) {
+    if (!vivos.has(a.name)) {
+      await borrarAsset(launcher, a.name);
       anota(`Retirado: ${a.name}`);
     }
   }
 
-  mods.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  await asegurarListas(mods);
-  const instaladores = mods.filter((m) => m.tipo === 'instalador');
-  const normales = mods.filter((m) => m.tipo !== 'instalador');
+  // Archivos de «skins» sin ficha en la web: salen en el panel para hacérsela.
+  const conFicha = new Set(resultados.map((r) => r.asset).concat(items.filter((i) => i.origen === 'archivo').map((i) => i.asset)).filter(Boolean));
+  const huerfanos = origen.assets.map((a) => a.name).filter((n) => EXTENSIONES.test(n) && !conFicha.has(n));
+
+  await web('/resultado', { method: 'POST', body: JSON.stringify({ resultados, huerfanos }) });
+
+  const publicadas = conBuild.map(({ it }, i) => (it.publicado ? entradas[i] : null)).filter(Boolean)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const instaladores = publicadas.filter((m) => m.tipo === 'instalador');
+  const normales = publicadas.filter((m) => m.tipo !== 'instalador');
   fs.writeFileSync(ARCHIVO_MANIFEST, JSON.stringify({ mods: normales, instaladores }, null, 2) + '\n');
-  anota(`manifest.json: ${normales.length} skin(s)/mod(s) y ${instaladores.length} instalador(es).`);
-  await avisarFallos();
+  fs.writeFileSync(ARCHIVO_HUELLAS, JSON.stringify(Object.fromEntries(items.map((it) => [it.id, huella(it)])), null, 2) + '\n');
+  anota(`manifest.json: ${normales.length} skin(s)/mod(s) y ${instaladores.length} instalador(es). ${huerfanos.length} archivo(s) sin ficha.`);
+  await cerrarIssuesViejas();
   if (process.env.GITHUB_STEP_SUMMARY) {
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Skins y mods\n\n${resumen.map((l) => `- ${l}`).join('\n')}\n`);
   }
@@ -566,29 +704,15 @@ async function asegurarListas(mods) {
   for (const f of fs.readdirSync(DIR_LISTAS)) if (!vivas.has(f)) fs.rmSync(path.join(DIR_LISTAS, f));
 }
 
-async function avisarFallos() {
-  await avisar('aviso-skins', 'd29922', 'Skins o mods con errores', '⚠ Skins o mods sin publicar', 'No se han podido publicar:', fallos);
-  await avisar('por-aprobar', '1d76db', 'Versiones nuevas de mods externos', '🔒 Mods externos por aprobar',
-    'Estas versiones NO están en el launcher hasta que las apruebes en fuentes.json. Los pilotos siguen con la versión que ya estaba.', porAprobar);
-}
-
-async function avisar(ETIQUETA, color, descripcion, titulo, encabezado, lineas) {
-  if (!(await api(`/repos/${REPO}/labels/${ETIQUETA}`))) {
-    await api(`/repos/${REPO}/labels`, { method: 'POST', body: JSON.stringify({ name: ETIQUETA, color, description: descripcion }) });
-  }
-  const abiertas = (await api(`/repos/${REPO}/issues?labels=${ETIQUETA}&state=open`)) || [];
-  if (!lineas.length) {
+// Antes los fallos y las versiones por aprobar se avisaban en Issues; ahora salen en
+// Admin › Hangar. Las que quedaran abiertas se cierran.
+async function cerrarIssuesViejas() {
+  for (const etiqueta of ['aviso-skins', 'por-aprobar']) {
+    const abiertas = (await api(`/repos/${REPO}/issues?labels=${etiqueta}&state=open`)) || [];
     for (const i of abiertas) {
-      await api(`/repos/${REPO}/issues/${i.number}/comments`, { method: 'POST', body: JSON.stringify({ body: 'Resuelto.' }) });
+      await api(`/repos/${REPO}/issues/${i.number}/comments`, { method: 'POST', body: JSON.stringify({ body: 'Esto ya se lleva desde la web: Admin › Hangar.' }) });
       await api(`/repos/${REPO}/issues/${i.number}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed' }) });
     }
-    return;
-  }
-  const cuerpo = `${encabezado}\n\n${lineas.join('\n')}`;
-  if (abiertas.length) {
-    if (abiertas[0].body !== cuerpo) await api(`/repos/${REPO}/issues/${abiertas[0].number}`, { method: 'PATCH', body: JSON.stringify({ body: cuerpo }) });
-  } else {
-    await api(`/repos/${REPO}/issues`, { method: 'POST', body: JSON.stringify({ title: titulo, body: cuerpo, labels: [ETIQUETA] }) });
   }
 }
 

@@ -446,6 +446,7 @@ function publicar(version, extra = []) {
     const codigos = new Map();
     let tokenValido = 'bndl_prueba';
     let peticionesLogout = 0;
+    let webCaida = false;
     const web = http.createServer(async (req, res) => {
       const u = new URL(req.url, 'http://x');
       const json = (codigo, cuerpo) => { res.writeHead(codigo, { 'Content-Type': 'application/json' }); res.end(cuerpo ? JSON.stringify(cuerpo) : ''); };
@@ -458,7 +459,19 @@ function publicar(version, extra = []) {
         const vale = c && c.redirect === b.redirect_uri && c.challenge === b64(crypto.createHash('sha256').update(b.code_verifier).digest());
         return vale ? json(200, { token: tokenValido, apodo: 'Dreig' }) : json(400, { error: 'invalid_grant' });
       }
+      if (u.pathname === '/api/launcher/galeria') {
+        return json(200, { version: 1, fotos: [{ url: 'https://s3.banditsesp.com/g/1.webp', autor: 'Dreig' }, { url: 'https://otro.com/x.png' }, { url: 'http://s3.banditsesp.com/inseguro.png' }] });
+      }
+      if (webCaida) return json(503);
       if (req.headers.authorization !== `Bearer ${tokenValido}`) return json(401, { error: 'unauthenticated' });
+      if (u.pathname === '/api/launcher/hangar') {
+        return json(200, { version: 1, mods: [
+          { id: 'skin-bandits', nombre: 'Bandits Low Vis', categoria: 'skin', tipo: 'livery', destino: '.', version: '2026.12.14.1930', url: 'https://github.com/x/skin.zip', obligatorio: true,
+            escuadron: 'BANDITS', escuadronNombre: 'Escuadrón Bandits', imagenes: ['https://s3.banditsesp.com/hangar/fotos/a.webp', 'javascript:alert(1)'] },
+          { id: 'srs', nombre: 'SRS', categoria: 'dependencia', tipo: 'instalador', ejecutable: 'SRS-AutoUpdater.exe', destino: '.', version: '2.4.1.0', url: 'https://github.com/x/srs.zip',
+            ultimaVersion: '2.5.0.0', origen: { tipo: 'github', repo: 'ciribob/DCS-SimpleRadioStandalone' }, detectar: { programa: 'SimpleRadio' } },
+        ] });
+      }
       if (u.pathname === '/api/launcher/perfil') return json(200, { version: 1, piloto: { apodo: 'Dreig', avatar: 'https://cdn.discordapp.com/a.png' }, modulos: [{ nombre: 'F-16C', icono: 'https://banditsesp.com/i.png' }] });
       if (u.pathname === '/api/launcher/logout') { peticionesLogout++; return json(204); }
       json(404);
@@ -500,6 +513,53 @@ function publicar(version, extra = []) {
     assert.strictEqual(perfil.piloto.apodo, 'Dreig');
     assert.deepStrictEqual([...urlsDeImagenes(perfil)], ['https://cdn.discordapp.com/a.png', 'https://banditsesp.com/i.png']);
     paso('perfil con el token y solo sus imágenes permitidas');
+
+    // Hangar: de la web y solo con sesión; sin sesión, bloqueado y SIN sincronizar.
+    const { leerHangar, fotosGaleria, extrasHangar, leerValores } = require('../src/core/hangar');
+    const sinSesion = await leerHangar(new Cuenta({ web: urlWeb, dirDatos: dirCuenta, cifrado, abrirNavegador: () => {} }), validarManifest);
+    assert.strictEqual(sinSesion.manifest.bloqueado, true);
+    assert.strictEqual(sinSesion.manifest.listo, false, 'sin sesión no se sincroniza (borraría lo instalado)');
+    const h = await leerHangar(otraVez, validarManifest);
+    assert.strictEqual(h.manifest.listo, true);
+    assert.deepStrictEqual(h.manifest.mods.map((m) => [m.id, m.categoria, m.obligatorio]), [['skin-bandits', 'skin', true], ['srs', 'dependencia', false]]);
+    assert.deepStrictEqual(h.manifest.mods[0].imagenes, ['https://s3.banditsesp.com/hangar/fotos/a.webp'], 'solo fotos https');
+    assert.strictEqual(h.manifest.mods[0].escuadronNombre, 'Escuadrón Bandits');
+    assert.strictEqual(h.manifest.mods[1].ultimaVersion, '2.5.0.0');
+    assert.strictEqual(h.manifest.mods[1].origen.url, 'https://github.com/ciribob/DCS-SimpleRadioStandalone/releases');
+    assert.deepStrictEqual(h.manifest.mods[1].detectar, { programa: 'SimpleRadio' });
+    webCaida = true;
+    const caido = await leerHangar(otraVez, validarManifest);
+    assert.strictEqual(caido.sinConexion, true);
+    assert.strictEqual(caido.manifest.listo, true, 'sin conexión: el último hangar que se vio');
+    assert.strictEqual(caido.manifest.mods.length, 2);
+    webCaida = false;
+    assert.deepStrictEqual(extrasHangar({ tipo: 'livery' }).categoria, 'skin', 'el manifest viejo de GitHub también vale');
+    assert.strictEqual(extrasHangar({ origen: { tipo: 'github', repo: 'x/y"><script>' } }).origen.url, null);
+    paso('hangar: de la web con sesión, bloqueado sin ella, caché sin conexión y campos limpios');
+
+    const fotos = await fotosGaleria(otraVez, (u) => new URL(u).hostname.endsWith('banditsesp.com'));
+    assert.deepStrictEqual(fotos, [{ url: 'https://s3.banditsesp.com/g/1.webp', autor: 'Dreig' }]);
+    paso('carrusel: fotos de la galería de la web, solo https y de hosts permitidos');
+
+    const valores = leerValores([
+      'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{ABC}',
+      '    DisplayName    REG_SZ    DCS-SimpleRadio Standalone',
+      '    DisplayVersion    REG_SZ    2.1.0.6',
+      '',
+      'Fin de la búsqueda: 1 coincidencias.',
+    ].join('\r\n'));
+    assert.strictEqual(valores.length, 1);
+    assert.deepStrictEqual(valores[0].valores, { DisplayName: 'DCS-SimpleRadio Standalone', DisplayVersion: '2.1.0.6' });
+    paso('dependencias: lee la versión instalada del registro de Windows');
+
+    let cambios = 0;
+    const avisa = new Cuenta({ web: urlWeb, dirDatos: path.join(dirCuenta, 'avisa'), cifrado, abrirNavegador: navegador('bien'), alCambiar: () => cambios++ });
+    fs.mkdirSync(path.join(dirCuenta, 'avisa'));
+    await avisa.iniciarSesion();
+    await avisa.cerrarSesion();
+    assert.strictEqual(cambios, 2, 'al entrar y al salir se vuelve a leer el hangar');
+    paso('entrar y salir avisan para refrescar el hangar');
+    peticionesLogout = 0;
 
     await assert.rejects(nueva('cancelar').iniciarSesion(), (e) => e.codigo === 'cancelado');
     await assert.rejects(nueva('challenge-malo').iniciarSesion(), (e) => e.codigo === 'rechazado');

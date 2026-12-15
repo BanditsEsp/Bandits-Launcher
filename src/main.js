@@ -3,24 +3,27 @@ const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 const { GestorMods } = require('./core/gestor-mods');
-const { obtenerManifest, obtenerNoticias, obtenerMedia, obtenerLista } = require('./core/repositorio');
+const { obtenerNoticias, obtenerMedia, obtenerLista, validarManifest } = require('./core/repositorio');
+const { leerHangar, fotosGaleria, podarRecursos, versionesInstaladas } = require('./core/hangar');
 const { Recursos } = require('./core/recursos');
 const opcionesDcs = require('./core/opciones-dcs');
 const { PresenciaDiscord } = require('./core/discord');
 const { detectarSavedGames, detectarDcsExe, sitiosDcs } = require('./core/rutas');
 const { lanzarDcs, dcsEnEjecucion, reparacionDcs, abrirReparacion, lanzarDesinstalacion } = require('./core/lanzador');
 const { registrarCuenta } = require('./cuenta-ipc');
+const { registrarHangar } = require('./hangar-ipc');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
 if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) config.urlBase = process.env.LAUNCHER_URL_BASE;
 const dirDatos = app.getPath('userData');
 const archivoAjustes = path.join(dirDatos, 'ajustes.json');
-const archivoCacheManifest = path.join(dirDatos, 'manifest-cache.json');
 const archivoCacheNoticias = path.join(dirDatos, 'noticias-cache.json');
 
 let ventana;
 let ajustes = {};
-let manifest = { mods: [], errores: [] };
+let manifest = { mods: [], errores: [], bloqueado: true, listo: false };
+let cuenta = null; // sesión con la cuenta del escuadrón (cuenta-ipc.js)
+let versionesPc = {}; // dependencias instaladas en Windows (SRS, Tacview…)
 let noticias = { launcher: [], escuadron: [] };
 let sinConexion = false;
 let dcsAbierto = false;
@@ -61,15 +64,9 @@ async function cargarAjustes() {
 }
 
 async function refrescarRepositorio() {
-  try {
-    manifest = await obtenerManifest(config);
-    await fsp.writeFile(archivoCacheManifest, JSON.stringify(manifest));
-    sinConexion = false;
-  } catch (err) {
-    console.warn('Sin conexión con el repositorio:', err.message);
-    sinConexion = true;
-    try { manifest = JSON.parse(await fsp.readFile(archivoCacheManifest, 'utf8')); } catch { /* sin caché */ }
-  }
+  // Skins, mods y dependencias: de la web y solo con sesión (core/hangar.js).
+  ({ manifest, sinConexion } = await leerHangar(cuenta, validarManifest));
+  versionesPc = await versionesInstaladas(manifest.mods);
   // Si GitHub no responde (sin conexión o límite de peticiones), se quedan las últimas noticias que se vieron.
   const nuevas = await obtenerNoticias(config);
   if (!nuevas.fallo) {
@@ -81,6 +78,10 @@ async function refrescarRepositorio() {
   const media = await obtenerMedia(config);
   if (media?.fondos.length) fondos = media.fondos.filter((f) => recursos.permitido(f.url));
   if (media?.enlaces.length) enlaces = media.enlaces;
+  // El carrusel: las últimas fotos de la galería de la web (si no responde, las de media.json).
+  const galeria = cuenta ? await fotosGaleria(cuenta, (u) => recursos.permitido(u)) : [];
+  if (galeria.length) fondos = galeria;
+  podarRecursos(recursos.dir, urlsDeRecursos()).catch(() => {});
 }
 
 function urlsDeRecursos() {
@@ -105,6 +106,7 @@ function estadoParaInterfaz(extra = {}) {
       propio: e.propio ? { igual: Boolean(e.propio.igual) } : null,
       versionLocal: e.version || null,
       alDia: Boolean(e.propio || e.externo) || e.version === m.version,
+      versionPc: versionesPc[m.id] || null,
     };
   });
   return {
@@ -121,6 +123,9 @@ function estadoParaInterfaz(extra = {}) {
     avisosManifest: manifest.errores,
     sinConexion,
     dcsAbierto,
+    sesion: cuenta ? cuenta.estado() : { conectado: false },
+    hangarBloqueado: Boolean(manifest.bloqueado),
+    hangarListo: Boolean(manifest.listo),
     ...extra,
   };
 }
@@ -135,6 +140,12 @@ function listaDe(mod) {
 let detectados = [];
 
 async function sincronizar() {
+  // Sin catálogo de verdad (sin sesión o sin conexión) no se toca nada: con una lista
+  // vacía el gestor retiraría del PC todo lo instalado. Lo descargado se pone igual al lanzar.
+  if (!manifest.listo) {
+    if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
+    return { errores: [], cancelado: false };
+  }
   const r = await gestor.sincronizar(manifest.mods, {
     savedGames: ajustes.savedGames,
     sitiosDcs: sitiosDcs(ajustes.dcsExe),
@@ -148,7 +159,7 @@ async function sincronizar() {
 
 // Skins y mods que el piloto ya tiene puestos por su cuenta: se dan por instalados y no se descargan.
 async function detectarEnPc() {
-  if (dcsAbierto || !ajustes.savedGames) return;
+  if (dcsAbierto || !ajustes.savedGames || !manifest.listo) return;
   const encontrados = await gestor.detectar(manifest.mods, {
     savedGames: ajustes.savedGames,
     sitiosDcs: sitiosDcs(ajustes.dcsExe),
@@ -578,10 +589,20 @@ if (!app.requestSingleInstanceLock()) {
     presenciaHangar();
     discord.activar(ajustes.discord);
     await recuperarSesion();
+    // Cuenta del escuadrón (Perfil, hangar, servidor). En desarrollo, LAUNCHER_WEB apunta a una web local.
+    // Al entrar o salir se vuelve a leer el hangar: sin sesión queda bloqueado.
+    cuenta = await registrarCuenta({
+      dirDatos,
+      web: (!app.isPackaged && process.env.LAUNCHER_WEB) || config.web || 'https://banditsesp.com',
+      alCambiar: () => enCola(async () => {
+        await refrescarRepositorio();
+        await detectarEnPc();
+        enviar('estado', estadoParaInterfaz());
+      }),
+    });
+    registrarHangar({ cuenta, mods: () => manifest.mods });
     await refrescarRepositorio();
     registrarIpc();
-    // Cuenta del escuadrón (vista «Perfil»). En desarrollo, LAUNCHER_WEB apunta a una web local.
-    await registrarCuenta({ dirDatos, web: (!app.isPackaged && process.env.LAUNCHER_WEB) || config.web || 'https://banditsesp.com' });
     crearVentana();
     ventana.webContents.once('did-finish-load', () => setTimeout(() => enCola(detectarEnPc), 1500));
     setInterval(() => enCola(async () => {

@@ -8,7 +8,7 @@ const { Recursos } = require('./core/recursos');
 
 // Las imágenes del perfil vienen de la web, de su almacenamiento (s3.banditsesp.com)
 // y de Discord (avatares y emojis de los módulos).
-const HOSTS_IMAGENES = ['discordapp.com', 'discord.com'];
+const HOSTS_IMAGENES = ['banditsesp.com', 'discordapp.com', 'discord.com'];
 
 // Errores en un objeto y no lanzados: así la interfaz recibe el código (sin-sesion,
 // cancelado, sin-conexion...) y no el texto que añade Electron a las excepciones.
@@ -21,7 +21,7 @@ const conError = (fn) => async (...args) => {
   }
 };
 
-async function registrarCuenta({ dirDatos, web }) {
+async function registrarCuenta({ dirDatos, web, alCambiar }) {
   const origenWeb = new URL(web).origin;
   const cuenta = new Cuenta({
     web: origenWeb,
@@ -29,12 +29,12 @@ async function registrarCuenta({ dirDatos, web }) {
     cifrado: safeStorage,
     abrirNavegador: (url) => shell.openExternal(url),
     log: (m) => console.log('[cuenta]', m),
+    alCambiar,
   });
   await cuenta.cargar();
 
   const hostWeb = new URL(origenWeb).hostname.replace(/^www\./, '');
   const imagenes = new Recursos({ dirDatos, hostsPermitidos: [hostWeb, ...HOSTS_IMAGENES] });
-  let permitidas = new Set();
 
   const traerAlFrente = () => {
     const v = BrowserWindow.getAllWindows()[0];
@@ -55,12 +55,12 @@ async function registrarCuenta({ dirDatos, web }) {
 
   ipcMain.handle('cuenta-perfil', conError(async () => {
     const perfil = await cuenta.perfil();
-    permitidas = urlsDeImagenes(perfil);
+    for (const u of urlsDeImagenes(perfil)) cuenta.imagenes.add(u);
     return { perfil };
   }));
 
   ipcMain.handle('cuenta-imagen', async (_e, url) => {
-    if (!permitidas.has(url)) throw new Error('Imagen no permitida');
+    if (!cuenta.imagenes.has(url)) throw new Error('Imagen no permitida');
     return new Uint8Array(await imagenes.obtener(url));
   });
 
@@ -75,4 +75,4 @@ async function registrarCuenta({ dirDatos, web }) {
   return cuenta;
 }
 
-module.exports = { registrarCuenta };
+module.exports = { registrarCuenta, conError };

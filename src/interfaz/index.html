@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="tema.css">
   <link rel="stylesheet" href="estilos.css">
   <link rel="stylesheet" href="perfil.css">
+  <link rel="stylesheet" href="hangar-web.css">
 </head>
 <body>
   <div class="fondo" aria-hidden="true">
@@ -37,6 +38,10 @@
       <button class="rail-btn" data-vista="mods" title="Mods">
         <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>
         <span>Mods</span>
+      </button>
+      <button class="rail-btn" data-vista="servidor" title="Servidor de DCS del escuadrón">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg>
+        <span>Servidor</span>
       </button>
       <button class="rail-btn" data-vista="graficos" title="Gráficos">
         <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>
@@ -93,12 +98,15 @@
       <nav id="enlaces" class="enlaces"></nav>
     </section>
 
+    <section id="saludo" class="saludo" aria-live="polite"></section>
+
     <section class="inferior">
       <div class="noticias-bloque">
         <div class="bloque-cabecera">
-          <span class="kicker">Noticias de Bandits</span>
+          <span class="kicker">Próximas operaciones</span>
+          <button id="op-todas" class="btn-texto">Ver todas en la web</button>
         </div>
-        <div id="lista-noticias" class="tira-noticias"></div>
+        <div id="lista-operaciones" class="tira-noticias tira-operaciones"></div>
         <div id="credito-foto" class="credito"></div>
       </div>
       <div class="lanzar-bloque">
@@ -167,6 +175,19 @@
     <div id="lista-mods" class="rejilla-mods"></div>
   </main>
 
+  <main id="vista-servidor" class="vista vista-lista">
+    <header class="vista-cabecera">
+      <div>
+        <div class="kicker">DCS World</div>
+        <h1>Servidor</h1>
+      </div>
+      <div class="vista-acciones">
+        <button id="sv-refrescar" class="btn-contorno">Actualizar</button>
+      </div>
+    </header>
+    <div id="sv-contenido" class="servidor"></div>
+  </main>
+
   <main id="vista-graficos" class="vista vista-lista">
     <header class="vista-cabecera">
       <div>
@@ -204,6 +225,7 @@
       </div>
     </header>
     <form id="form-ajustes" class="ajustes">
+      <div id="aj-cuenta" class="aj-cuenta"></div>
       <label>Carpeta Saved Games de DCS
         <div class="campo-ruta">
           <svg class="campo-icono" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -307,10 +329,24 @@
     </form>
   </dialog>
 
+  <dialog id="dialogo-detalle" class="dialogo dialogo-detalle">
+    <div class="dialogo-cabecera">
+      <div>
+        <div id="dd-kicker" class="kicker"></div>
+        <h2 id="dd-titulo"></h2>
+      </div>
+      <button id="dd-cerrar" class="btn-flecha" title="Cerrar">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="dd-contenido" class="dialogo-contenido"></div>
+  </dialog>
+
   <div id="avisos" class="avisos"></div>
   <script src="escuadrones.js"></script>
   <script src="app.js"></script>
   <script src="graficos.js"></script>
   <script src="perfil.js"></script>
+  <script src="hangar-web.js"></script>
 </body>
 </html>

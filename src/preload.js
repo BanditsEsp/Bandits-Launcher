@@ -41,4 +41,11 @@ contextBridge.exposeInMainWorld('launcher', {
     imagen: (url) => ipcRenderer.invoke('cuenta-imagen', url),
     abrirWeb: (url) => ipcRenderer.invoke('cuenta-abrir-web', url),
   },
+  hangar: {
+    servidor: () => ipcRenderer.invoke('hangar-servidor'),
+    operaciones: () => ipcRenderer.invoke('hangar-operaciones'),
+    permitirImagenes: () => ipcRenderer.invoke('hangar-permitir-imagenes'),
+    abrirOrigen: (id) => ipcRenderer.invoke('hangar-abrir-origen', id),
+    copiar: (texto) => ipcRenderer.invoke('copiar', texto),
+  },
 });

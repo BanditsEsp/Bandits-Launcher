@@ -78,6 +78,7 @@ function irA(vista) {
   $('velo').classList.toggle('denso', vista !== 'inicio');
   if (vista === 'ajustes') rellenarAjustes();
   if (vista === 'graficos') cargarGraficos();
+  document.dispatchEvent(new CustomEvent('vista', { detail: vista })); // hangar-web.js (Servidor)
 }
 for (const b of $$('.rail-btn[data-vista]')) b.addEventListener('click', () => irA(b.dataset.vista));
 $('rail-recargar').addEventListener('click', () => {
@@ -137,30 +138,9 @@ $('novedad-siguiente').addEventListener('click', () => {
 });
 $('novedad-todas').addEventListener('click', () => abrirNoticias('Novedades del launcher', 'Todas las novedades', estado.noticias.launcher));
 
-$('lista-noticias').addEventListener('wheel', (e) => {
+$('lista-operaciones').addEventListener('wheel', (e) => {
   if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); }
 }, { passive: false });
-let noticiasPintadas = '';
-function pintarNoticias() {
-  const lista = estado.noticias.escuadron;
-  // Repintar la tira la devuelve al principio y repite su animación: solo si han cambiado.
-  const firma = JSON.stringify([lista, estado.sinConexion]);
-  if (firma === noticiasPintadas) return;
-  noticiasPintadas = firma;
-  const cont = $('lista-noticias');
-  cont.replaceChildren();
-  if (!lista.length) {
-    cont.appendChild(el('div', 'tira-vacia', estado.sinConexion ? 'Sin conexión' : 'Sin noticias'));
-    return;
-  }
-  lista.forEach((n, i) => {
-    const t = el('button', 'tarjeta-noticia');
-    t.style.setProperty('--i', i);
-    t.append(el('time', null, n.fecha), el('h3', null, n.titulo), el('p', null, n.texto));
-    t.addEventListener('click', () => abrirNoticias('Noticias de Bandits', n.titulo, [n], true));
-    cont.appendChild(t);
-  });
-}
 
 function abrirNoticias(kicker, titulo, lista, sola = false) {
   $('dialogo-kicker').textContent = kicker;
@@ -197,7 +177,7 @@ function etiquetaMod(m) {
 function detalleMod(m) {
   const fecha = m.actualizado ? new Date(m.actualizado) : null;
   const cuando = fecha && !isNaN(fecha) ? `actualizada el ${fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : `v${m.version}`;
-  return [cuando, tamano(m.tamano), m.obligatorio ? 'obligatorio' : ''].filter(Boolean).join(' · ');
+  return [cuando, tamano(m.tamano)].filter(Boolean).join(' · '); // «Obligatorio» va en su etiqueta (hangar-web.js)
 }
 
 function iconoAvion(avion) {
@@ -230,6 +210,7 @@ function crearTarjeta(m) {
   if (m.avion) detalle.prepend(etiquetaAvion(m.avion), ' · ');
   info.appendChild(detalle);
   if (m.descripcion) info.appendChild(el('div', 'mod-desc', m.descripcion));
+  if (typeof decorarTarjeta === 'function') decorarTarjeta(m, fila, info);
 
   if (m.pendiente) {
     const acciones = el('div', 'mod-acciones');
@@ -317,7 +298,7 @@ function pintarGrupos(contenedor, mods, vacio) {
   }
   const grupos = new Map();
   for (const m of mods) {
-    const escuadron = escuadronDe(m.nombre);
+    const escuadron = m.escuadronNombre || escuadronDe(m.nombre);
     if (!grupos.has(escuadron)) grupos.set(escuadron, []);
     grupos.get(escuadron).push(m);
   }
@@ -404,10 +385,16 @@ async function marcarLeidas(tipo) {
 }
 
 function pintarMods() {
-  const skins = estado.mods.filter((m) => m.tipo === 'livery');
-  const mods = estado.mods.filter((m) => m.tipo !== 'livery');
+  const skins = estado.mods.filter((m) => m.categoria === 'skin');
+  const mods = estado.mods.filter((m) => m.categoria !== 'skin');
   pintarGrupos($('lista-skins'), skins, 'No hay skins');
-  pintarLista($('lista-mods'), mods, 'No hay mods');
+  pintarLista($('lista-mods'), mods.filter((m) => m.categoria !== 'dependencia'), 'No hay mods');
+  const deps = mods.filter((m) => m.categoria === 'dependencia');
+  if (deps.length) {
+    // Dependencias (SRS, Tacview…) arriba, con su título; los mods debajo con el suyo.
+    const lista = $('lista-mods');
+    lista.prepend(el('h2', 'titulo-seccion', 'Dependencias'), ...deps.map(crearTarjeta), el('h2', 'titulo-seccion', 'Mods'));
+  }
 
   const nSkins = skins.filter((m) => m.pendiente).length;
   const nMods = mods.filter((m) => m.pendiente).length;
@@ -477,8 +464,8 @@ function pintar() {
   for (const b of $$('.btn-refrescar')) b.disabled = ocupado;
   pintarActualizacion();
   pintarNovedad();
-  pintarNoticias();
   pintarMods();
+  if (typeof pintarHangarWeb === 'function') pintarHangarWeb(); // saludo, bloqueo sin sesión… (hangar-web.js)
   if (!ocupado) {
     const pendientes = estado.mods.filter((m) => m.seleccionado && !m.alDia).length;
     if (estado.dcsAbierto) ponerProgreso('DCS en marcha', null);
@@ -711,12 +698,15 @@ async function cargarIdentidad() {
   iniciarFondos(r.fondos || []);
 }
 
-function iniciarFondos(fondos) {
-  if (!fondos.length) return;
+function iniciarFondos(inicial) {
+  if (!inicial.length) return;
+  // Las fotos salen de la galería de la web y se renuevan al refrescar: siempre la lista actual.
+  const lista = () => (estado?.recursos?.fondos?.length ? estado.recursos.fondos : inicial);
   const capas = [$('fondo-a'), $('fondo-b')];
   let actual = 0;
-  let indice = Math.floor(Math.random() * fondos.length);
+  let indice = Math.floor(Math.random() * inicial.length);
   const mostrar = async () => {
+    const fondos = lista();
     const f = fondos[indice % fondos.length];
     indice++;
     try {
@@ -737,7 +727,7 @@ function iniciarFondos(fondos) {
     } catch { /* sin conexión y sin caché: se queda el fondo liso */ }
   };
   mostrar();
-  if (fondos.length > 1) setInterval(mostrar, 5000);
+  setInterval(() => { if (lista().length > 1) mostrar(); }, 5000);
 }
 
 (async () => {

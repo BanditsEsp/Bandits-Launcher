@@ -5,8 +5,11 @@ on:
     types: [published, edited, created]
   push:
     branches: [main]
-    paths: ['subir-skins/**', 'skins.json', 'fuentes.json', 'tools/**', '.github/workflows/skins.yml']
+    paths: ['subir-skins/**', 'tools/**', '.github/workflows/skins.yml']
   schedule:
+    # Cada 10 minutos solo se mira si hay algo nuevo en Admin › Hangar (una subida, una
+    # versión aprobada…); cada 6 horas, la pasada completa (versiones nuevas de los autores).
+    - cron: '*/10 * * * *'
     - cron: '17 */6 * * *'
   workflow_dispatch:
 
@@ -29,12 +32,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # Lo que se publica lo decide la web (banditsesp.com, Admin › Hangar).
+      - name: ¿Hay algo nuevo en la web?
+        id: comprobar
+        if: github.event.schedule == '*/10 * * * *'
+        run: node tools/generar-manifest.js --comprobar
+        env:
+          HANGAR_PIPELINE_TOKEN: ${{ secrets.HANGAR_PIPELINE_TOKEN }}
       - name: Instalar 7-Zip
+        if: steps.comprobar.outputs.trabajo != 'false'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq 7zip 7zip-rar
       - run: node tools/generar-manifest.js
+        if: steps.comprobar.outputs.trabajo != 'false'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HANGAR_PIPELINE_TOKEN: ${{ secrets.HANGAR_PIPELINE_TOKEN }}
       - name: Commit
+        if: steps.comprobar.outputs.trabajo != 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -46,6 +60,7 @@ jobs:
             git push
           fi
       - name: Actualizar etiqueta
+        if: steps.comprobar.outputs.trabajo != 'false'
         run: node tools/sincronizar-etiqueta.js
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

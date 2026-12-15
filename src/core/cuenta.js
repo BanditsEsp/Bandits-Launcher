@@ -53,6 +53,7 @@ function urlsDeImagenes(perfil) {
   for (const m of perfil?.historial || []) poner(m.aeronave?.icono);
   for (const g of perfil?.condecoraciones || []) for (const c of g.items || []) poner(c.imagen);
   for (const m of perfil?.modulos || []) poner(m.icono);
+  for (const e of perfil?.cualificaciones?.evaluaciones || []) poner(e.aeronave?.icono);
   return urls;
 }
 
@@ -71,11 +72,15 @@ class Cuenta {
    * @param {object} [o.cifrado]      safeStorage de Electron (isEncryptionAvailable, encryptString, decryptString)
    * @param {(url: string) => any} o.abrirNavegador
    * @param {(m: string) => void} [o.log]
+   * @param {() => void} [o.alCambiar]  se llama al entrar o salir (refresca el hangar)
    */
-  constructor({ web, dirDatos, cifrado, abrirNavegador, log = () => {} }) {
+  constructor({ web, dirDatos, cifrado, abrirNavegador, log = () => {}, alCambiar = () => {} }) {
     this.web = web.replace(/\/$/, '');
     this.archivo = path.join(dirDatos, 'cuenta.bin');
     this.archivoPerfil = path.join(dirDatos, 'perfil-cache.json');
+    this.archivoHangar = path.join(dirDatos, 'hangar-cache.json');
+    this.alCambiar = alCambiar;
+    this.imagenes = new Set(); // URLs de imagen de la web que la interfaz puede pedir
     this.cifrado = cifrado;
     this.abrirNavegador = abrirNavegador;
     this.log = log;
@@ -122,10 +127,13 @@ class Cuenta {
   }
 
   async olvidar() {
+    const habia = Boolean(this.token);
     this.token = null;
     this.apodo = null;
     await fsp.rm(this.archivo, { force: true });
     await fsp.rm(this.archivoPerfil, { force: true });
+    await fsp.rm(this.archivoHangar, { force: true });
+    if (habia) this.alCambiar();
   }
 
   /** Abre el navegador y espera a que el piloto autorice. Devuelve el estado nuevo. */
@@ -158,6 +166,7 @@ class Cuenta {
       this.token = datos.token;
       this.apodo = datos.apodo || null;
       await this.guardar();
+      this.alCambiar();
     } finally {
       servidor.close();
       if (this.espera === espera) this.espera = null;
@@ -237,6 +246,57 @@ class Cuenta {
         throw new ErrorCuenta('No se puede conectar con la web del escuadrón.', 'sin-conexion');
       }
     }
+  }
+
+  /**
+   * Skins, mods y dependencias del escuadrón (Admin › Hangar en la web). Solo con
+   * sesión. Sin conexión devuelve el último que se vio, marcado con `sinConexion`.
+   */
+  async hangar() {
+    try {
+      const datos = await (await this.peticion('/api/launcher/hangar')).json();
+      await fsp.writeFile(this.archivoHangar, JSON.stringify(datos)).catch(() => {});
+      return datos;
+    } catch (err) {
+      if (err instanceof ErrorCuenta && err.codigo === 'sin-sesion') throw err;
+      try {
+        return { ...JSON.parse(await fsp.readFile(this.archivoHangar, 'utf8')), sinConexion: true };
+      } catch {
+        throw new ErrorCuenta('No se puede conectar con la web del escuadrón.', 'sin-conexion');
+      }
+    }
+  }
+
+  /** Cómo conectarse al servidor de DCS del escuadrón. Solo con sesión y sin caché (lleva la contraseña). */
+  async servidor() {
+    try {
+      return await (await this.peticion('/api/launcher/servidor')).json();
+    } catch (err) {
+      if (err instanceof ErrorCuenta) throw err;
+      throw new ErrorCuenta('No se puede conectar con la web del escuadrón.', 'sin-conexion');
+    }
+  }
+
+  // Lo público de la web (operaciones y galería). Con sesión se manda el token para
+  // que la web diga si el piloto está apuntado; sin ella, también funciona.
+  async publica(ruta) {
+    try {
+      const headers = { Accept: 'application/json' };
+      if (this.token) headers.Authorization = `Bearer ${this.token}`;
+      const res = await fetch(`${this.web}${ruta}`, { headers });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch {
+      throw new ErrorCuenta('No se puede conectar con la web del escuadrón.', 'sin-conexion');
+    }
+  }
+
+  operaciones() {
+    return this.publica('/api/launcher/operaciones');
+  }
+
+  galeria() {
+    return this.publica('/api/launcher/galeria');
   }
 
   async cerrarSesion() {

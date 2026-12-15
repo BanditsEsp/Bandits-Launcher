@@ -11,28 +11,16 @@ Launcher de DCS World para Bandits Squad.
 
 [Última versión](https://github.com/BanditsEsp/Bandits-Launcher/releases/latest)
 
-## Publicar skins o mods
+## Publicar skins, mods y dependencias
 
-Subir el archivo (.zip, .rar o .7z) a la release **Skins y mods**. Si no se reconoce el avión, añadirlo en `skins.json`:
+Se gestionan en la web: **banditsesp.com › Admin › Hangar**. Cada pieza tiene su ficha (nombre, escuadrón, avión, fotos, etiqueta Obligatorio / Opcional, publicada u oculta) y su archivo:
 
-```json
-{
-  "Skin.zip": { "avion": "FA-18C_hornet", "nombre": "Nombre", "obligatorio": false },
-  "Mod.zip": { "destino": "Mods/tech/Nombre del mod" }
-}
-```
+- **Subido desde el panel**: va a MinIO y la Action «Skins y mods» lo pasa a la release **Skins y mods**.
+- **Subido a mano** a la release **Skins y mods** (como antes): sale en el panel como «archivo sin ficha» para hacérsela.
+- **Releases de GitHub** (PoBit, AH-6…) o **Google Drive**: solo se reparte la versión aprobada en el panel. Cuando el autor saca otra, la Action la avisa en el panel y se aprueba con un botón.
+- **Descarga directa** (el instalador oficial de Tacview, por ejemplo).
 
-## Mods de otros repositorios
-
-En `fuentes.json`. Solo se publica la versión indicada en `"version"`. Cuando el autor saca otra, se abre una Issue «Mods externos por aprobar» y no cambia nada hasta que actualices `"version"`:
-
-```json
-[
-  { "github": "usuario/repo", "version": "v1.2", "archivo": "Nombre-*.zip", "nombre": "Nombre" },
-  { "github": "usuario/repo", "version": "v3.1", "archivo": "Pack-*.zip", "nombre": "Nombre", "tipo": "instalador", "ejecutable": "Carpeta/Instalador.exe" },
-  { "drive": "https://drive.google.com/file/d/ID/view", "version": "la que diga la Issue", "nombre": "Nombre" }
-]
-```
+La Action (`tools/generar-manifest.js`) lee la lista de la web (`/api/hangar/pipeline`, con el secreto `HANGAR_PIPELINE_TOKEN`), empaqueta cada pieza en la release **skins-launcher** y devuelve a la web qué ha publicado o por qué no. Cada 10 minutos mira si hay algo nuevo; cada 6 horas hace la pasada completa. Sigue escribiendo `manifest.json` para los launcher hasta la 1.7.2.
 
 ## Instalar
 
@@ -41,9 +29,9 @@ https://github.com/BanditsEsp/Bandits-Launcher/releases/download/instalador/Band
 
 Al abrirlo, el launcher se actualiza solo a la última versión. Para cambiar ese archivo: Actions → Instalador fijo → Run workflow (solo de vez en cuando).
 
-## Noticias
+## Noticias y operaciones
 
-Issues con la etiqueta `noticia` (abajo) o `launcher` (arriba).
+Las novedades del launcher (arriba en Inicio) son Issues con la etiqueta `launcher`. Abajo salen las próximas operaciones de la web (`/api/launcher/operaciones`), y el carrusel de fondo usa las últimas fotos de su galería (`/api/launcher/galeria`).
 
 ## Cuenta del escuadrón
 
@@ -51,6 +39,7 @@ La vista **Perfil** inicia sesión con la cuenta de banditsesp.com. Se hace en e
 
 - Código: `src/core/cuenta.js` (flujo y API), `src/cuenta-ipc.js` (IPC), `src/interfaz/perfil.js` y `perfil.css` (vista).
 - API de la web: `/launcher/autorizar`, `/api/launcher/token`, `/api/launcher/perfil` (JSON con `version`), `/api/launcher/logout`.
+- Con la sesión iniciada se ven las skins, los mods y el servidor (`/api/launcher/hangar` y `/api/launcher/servidor`). Sin sesión, esas vistas quedan bloqueadas y no se descarga ni se borra nada: lo ya descargado se sigue poniendo al lanzar (`src/core/hangar.js`, `src/hangar-ipc.js`, `src/interfaz/hangar-web.js`).
 - Para probar contra una web local: `LAUNCHER_WEB=http://127.0.0.1:8000 npm start` (solo sin empaquetar).
 
 ## Desarrollo

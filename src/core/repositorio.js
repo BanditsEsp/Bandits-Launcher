@@ -1,3 +1,5 @@
+const { extrasHangar } = require('./hangar');
+
 const RE_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 function urlBase(config) {
@@ -83,6 +85,7 @@ function validarManifest(datos) {
       actualizado: typeof m.actualizado === 'string' ? m.actualizado : '',
       muestra: m.tipo !== 'instalador' && rutaSegura(m.muestra?.ruta) && Number(m.muestra?.tamano) > 0
         ? { ruta: m.muestra.ruta, tamano: Number(m.muestra.tamano) } : null,
+      ...extrasHangar(m), // fotos, escuadrón, etiqueta, versión del autor… (los pone la web)
     });
   }
   return { mods: validos, errores };

@@ -5,7 +5,9 @@
 const cuenta = launcher.cuenta;
 let perfilActual = null;
 let cargandoPerfil = false;
-const imagenesPerfil = new Map(); // url -> blob: URL
+// url -> promesa de su blob: URL. La promesa y no el resultado: la misma imagen (el
+// avatar) se pide a la vez desde varios sitios y así solo se descarga una vez.
+const imagenesPerfil = new Map();
 
 const fechaCorta = (iso) => (iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—');
 const fechaLarga = (iso) => (iso ? new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -19,14 +21,17 @@ function ponerImagen(img, url) {
   img.classList.add('pf-img-oculta');
   if (!url) return Promise.resolve(false);
   return new Promise(async (fin) => {
+    let src;
     try {
-      if (!imagenesPerfil.has(url)) imagenesPerfil.set(url, URL.createObjectURL(new Blob([await cuenta.imagen(url)])));
+      if (!imagenesPerfil.has(url)) imagenesPerfil.set(url, cuenta.imagen(url).then((d) => URL.createObjectURL(new Blob([d]))));
+      src = await imagenesPerfil.get(url);
     } catch {
+      imagenesPerfil.delete(url); // se puede volver a intentar
       return fin(false);
     }
     img.onload = () => { img.classList.remove('pf-img-oculta'); fin(true); };
     img.onerror = () => fin(false);
-    img.src = imagenesPerfil.get(url);
+    img.src = src;
   });
 }
 
@@ -88,12 +93,13 @@ function pintarSinSesion(esperando = false) {
     fila.append(el('span', 'pf-esperando'), cancelar, otra);
     caja.append(fila);
   } else {
-    caja.append(el('p', null, 'Inicia sesión con la misma cuenta de banditsesp.com para ver aquí tu ficha de piloto: horas, misiones, actividad en el servidor, condecoraciones y módulos.'));
+    caja.append(el('p', null, 'Inicia sesión con la misma cuenta de banditsesp.com para ver aquí tu ficha de piloto: horas, misiones, actividad en el servidor, cualificaciones, condecoraciones y módulos.'));
     const entrar = el('button', 'btn-primario', 'Iniciar sesión');
     entrar.addEventListener('click', iniciarSesion);
     caja.append(entrar, el('p', 'nota', 'Se abrirá tu navegador. La sesión se queda guardada en este PC hasta que la cierres.'));
   }
   c.append(caja);
+  avisarCambioPerfil();
 }
 
 // Cada intento lleva su número: si se cancela uno para abrir otro, la respuesta
@@ -253,6 +259,19 @@ function pintarActividad(lista) {
   return sec;
 }
 
+// Al pulsar una condecoración: qué es y cuándo se obtuvo.
+function abrirCondecoracion(c) {
+  const caja = el('div', 'pf-cond');
+  const img = imagen('pf-cond-img', c.imagen, c.nombre);
+  if (!c.obtenida) img.classList.add('bloqueada');
+  const texto = el('div', 'pf-cond-texto');
+  texto.append(el('span', `pf-cond-estado${c.obtenida ? ' obtenida' : ''}`,
+    c.obtenida ? (c.fecha ? `Obtenida el ${new Date(c.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Obtenida') : 'Aún no la tienes'));
+  texto.append(el('p', null, c.descripcion || (c.obtenida ? 'Sin descripción.' : 'Lo que significa se ve cuando la consigues.')));
+  caja.append(img, texto);
+  abrirDetalle(c.categoria || 'Condecoración', c.nombre, caja);
+}
+
 function pintarCondecoraciones(grupos) {
   const total = grupos.reduce((n, g) => n + g.items.filter((i) => i.obtenida).length, 0);
   const sec = seccion('Condecoraciones', total ? `${total} obtenidas` : null);
@@ -264,13 +283,82 @@ function pintarCondecoraciones(grupos) {
     if (g.grupo) sec.append(el('div', 'pf-grupo', g.grupo));
     const rejilla = el('div', 'pf-medallas');
     for (const c of g.items) {
-      const m = el('div', `pf-medalla${c.obtenida ? '' : ' bloqueada'}`);
-      m.title = c.obtenida ? [c.nombre, c.descripcion].filter(Boolean).join('\n') : `${c.nombre} (sin obtener)`;
+      const m = el('button', `pf-medalla${c.obtenida ? '' : ' bloqueada'}`);
+      m.title = c.obtenida ? `${c.nombre} · ${c.fecha ? fechaLarga(c.fecha) : 'obtenida'}` : `${c.nombre} (sin obtener)`;
       m.append(imagen('pf-medalla-img', c.imagen, c.nombre), el('span', 'pf-medalla-nombre', c.nombre));
+      m.addEventListener('click', () => abrirCondecoracion({ categoria: g.grupo, ...c }));
       rejilla.append(m);
     }
     sec.append(rejilla);
   }
+  return sec;
+}
+
+const RESULTADOS = { apto: 'apto', repetir: 'repetir', no_apto: 'no-apto' };
+
+function abrirEvaluacion(e) {
+  const caja = el('div', 'pf-eval');
+  const cab = el('div', 'pf-eval-cab');
+  if (e.aeronave?.icono) cab.append(imagen('pf-eval-icono', e.aeronave.icono));
+  cab.append(el('span', `pf-resultado ${RESULTADOS[e.resultado?.clave] || ''}`, e.resultado?.texto || 'Sin resultado'));
+  caja.append(cab);
+  const datos = el('dl', 'pf-eval-datos');
+  for (const [k, v] of [
+    ['Programa', e.programa],
+    ['Aeronave', e.aeronave?.nombre],
+    ['Fecha', e.fecha ? fechaLarga(e.fecha) : null],
+    ['Evaluador', e.evaluador],
+    ['Nota media', e.nota == null ? null : numero(e.nota, 1)],
+  ]) {
+    if (!v) continue;
+    datos.append(el('dt', null, k), el('dd', null, v));
+  }
+  caja.append(datos);
+  if (e.rubrica?.length) {
+    caja.append(el('div', 'pf-grupo', 'Rúbrica'));
+    const lista = el('div', 'pf-rubrica');
+    for (const r of e.rubrica) {
+      const fila = el('div', 'pf-rubrica-fila');
+      const pista = el('div', 'pf-barra-pista');
+      const relleno = el('div', 'pf-barra-relleno');
+      relleno.style.width = `${r.nota == null ? 0 : Math.max(4, Math.min(100, (r.nota / 5) * 100))}%`;
+      pista.append(relleno);
+      fila.append(el('span', 'pf-rubrica-aspecto', r.aspecto), pista, el('span', 'pf-barra-valor', r.nota == null ? '—' : String(r.nota)));
+      lista.append(fila);
+    }
+    caja.append(lista);
+  }
+  abrirDetalle(e.checkride ? 'Check ride' : 'Cualificación', e.nombre, caja);
+}
+
+function pintarCualificaciones(q) {
+  const evaluaciones = q?.evaluaciones || [];
+  const sec = seccion('Cualificaciones', q?.enVigor ? `${q.enVigor} en vigor` : null);
+  const kpis = el('div', 'pf-kpis pf-kpis-cuatro');
+  const kpi = (etiqueta, valor, clase = '') => { const k = el('div', `pf-kpi ${clase}`); k.append(el('span', 'pf-kpi-valor', numero(valor)), el('span', 'pf-kpi-etiqueta', etiqueta)); return k; };
+  kpis.append(kpi('En vigor', q?.enVigor || 0, 'vigor'), kpi('Aptos', q?.aptos || 0, 'apto'), kpi('Repetir', q?.repetir || 0, 'repetir'), kpi('No aptos', q?.noAptos || 0, 'no-apto'));
+  sec.append(kpis);
+  if (!evaluaciones.length) {
+    sec.append(el('p', 'pf-vacio', 'Todavía no tienes evaluaciones. Pídelas a tu instructor cuando estés listo.'));
+  } else {
+    const lista = el('div', 'pf-evaluaciones');
+    for (const e of evaluaciones) {
+      const fila = el('button', 'pf-evaluacion');
+      fila.append(imagen('pf-mision-icono', e.aeronave?.icono));
+      const t = el('div', 'pf-mision-texto');
+      t.append(el('span', 'pf-mision-titulo', e.nombre), el('span', 'pf-mision-detalle', [e.programa, e.aeronave?.nombre, e.fecha ? fechaCorta(e.fecha) : null].filter(Boolean).join(' · ')));
+      fila.append(t, el('span', `pf-resultado ${RESULTADOS[e.resultado?.clave] || ''}`, e.resultado?.texto || '—'));
+      fila.addEventListener('click', () => abrirEvaluacion(e));
+      lista.append(fila);
+    }
+    sec.append(lista);
+  }
+  // La documentación de cada cualificación (manuales, BCR…) llegará más adelante.
+  const docs = el('div', 'pf-docs');
+  docs.append(el('span', 'pf-docs-icono'), el('div', 'pf-docs-texto'));
+  docs.lastChild.append(el('strong', null, 'Documentación'), el('span', null, 'Los manuales y guías de cada cualificación estarán aquí.'));
+  docs.append(el('span', 'pf-docs-chip', 'Próximamente'));
+  sec.append(docs);
   return sec;
 }
 
@@ -304,9 +392,15 @@ function pintarPerfil(p) {
   const izq = el('div', 'pf-columna');
   const der = el('div', 'pf-columna');
   izq.append(pintarServidor(p.servidor), pintarHistorial(p.historial || []), pintarCondecoraciones(p.condecoraciones || []));
-  der.append(pintarActividad(p.actividad || []), pintarModulos(p.modulos || []));
+  der.append(pintarCualificaciones(p.cualificaciones), pintarActividad(p.actividad || []), pintarModulos(p.modulos || []));
   columnas.append(izq, der);
   c.append(columnas);
+  avisarCambioPerfil();
+}
+
+// El saludo de Inicio y la sesión en Ajustes (hangar-web.js) usan la ficha.
+function avisarCambioPerfil() {
+  if (typeof pintarSaludo === 'function' && estado) { pintarSaludo(); pintarCuentaAjustes(); }
 }
 
 async function cargarPerfil() {
@@ -332,7 +426,7 @@ async function cargarPerfil() {
 
 $('pf-refrescar').addEventListener('click', cargarPerfil);
 $('pf-web').addEventListener('click', () => perfilActual?.piloto?.perfilUrl && cuenta.abrirWeb(perfilActual.piloto.perfilUrl));
-$('pf-cerrar').addEventListener('click', async () => {
+async function cerrarSesion() {
   const si = await confirmar({
     titulo: '¿Cerrar sesión?',
     texto: 'Este PC dejará de estar conectado a tu cuenta del escuadrón. Podrás volver a entrar cuando quieras.',
@@ -342,7 +436,8 @@ $('pf-cerrar').addEventListener('click', async () => {
   if (!si) return;
   await cuenta.cerrar();
   pintarSinSesion(false);
-});
+}
+$('pf-cerrar').addEventListener('click', cerrarSesion);
 
 // Al entrar en la vista se refresca; app.js ya se encarga de enseñarla.
 $('rail-perfil').addEventListener('click', () => {
