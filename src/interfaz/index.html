@@ -232,6 +232,7 @@
         <button type="button" id="aj-abrir-saved" class="btn-contorno">Abrir Saved Games</button>
         <button type="button" id="aj-reparar" class="btn-contorno">Reparar DCS</button>
         <button type="button" id="aj-desactivar" class="btn-contorno">Quitar todos los mods ahora</button>
+        <button type="button" id="aj-desinstalar" class="btn-peligro">Desinstalar launcher</button>
         <span class="espaciador"></span>
         <button type="submit" class="btn-primario">Guardar</button>
       </div>
@@ -250,6 +251,25 @@
       </button>
     </div>
     <div id="dialogo-contenido" class="dialogo-contenido"></div>
+  </dialog>
+
+  <dialog id="dialogo-confirmar" class="dialogo dialogo-confirmar">
+    <form method="dialog">
+      <div class="dialogo-cabecera">
+        <div>
+          <div id="cf-kicker" class="kicker">Bandits Launcher</div>
+          <h2 id="cf-titulo"></h2>
+        </div>
+      </div>
+      <div class="dialogo-contenido">
+        <p id="cf-texto"></p>
+        <div class="fila-botones">
+          <span class="espaciador"></span>
+          <button value="no" id="cf-no" class="btn-contorno">Cancelar</button>
+          <button value="si" id="cf-si" class="btn-primario">Aceptar</button>
+        </div>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="dialogo-ed" class="dialogo dialogo-ed">

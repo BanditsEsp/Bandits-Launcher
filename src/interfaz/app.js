@@ -28,6 +28,21 @@ function avisar(texto, tipo = 'error') {
   setTimeout(() => a.remove(), tipo === 'error' ? 9000 : 4000);
 }
 
+// Confirmación con el estilo del launcher (en lugar del cuadro de Windows). Devuelve true si acepta.
+function confirmar({ titulo, texto = '', aceptar = 'Aceptar', peligro = false, kicker = 'Bandits Launcher' }) {
+  const d = $('dialogo-confirmar');
+  $('cf-kicker').textContent = kicker;
+  $('cf-titulo').textContent = titulo;
+  $('cf-texto').textContent = texto;
+  $('cf-si').textContent = aceptar;
+  $('cf-si').className = peligro ? 'btn-peligro' : 'btn-primario';
+  d.returnValue = '';
+  d.showModal();
+  (peligro ? $('cf-no') : $('cf-si')).focus();
+  return new Promise((resolve) => d.addEventListener('close', () => resolve(d.returnValue === 'si'), { once: true }));
+}
+$('dialogo-confirmar').addEventListener('click', (e) => { if (e.target.id === 'dialogo-confirmar') e.target.close(); });
+
 function avisarDetectados(r) {
   const n = r?.detectados || [];
   if (!n.length) return;
@@ -70,8 +85,9 @@ $('rail-recargar').addEventListener('click', () => {
   if (ocupado) return avisar('Espera a que termine la descarga', 'info');
   launcher.reiniciar();
 });
-$('rail-web').addEventListener('click', () => {
-  if (estado?.web && confirm(`¿Abrir la web del escuadrón en el navegador?\n\n${estado.web}`)) launcher.abrirEnlace(estado.web);
+$('rail-web').addEventListener('click', async () => {
+  if (!estado?.web) return;
+  if (await confirmar({ titulo: '¿Abrir la web del escuadrón?', texto: `Se abrirá ${estado.web} en tu navegador.`, aceptar: 'Abrir web' })) launcher.abrirEnlace(estado.web);
 });
 
 $('v-min').addEventListener('click', () => launcher.ventana('minimizar'));
@@ -241,8 +257,8 @@ function crearTarjeta(m) {
     borrar.title = 'Borrar del PC';
     borrar.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
     borrar.disabled = ocupado || estado.dcsAbierto;
-    borrar.addEventListener('click', () => {
-      if (!confirm(`¿Borrar «${m.nombre}» del PC?\n\nSe puede volver a instalar activando su interruptor.`)) return;
+    borrar.addEventListener('click', async () => {
+      if (!(await confirmar({ titulo: `¿Borrar «${m.nombre}» del PC?`, texto: 'Se puede volver a instalar activando su interruptor.', aceptar: 'Borrar', peligro: true }))) return;
       accion(() => launcher.borrar(m.id));
     });
     derecha.appendChild(borrar);
@@ -303,7 +319,10 @@ function pintarGrupos(contenedor, mods, vacio) {
     const cab = el('div', 'grupo-cabecera');
     const titulo = el('button', 'grupo-titulo');
     titulo.innerHTML = '<svg class="grupo-flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
-    titulo.appendChild(el('h2', null, escuadron));
+    const parche = el('img', 'grupo-parche');
+    parche.src = parcheEscuadron(escuadron);
+    parche.alt = '';
+    titulo.append(parche, el('h2', null, escuadron));
     const aviones = [...new Set(lista.map((m) => m.avion).filter(Boolean))];
     const iconos = el('span', 'grupo-iconos');
     for (const avion of aviones) iconos.appendChild(iconoAvion(avion) || el('span', 'grupo-avion-texto', avion));
@@ -393,8 +412,11 @@ function pintarMods() {
     b.classList.toggle('oculto-total', noUsadas.length === 0);
     b.textContent = `Borrar no usadas (${tamano(noUsadas.reduce((t, m) => t + (m.tamano || 0), 0)) || noUsadas.length})`;
     b.disabled = ocupado || estado.dcsAbierto;
-    b.onclick = () => {
-      if (!confirm(`¿Borrar del PC ${noUsadas.length === 1 ? '1 desactivada' : `las ${noUsadas.length} desactivadas`}?\n\nSe pueden volver a instalar activando su interruptor.`)) return;
+    b.onclick = async () => {
+      if (!(await confirmar({
+        titulo: `¿Borrar del PC ${noUsadas.length === 1 ? '1 desactivada' : `las ${noUsadas.length} desactivadas`}?`,
+        texto: 'Se pueden volver a instalar activando su interruptor.', aceptar: 'Borrar', peligro: true,
+      }))) return;
       accion(() => launcher.borrar(noUsadas.map((m) => m.id)));
     };
   }
@@ -519,10 +541,28 @@ $('aj-exe-elegir').addEventListener('click', async () => { const r = await launc
 $('aj-abrir-saved').addEventListener('click', () => launcher.abrirCarpeta('savedGames'));
 $('aj-reparar').addEventListener('click', async () => {
   if (estado.dcsAbierto) return avisar('Cierra DCS antes de repararlo.');
-  if (!confirm('¿Reparar DCS?\n\nSe abre la reparación oficial de DCS: revisa todos los archivos del juego y vuelve a descargar los que estén dañados o falten. Puede tardar bastante.\n\nLo que está en Saved Games (skins, mods del launcher y tus ajustes) no se toca.')) return;
+  if (!(await confirmar({
+    titulo: '¿Reparar DCS?',
+    texto: 'Se abre la reparación oficial de DCS: revisa todos los archivos del juego y vuelve a descargar los que estén dañados o falten. Puede tardar bastante.\n\nLo que está en Saved Games (skins, mods del launcher y tus ajustes) no se toca.',
+    aceptar: 'Reparar',
+  }))) return;
   try {
     const r = await launcher.repararDcs();
     avisar(r === 'steam' ? 'Steam está verificando los archivos de DCS' : 'Reparación de DCS abierta. Sigue los pasos en su ventana.', 'info');
+  } catch (err) {
+    avisar(limpiarError(err));
+  }
+});
+$('aj-desinstalar').addEventListener('click', async () => {
+  if (estado.dcsAbierto) return avisar('Cierra DCS antes de desinstalar el launcher.');
+  if (!(await confirmar({
+    titulo: '¿Desinstalar Bandits Launcher?',
+    texto: 'Se borra el launcher, tus ajustes y todas las skins y mods que ha descargado. Antes se quitan de DCS y se recuperan los archivos que tenías.\n\nDCS y sus módulos no se tocan.',
+    aceptar: 'Desinstalar', peligro: true,
+  }))) return;
+  try {
+    await launcher.desinstalar();
+    avisar('Desinstalando… el launcher se cerrará.', 'info');
   } catch (err) {
     avisar(limpiarError(err));
   }

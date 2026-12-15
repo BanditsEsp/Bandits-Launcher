@@ -42,6 +42,12 @@ function escuadronDe(nombreSkin) {
   return hallada ? ESCUADRONES[hallada[1]] : OTRAS;
 }
 
+// Parche del escuadrón (los de public/images de la web, reducidos). «Otras» lleva el emblema de Bandits.
+function parcheEscuadron(nombre) {
+  const clave = Object.keys(ESCUADRONES).find((k) => ESCUADRONES[k] === nombre);
+  return clave ? `escuadrones/${clave.toLowerCase()}.png` : 'emblema.png';
+}
+
 const ICONOS = [
   [/18C/i, 'f-18c'],
   [/F-16/i, 'f-16c'],
@@ -100,4 +106,4 @@ function infoModulo(id) {
   return { nombre: m[1], icono: m[2] ? `modulos/${m[2]}.png` : null, escuadron: m[3], mapa };
 }
 
-if (typeof module !== 'undefined') module.exports = { escuadronDe, iconoModulo, infoModulo, OTRAS };
+if (typeof module !== 'undefined') module.exports = { escuadronDe, parcheEscuadron, iconoModulo, infoModulo, OTRAS };

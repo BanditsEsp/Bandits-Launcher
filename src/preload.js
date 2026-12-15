@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('launcher', {
   refrescar: () => ipcRenderer.invoke('refrescar'),
   sincronizar: () => ipcRenderer.invoke('sincronizar'),
   cancelar: () => ipcRenderer.invoke('cancelar'),
+  desinstalar: () => ipcRenderer.invoke('desinstalar'),
   modulosLeer: () => ipcRenderer.invoke('modulos-leer'),
   modulosEntrar: (usuario, clave) => ipcRenderer.invoke('modulos-entrar', usuario, clave),
   modulosSalir: () => ipcRenderer.invoke('modulos-salir'),

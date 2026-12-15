@@ -60,4 +60,22 @@ function abrirReparacion(updater) {
   });
 }
 
-module.exports = { lanzarDcs, dcsEnEjecucion, separarArgumentos, reparacionDcs, abrirReparacion };
+// Desinstalar: cuando el launcher ya se ha cerrado, el desinstalador oficial (silencioso)
+// y después la carpeta de datos (ajustes y skins y mods descargados).
+function ordenDesinstalar({ pid, datos, desinstalador }) {
+  const comillas = (t) => `'${String(t).replace(/'/g, "''")}'`;
+  return [
+    `Wait-Process -Id ${Number(pid)} -ErrorAction SilentlyContinue`,
+    'Start-Sleep -Seconds 2',
+    `Start-Process -FilePath ${comillas(desinstalador)} -ArgumentList '/S' -Wait`,
+    `Remove-Item -LiteralPath ${comillas(datos)} -Recurse -Force -ErrorAction SilentlyContinue`,
+  ].join('; ');
+}
+
+function lanzarDesinstalacion(opciones) {
+  spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', ordenDesinstalar(opciones)], {
+    detached: true, stdio: 'ignore', windowsHide: true,
+  }).unref();
+}
+
+module.exports = { lanzarDcs, dcsEnEjecucion, separarArgumentos, reparacionDcs, abrirReparacion, ordenDesinstalar, lanzarDesinstalacion };

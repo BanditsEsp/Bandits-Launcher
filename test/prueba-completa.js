@@ -379,6 +379,11 @@ function publicar(version, extra = []) {
     assert.strictEqual(iconoModulo('CH-47F Chinook'), 'modulos/ch-47.png');
     assert.strictEqual(iconoModulo('Mi-8'), null);
     for (const f of fs.readdirSync(path.join(__dirname, '..', 'src', 'interfaz', 'modulos'))) assert.ok(/\.png$/.test(f));
+    const { parcheEscuadron } = require('../src/interfaz/escuadrones');
+    for (const nombre of Object.values(casos)) {
+      assert.ok(existe(path.join(__dirname, '..', 'src', 'interfaz', parcheEscuadron(nombre))), `parche de ${nombre}`);
+    }
+    assert.strictEqual(parcheEscuadron('Otras'), 'emblema.png');
   }
   paso('escuadrón por nombre de skin e icono de módulo por avión');
 
@@ -438,6 +443,13 @@ function publicar(version, extra = []) {
   assert.ok(/DCS World[\\/]bin[\\/]DCS_updater\.exe$/.test(st.exe), st.exe);
   assert.strictEqual(reparacionDcs('D:\\SteamLibrary\\steamapps\\common\\DCSWorld\\bin\\DCS.exe').tipo, 'steam');
   paso('reparar DCS: updater oficial o verificación de Steam');
+
+  const { ordenDesinstalar } = require('../src/core/lanzador');
+  const orden = ordenDesinstalar({ pid: '123; calc', datos: "C:\\Users\\O'Neil\\AppData\\Roaming\\Bandits Launcher", desinstalador: 'C:\\x\\Uninstall Bandits Launcher.exe' });
+  assert.ok(orden.startsWith('Wait-Process -Id NaN'), 'el pid solo puede ser un número');
+  assert.ok(orden.includes("-LiteralPath 'C:\\Users\\O''Neil\\AppData\\Roaming\\Bandits Launcher'"), 'rutas entre comillas simples escapadas');
+  assert.ok(orden.indexOf('Uninstall') < orden.indexOf('Remove-Item'), 'primero el desinstalador, luego los datos');
+  paso('desinstalar: espera a que se cierre, desinstala y borra solo sus datos');
 
   servidor.closeAllConnections();
   servidor.close();

@@ -9,7 +9,7 @@ const opcionesDcs = require('./core/opciones-dcs');
 const modulosDcs = require('./core/modulos-dcs');
 const { PresenciaDiscord } = require('./core/discord');
 const { detectarSavedGames, detectarDcsExe, carpetasLiveriesCoreMods } = require('./core/rutas');
-const { lanzarDcs, dcsEnEjecucion, reparacionDcs, abrirReparacion } = require('./core/lanzador');
+const { lanzarDcs, dcsEnEjecucion, reparacionDcs, abrirReparacion, lanzarDesinstalacion } = require('./core/lanzador');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
 if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) config.urlBase = process.env.LAUNCHER_URL_BASE;
@@ -469,6 +469,19 @@ function registrarIpc() {
     if (!fs.existsSync(r.exe)) throw new Error(`No se encuentra DCS_updater.exe en ${path.join(r.raiz, 'bin')}.`);
     await abrirReparacion(r.exe);
     return 'updater';
+  }));
+
+  ipcMain.handle('desinstalar', () => enCola(async () => {
+    if (!app.isPackaged) throw new Error('Desinstalar solo funciona en el launcher instalado.');
+    if (dcsAbierto || (await dcsEnEjecucion())) throw new Error('Cierra DCS antes de desinstalar el launcher.');
+    const desinstalador = path.join(path.dirname(process.execPath), `Uninstall ${app.getName()}.exe`);
+    if (!fs.existsSync(desinstalador)) throw new Error('No se encuentra el desinstalador del launcher.');
+    // Solo se borra la carpeta de datos del propio launcher, nunca otra.
+    if (path.dirname(dirDatos) !== app.getPath('appData') || !/bandits/i.test(path.basename(dirDatos))) throw new Error('Carpeta de datos inesperada; no se borra nada.');
+    await gestor.desactivarTodos();
+    discord.activar(false);
+    lanzarDesinstalacion({ pid: process.pid, datos: dirDatos, desinstalador });
+    setTimeout(() => app.exit(0), 500);
   }));
 
   ipcMain.handle('abrir-carpeta', (_e, cual) => {

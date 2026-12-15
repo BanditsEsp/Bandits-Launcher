@@ -85,9 +85,15 @@ function pintarModulos() {
 async function cambiarModulo(accion, id, nombre) {
   if (moduloEnCurso) return;
   const desinstalar = accion === 'uninstall';
-  if (!confirm(desinstalar
-    ? `¿Desinstalar ${nombre}?\n\nSe abrirá el updater oficial de DCS. Lo puedes volver a instalar cuando quieras.`
-    : `¿Instalar ${nombre}?\n\nSe abrirá el updater oficial de DCS con el progreso de la descarga. Windows puede pedir permiso.`)) return;
+  if (!(await confirmar({
+    kicker: 'Módulos de DCS',
+    titulo: `¿${desinstalar ? 'Desinstalar' : 'Instalar'} ${nombre}?`,
+    texto: desinstalar
+      ? 'Se abrirá el updater oficial de DCS. Lo puedes volver a instalar cuando quieras.'
+      : 'Se abrirá el updater oficial de DCS con el progreso de la descarga. Windows puede pedir permiso.',
+    aceptar: desinstalar ? 'Desinstalar' : 'Instalar',
+    peligro: desinstalar,
+  }))) return;
   moduloEnCurso = id;
   pintarModulos();
   try {
