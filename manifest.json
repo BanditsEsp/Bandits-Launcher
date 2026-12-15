@@ -338,6 +338,23 @@
       "descripcion": "Se instala con su propio programa",
       "obligatorio": false,
       "ejecutable": "F16V-PoBit/F16V-PoBit.exe"
+    },
+    {
+      "id": "tacview",
+      "nombre": "Tacview",
+      "tipo": "instalador",
+      "avion": "",
+      "avionCarpeta": "",
+      "destino": ".",
+      "version": "1318216368-1793647585000",
+      "actualizado": "2026-11-02T19:26:25.000Z",
+      "origen": "drive:1k0Yf_08NMF1-LsLgoDyT-67zM8VCH32u/Tacview196Setup.exe",
+      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/tacview.zip",
+      "sha256": "ee8518653651cfb33ad6b41bccc336d832859e00d459ab755ad45eadfb9885d4",
+      "tamano": 1315423675,
+      "descripcion": "Para revisar tus vuelos después de cada misión.",
+      "obligatorio": true,
+      "ejecutable": "TacviewSetup.exe"
     }
   ]
 }
