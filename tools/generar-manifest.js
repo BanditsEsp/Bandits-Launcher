@@ -256,11 +256,25 @@ async function pedirDrive(id, opciones = {}) {
   throw new Error('Drive no deja descargarlo (tiene que estar compartido como «Cualquier persona con el enlace»)');
 }
 
+// Las fuentes externas solo se publican en la versión aprobada en fuentes.json ("version").
+// Si el autor saca otra, se avisa en una Issue y no cambia nada hasta que se apruebe.
+const porAprobar = [];
+
 async function obtenerFuente(f, tmp, previo, launcher, id) {
+  const nombreF = f.nombre || f.github || f.drive;
   if (f.github) {
     if (!/^[\w.-]+\/[\w.-]+$/.test(f.github)) throw new Error('"github" debe ser usuario/repositorio');
-    const rel = await api(`/repos/${f.github}/releases/latest`);
-    if (!rel) throw new Error(`no hay releases en ${f.github}`);
+    const ultima = await api(`/repos/${f.github}/releases/latest`);
+    if (!ultima) throw new Error(`no hay releases en ${f.github}`);
+    if (!f.version) {
+      porAprobar.push(`- **${nombreF}**: para publicarlo pon \`"version": "${ultima.tag_name}"\` en fuentes.json.`);
+      throw new Error('sin aprobar');
+    }
+    if (ultima.tag_name !== f.version) {
+      porAprobar.push(`- **${nombreF}**: hay versión nueva \`${ultima.tag_name}\` (publicada: \`${f.version}\`). Revísala en https://github.com/${f.github}/releases y, si está bien, cambia \`"version"\` en fuentes.json.`);
+    }
+    const rel = ultima.tag_name === f.version ? ultima : await api(`/repos/${f.github}/releases/tags/${encodeURIComponent(f.version)}`);
+    if (!rel) throw new Error(`no existe la versión ${f.version} en ${f.github}`);
     const asset = rel.assets.find((a) => (f.archivo ? coincide(a.name, f.archivo) : EXTENSIONES.test(a.name)));
     if (!asset) throw new Error(`no hay ningún ${f.archivo || 'zip'} en la última release de ${f.github}`);
     const info = { nombre: asset.name, version: rel.tag_name, actualizado: rel.published_at || asset.updated_at, origen: `${f.github}/${asset.name}`, urlDirecta: asset.browser_download_url };
@@ -283,6 +297,15 @@ async function obtenerFuente(f, tmp, previo, launcher, id) {
     await prueba.body?.cancel().catch(() => {});
     const version = `${total}${modificado ? `-${new Date(modificado).getTime()}` : ''}`;
     const info = { nombre, version, origen: `drive:${idD}/${nombre}`, urlDirecta: null };
+    if (version !== f.version) {
+      const aprobar = `cambia \`"version"\` en fuentes.json a \`"${version}"\``;
+      porAprobar.push(f.version
+        ? `- **${nombreF}**: el archivo de Drive ha cambiado (${nombre}, ${(total / 1048576).toFixed(0)} MB). Si es una actualización buena, ${aprobar}.`
+        : `- **${nombreF}**: para publicarlo, ${aprobar}.`);
+      const sigue = previo && previo.version === f.version && previo.sha256 && launcher.assets.some((a) => a.name === `${id}.zip`);
+      if (sigue) return { ...info, version: previo.version, origen: previo.origen, actualizado: previo.actualizado, reutilizar: true };
+      throw new Error('sin aprobar');
+    }
     if (previo && previo.version === version && previo.origen === info.origen && previo.sha256 && launcher.assets.some((a) => a.name === `${id}.zip`)) {
       return { ...info, actualizado: previo.actualizado, reutilizar: true };
     }
@@ -454,6 +477,7 @@ async function main() {
       });
     } catch (err) {
       anota(`✖ ${f.nombre || f.github || f.drive}: ${err.message}`);
+      if (err.message === 'sin aprobar') continue;
       fallos.push(`- **${f.nombre || f.github || f.drive}**: ${err.message}.`);
       const previo = previos.get(id);
       if (previo) mods.push(previo);
@@ -479,23 +503,28 @@ async function main() {
 }
 
 async function avisarFallos() {
-  const ETIQUETA = 'aviso-skins';
+  await avisar('aviso-skins', 'd29922', 'Skins o mods con errores', '⚠ Skins o mods sin publicar', 'No se han podido publicar:', fallos);
+  await avisar('por-aprobar', '1d76db', 'Versiones nuevas de mods externos', '🔒 Mods externos por aprobar',
+    'Estas versiones NO están en el launcher hasta que las apruebes en fuentes.json. Los pilotos siguen con la versión que ya estaba.', porAprobar);
+}
+
+async function avisar(ETIQUETA, color, descripcion, titulo, encabezado, lineas) {
   if (!(await api(`/repos/${REPO}/labels/${ETIQUETA}`))) {
-    await api(`/repos/${REPO}/labels`, { method: 'POST', body: JSON.stringify({ name: ETIQUETA, color: 'd29922', description: 'Skins o mods con errores' }) });
+    await api(`/repos/${REPO}/labels`, { method: 'POST', body: JSON.stringify({ name: ETIQUETA, color, description: descripcion }) });
   }
   const abiertas = (await api(`/repos/${REPO}/issues?labels=${ETIQUETA}&state=open`)) || [];
-  if (!fallos.length) {
+  if (!lineas.length) {
     for (const i of abiertas) {
       await api(`/repos/${REPO}/issues/${i.number}/comments`, { method: 'POST', body: JSON.stringify({ body: 'Resuelto.' }) });
       await api(`/repos/${REPO}/issues/${i.number}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed' }) });
     }
     return;
   }
-  const cuerpo = `No se han podido publicar:\n\n${fallos.join('\n')}`;
+  const cuerpo = `${encabezado}\n\n${lineas.join('\n')}`;
   if (abiertas.length) {
     if (abiertas[0].body !== cuerpo) await api(`/repos/${REPO}/issues/${abiertas[0].number}`, { method: 'PATCH', body: JSON.stringify({ body: cuerpo }) });
   } else {
-    await api(`/repos/${REPO}/issues`, { method: 'POST', body: JSON.stringify({ title: '⚠ Skins o mods sin publicar', body: cuerpo, labels: [ETIQUETA] }) });
+    await api(`/repos/${REPO}/issues`, { method: 'POST', body: JSON.stringify({ title: titulo, body: cuerpo, labels: [ETIQUETA] }) });
   }
 }
 

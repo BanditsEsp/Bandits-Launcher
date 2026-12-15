@@ -24,12 +24,13 @@ Subir el archivo (.zip, .rar o .7z) a la release **Skins y mods**. Si no se reco
 
 ## Mods de otros repositorios
 
-En `fuentes.json`. Se usa la última release de cada repositorio y se actualiza solo:
+En `fuentes.json`. Solo se publica la versión indicada en `"version"`. Cuando el autor saca otra, se abre una Issue «Mods externos por aprobar» y no cambia nada hasta que actualices `"version"`:
 
 ```json
 [
-  { "github": "usuario/repo", "archivo": "Nombre-*.zip", "nombre": "Nombre" },
-  { "github": "usuario/repo", "archivo": "Pack-*.zip", "nombre": "Nombre", "tipo": "instalador", "ejecutable": "Carpeta/Instalador.exe" }
+  { "github": "usuario/repo", "version": "v1.2", "archivo": "Nombre-*.zip", "nombre": "Nombre" },
+  { "github": "usuario/repo", "version": "v3.1", "archivo": "Pack-*.zip", "nombre": "Nombre", "tipo": "instalador", "ejecutable": "Carpeta/Instalador.exe" },
+  { "drive": "https://drive.google.com/file/d/ID/view", "version": "la que diga la Issue", "nombre": "Nombre" }
 ]
 ```
 
