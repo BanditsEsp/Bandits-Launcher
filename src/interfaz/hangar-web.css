@@ -80,7 +80,24 @@ body.arrancando .saludo { animation: entrar 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.
 .hg-etiqueta { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--borde); color: var(--texto-suave); background: rgba(8, 13, 28, 0.6); }
 .hg-etiqueta.obligatorio { color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.1); }
 .hg-etiqueta.opcional { color: var(--acento-claro); border-color: rgba(96, 165, 250, 0.35); }
+.hg-etiqueta { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hg-etiqueta.origen { text-transform: none; letter-spacing: 0.02em; }
+.mod-derecha .btn-primario { padding: 8px 14px; }
+
+/* Tarjeta con fotos: al pulsarla ocupa toda la fila y enseña la galería. */
+.mod.con-fotos { cursor: pointer; }
+.mod.expandida { grid-column: 1 / -1; border-color: rgba(96, 165, 250, 0.45); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4); }
+.mod.expandida:hover { transform: none; }
+.mod.expandida .hg-mini { border-color: var(--acento); }
+.hg-galeria { grid-column: 1 / -1; cursor: default; }
+.hg-galeria.abriendo { animation: aparecer 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.hg-escenario { position: relative; height: clamp(220px, 42vh, 420px); border-radius: 10px; overflow: hidden; background: #050a19; box-shadow: 0 0 0 1px var(--borde) inset; }
+.hg-escenario-fondo { position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(26px) brightness(0.45) saturate(1.2); }
+.hg-ampliar { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.hg-escenario-foto { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.6)); animation: fundido 0.3s; }
+.hg-escenario .btn-flecha { position: absolute; top: 50%; transform: translateY(-50%); opacity: 0; transition: opacity 0.2s; }
+.hg-escenario:hover .btn-flecha, .hg-escenario .btn-flecha:focus-visible { opacity: 1; }
+.hg-galeria-tira { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; padding-bottom: 2px; }
 .hg-versiones { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 11.5px; color: var(--texto-suave); }
 .hg-version.ok { color: var(--ok); }
 .hg-version.viejo { color: var(--texto); }

@@ -135,6 +135,58 @@ function abrirFotos(m, inicio = 0) {
 
 // ── Cada skin, mod o dependencia: fotos, etiqueta y versiones ───────────────
 
+// Tarjetas abiertas: sobreviven a los repintados de la lista.
+const expandidas = new Set();
+
+// Galería dentro de la tarjeta: foto grande, flechas y miniaturas. Pulsar la foto la abre a pantalla completa.
+function galeria(m) {
+  const fotos = m.imagenes;
+  let i = 0;
+  const caja = el('div', 'hg-galeria');
+  const escenario = el('div', 'hg-escenario');
+  const fondo = el('img', 'hg-escenario-fondo');
+  const grande = el('img', 'hg-escenario-foto');
+  fondo.alt = '';
+  grande.alt = m.nombre;
+  const ampliar = el('button', 'hg-ampliar');
+  ampliar.title = 'Ver a pantalla completa';
+  ampliar.append(grande);
+  ampliar.addEventListener('click', () => abrirFotos(m, i));
+  escenario.append(fondo, ampliar);
+  const tira = el('div', 'hg-galeria-tira');
+  const mostrar = () => {
+    imagenHangar(grande, fotos[i]);
+    imagenHangar(fondo, fotos[i]);
+    [...tira.children].forEach((t, j) => t.classList.toggle('activa', j === i));
+    contador.textContent = `${i + 1} / ${fotos.length}`;
+  };
+  const contador = el('span', 'hg-foto-contador');
+  if (fotos.length > 1) {
+    const mover = (d) => { i = (i + d + fotos.length) % fotos.length; mostrar(); };
+    for (const [clase, d, titulo, ruta] of [['hg-visor-ant', -1, 'Anterior', 'M15 5l-7 7 7 7'], ['hg-visor-sig', 1, 'Siguiente', 'M9 5l7 7-7 7']]) {
+      const b = el('button', `btn-flecha ${clase}`);
+      b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ruta}"/></svg>`;
+      b.title = titulo;
+      b.addEventListener('click', () => mover(d));
+      escenario.append(b);
+    }
+    escenario.append(contador);
+    fotos.forEach((u, j) => {
+      const b = el('button', 'hg-foto-mini');
+      const img = el('img');
+      img.alt = '';
+      imagenHangar(img, u);
+      b.append(img);
+      b.addEventListener('click', () => { i = j; mostrar(); });
+      tira.append(b);
+    });
+  }
+  caja.append(escenario);
+  if (fotos.length > 1) caja.append(tira);
+  mostrar();
+  return caja;
+}
+
 function lineaVersiones(m) {
   const linea = el('div', 'hg-versiones');
   const parte = (texto, clase = '') => linea.append(el('span', `hg-version ${clase}`, texto));
@@ -167,7 +219,11 @@ function lineaVersiones(m) {
 function decorarTarjeta(m, fila, info) {
   const etiquetas = el('div', 'hg-etiquetas');
   etiquetas.append(el('span', `hg-etiqueta ${m.obligatorio ? 'obligatorio' : 'opcional'}`, m.obligatorio ? 'Obligatorio' : 'Opcional'));
-  if (m.origen?.tipo === 'github') etiquetas.append(el('span', 'hg-etiqueta origen', `GitHub · ${m.origen.repo}`));
+  if (m.origen?.tipo === 'github') {
+    const origen = el('span', 'hg-etiqueta origen', `GitHub · ${m.origen.repo}`);
+    origen.title = m.origen.repo;
+    etiquetas.append(origen);
+  }
   else if (m.origen?.tipo === 'drive') etiquetas.append(el('span', 'hg-etiqueta origen', 'Google Drive'));
   info.append(etiquetas, lineaVersiones(m));
 
@@ -183,20 +239,37 @@ function decorarTarjeta(m, fila, info) {
     info.append(aviso);
   }
 
-  // Miniatura con las fotos que subió el mando; al pulsar, el visor.
+  // Miniatura con las fotos que subió el mando; al pulsar la tarjeta, se abre la galería.
   if (m.imagenes?.length) {
     const texto = el('div', 'hg-texto');
     texto.append(...info.childNodes);
     const mini = el('button', 'hg-mini');
     mini.title = 'Ver fotos';
+    mini.setAttribute('aria-expanded', String(expandidas.has(m.id)));
     const img = el('img');
     img.alt = '';
     imagenHangar(img, m.imagenes[0]);
     mini.append(img);
     if (m.imagenes.length > 1) mini.append(el('span', 'hg-mini-n', `${m.imagenes.length} fotos`));
-    mini.addEventListener('click', () => abrirFotos(m));
     info.classList.add('hg-info');
     info.append(mini, texto);
+    fila.classList.add('con-fotos');
+    if (expandidas.has(m.id)) fila.append(galeria(m));
+    fila.addEventListener('click', (e) => {
+      if (e.target.closest('button:not(.hg-mini), input, label, .hg-galeria')) return;
+      const abrir = !expandidas.has(m.id);
+      if (abrir) expandidas.add(m.id); else expandidas.delete(m.id);
+      fila.classList.toggle('expandida', abrir);
+      mini.setAttribute('aria-expanded', String(abrir));
+      fila.querySelector('.hg-galeria')?.remove();
+      if (abrir) {
+        const g = galeria(m);
+        g.classList.add('abriendo');
+        fila.append(g);
+        fila.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    });
+    fila.classList.toggle('expandida', expandidas.has(m.id));
   }
   fila.classList.add(`cat-${m.categoria}`);
 }
