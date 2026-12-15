@@ -6,7 +6,6 @@ const { GestorMods } = require('./core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, obtenerMedia, obtenerLista } = require('./core/repositorio');
 const { Recursos } = require('./core/recursos');
 const opcionesDcs = require('./core/opciones-dcs');
-const modulosDcs = require('./core/modulos-dcs');
 const { PresenciaDiscord } = require('./core/discord');
 const { detectarSavedGames, detectarDcsExe, carpetasLiveriesCoreMods } = require('./core/rutas');
 const { lanzarDcs, dcsEnEjecucion, reparacionDcs, abrirReparacion, lanzarDesinstalacion } = require('./core/lanzador');
@@ -298,40 +297,6 @@ function registrarIpc() {
     return ajustes.perfilesGraficos;
   });
 
-  // Módulos de DCS. De la cuenta de ED solo se guarda el usuario y su lista de módulos.
-  const leerModulos = async () => {
-    const exe = ajustes.dcsExe;
-    if (!exe || !fs.existsSync(exe)) return { soportado: false, motivo: 'Indica en Ajustes dónde está DCS.exe.' };
-    if (modulosDcs.esSteam(exe)) return { soportado: false, motivo: 'Tienes DCS de Steam: ahí los módulos son DLC y se instalan y desinstalan desde Steam.' };
-    try {
-      return { soportado: true, instalados: await modulosDcs.instalados(exe), cuenta: ajustes.cuentaEd || null };
-    } catch {
-      return { soportado: false, motivo: 'No se puede leer autoupdate.cfg en la carpeta de DCS. Comprueba la ruta de DCS.exe en Ajustes.' };
-    }
-  };
-  ipcMain.handle('modulos-leer', leerModulos);
-  ipcMain.handle('modulos-entrar', async (_e, usuario, clave) => {
-    if (typeof usuario !== 'string' || typeof clave !== 'string' || !usuario.trim() || !clave) throw new Error('Escribe tu usuario y contraseña de Eagle Dynamics.');
-    const licencias = await modulosDcs.licencias(usuario.trim(), clave);
-    ajustes.cuentaEd = { usuario: usuario.trim(), licencias, fecha: new Date().toISOString() };
-    await guardarAjustes();
-    return leerModulos();
-  });
-  ipcMain.handle('modulos-salir', async () => {
-    delete ajustes.cuentaEd;
-    await guardarAjustes();
-    return leerModulos();
-  });
-  ipcMain.handle('modulos-cambiar', (_e, accion, id) => enCola(async () => {
-    if (dcsAbierto || (await dcsEnEjecucion())) throw new Error('Cierra DCS antes de instalar o desinstalar módulos.');
-    const actual = await leerModulos();
-    if (!actual.soportado) throw new Error(actual.motivo);
-    const valido = accion === 'uninstall' ? actual.instalados.includes(id) : (actual.cuenta?.licencias || []).includes(id);
-    if (!valido) throw new Error('Ese módulo no está en tu lista.');
-    await modulosDcs.ejecutarUpdater(ajustes.dcsExe, accion, id);
-    return leerModulos();
-  }));
-
   ipcMain.handle('refrescar', () => enCola(async () => {
     comprobarActualizacion(true);
     await refrescarRepositorio();
@@ -359,7 +324,9 @@ function registrarIpc() {
     return estadoParaInterfaz(r);
   }));
 
-  ipcMain.handle('lanzar', () => enCola(async () => {
+  // conLauncherDcs: abre la pantalla de inicio de DCS (con su gestor de módulos) aunque el piloto
+  // tenga «Entrar directo al juego». Los mods se aplican igual por si luego entra a volar desde ahí.
+  ipcMain.handle('lanzar', (_e, conLauncherDcs = false) => enCola(async () => {
     if (dcsAbierto) return estadoParaInterfaz({ errores: ['DCS ya está abierto.'] });
     if (!ajustes.dcsExe || !fs.existsSync(ajustes.dcsExe)) {
       return estadoParaInterfaz({ errores: ['No encuentro DCS.exe. Elígelo en Ajustes.'], abrirAjustes: true });
@@ -373,7 +340,9 @@ function registrarIpc() {
     }
     dcsAbierto = true;
     presenciaVolando();
-    const argumentos = [ajustes.saltarLauncherDcs && !/--no-launcher/.test(ajustes.argumentos) ? '--no-launcher' : '', ajustes.argumentos].filter(Boolean).join(' ');
+    const propios = conLauncherDcs === true ? ajustes.argumentos.replace(/--no-launcher/g, '').trim() : ajustes.argumentos;
+    const saltar = conLauncherDcs !== true && ajustes.saltarLauncherDcs && !/--no-launcher/.test(propios);
+    const argumentos = [saltar ? '--no-launcher' : '', propios].filter(Boolean).join(' ');
     lanzarDcs({ exe: ajustes.dcsExe, argumentos }, alCerrarDcs);
     aBandeja();
     return estadoParaInterfaz({ errores });

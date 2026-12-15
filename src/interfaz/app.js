@@ -78,7 +78,6 @@ function irA(vista) {
   $('velo').classList.toggle('denso', vista !== 'inicio');
   if (vista === 'ajustes') rellenarAjustes();
   if (vista === 'graficos') cargarGraficos();
-  if (vista === 'modulos') cargarModulos();
 }
 for (const b of $$('.rail-btn[data-vista]')) b.addEventListener('click', () => irA(b.dataset.vista));
 $('rail-recargar').addEventListener('click', () => {
@@ -600,6 +599,17 @@ for (const b of $$('.btn-instalar-nuevo')) {
 }
 for (const b of $$('.btn-actualizar')) b.addEventListener('click', () => accion(() => launcher.sincronizar(), 'Actualizando…'));
 $('btn-lanzar').addEventListener('click', () => accion(() => launcher.lanzar(), 'Preparando mods…'));
+$('rail-modulos').addEventListener('click', async () => {
+  if (ocupado) return avisar('Espera a que termine la descarga', 'info');
+  if (estado.dcsAbierto) return avisar('DCS ya está abierto: los módulos se gestionan desde su pantalla de inicio.', 'info');
+  if (!(await confirmar({
+    kicker: 'Módulos de DCS',
+    titulo: '¿Abrir el launcher de DCS?',
+    texto: 'Los módulos se instalan y desinstalan desde el gestor de módulos del launcher oficial de DCS. Se abrirá DCS en su pantalla de inicio.',
+    aceptar: 'Abrir DCS',
+  }))) return;
+  accion(() => launcher.lanzar(true), 'Abriendo el launcher de DCS…');
+});
 
 launcher.alProgreso((p) => {
   if (p.fase === 'nada') {
