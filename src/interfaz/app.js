@@ -358,11 +358,7 @@ function pintarGrupos(contenedor, mods, vacio) {
     cab.appendChild(titulo);
 
     const sinActivar = lista.filter((m) => !m.seleccionado && !m.pendiente);
-    const medidor = el('div', 'grupo-medidor');
-    const relleno = el('div');
-    relleno.style.width = `${Math.round((instaladas / lista.length) * 100)}%`;
-    medidor.appendChild(relleno);
-    cab.appendChild(medidor);
+    cab.appendChild(el('div', 'grupo-separador'));
     if (sinActivar.length) {
       const todas = el('button', 'btn-texto', 'Instalar todas');
       todas.disabled = ocupado || estado.dcsAbierto;
@@ -669,7 +665,9 @@ async function cargarIdentidad() {
   nav.replaceChildren();
   for (const e of estado.enlaces || []) {
     const b = el('button', null, e.texto);
-    b.addEventListener('click', () => launcher.abrirEnlace(e.url));
+    b.addEventListener('click', async () => {
+      if (await confirmar({ titulo: `¿Abrir «${e.texto}» en la web?`, texto: `Se abrirá ${e.url} en tu navegador.`, aceptar: 'Abrir web' })) launcher.abrirEnlace(e.url);
+    });
     nav.appendChild(b);
   }
 

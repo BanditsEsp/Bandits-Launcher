@@ -73,7 +73,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .noticias-bloque { flex: 1; min-width: 0; }
 .bloque-cabecera { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
 .credito { margin-top: 10px; text-align: right; min-height: 14px; font-size: 10.5px; color: var(--texto-suave); letter-spacing: 0.1em; text-transform: uppercase; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
-.tira-noticias { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+.tira-noticias { display: flex; gap: 14px; overflow-x: auto; padding: 6px 0 6px; margin-top: -6px; scroll-snap-type: x mandatory; }
 .tira-noticias::-webkit-scrollbar { display: none; }
 .tira-noticias::-webkit-scrollbar-thumb { background: var(--borde-fuerte); border-radius: 3px; }
 .tarjeta-noticia {
@@ -112,7 +112,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .vista-cabecera h1 { font-size: 32px; letter-spacing: 0.06em; margin-top: 6px; }
 .vista-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 .vista-acciones button { white-space: nowrap; }
-.rejilla-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 12px; align-content: start; overflow-y: auto; padding-right: 6px; min-height: 0; }
+.rejilla-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 12px; align-content: start; overflow-y: auto; padding: 6px 6px 8px 0; margin-top: -6px; min-height: 0; }
 .rejilla-mods::-webkit-scrollbar { width: 6px; }
 .rejilla-mods::-webkit-scrollbar-thumb { background: var(--borde-fuerte); border-radius: 3px; }
 .mod {
@@ -256,8 +256,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .grupo-flecha { width: 16px; height: 16px; color: var(--acento); transform: rotate(90deg); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .plegado .grupo-flecha { transform: none; }
 .grupo-resumen { font-size: 11px; color: var(--texto-suave); letter-spacing: 0.12em; text-transform: uppercase; }
-.grupo-medidor { flex: 1; height: 2px; min-width: 40px; background: rgba(96, 165, 250, 0.15); border-radius: 2px; overflow: hidden; }
-.grupo-medidor > div { height: 100%; background: linear-gradient(90deg, var(--acento-fuerte), var(--acento)); transition: width 0.5s ease; }
+.grupo-separador { flex: 1; height: 1px; min-width: 40px; background: rgba(96, 165, 250, 0.18); }
 .grupo-cabecera .btn-texto { flex: none; }
 .grupo-iconos { display: flex; align-items: center; gap: 6px; }
 .grupo-iconos .icono-modulo { width: 26px; height: 26px; }
