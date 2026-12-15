@@ -136,7 +136,7 @@ async function obtenerNoticias(config) {
 
 async function obtenerMedia(config) {
   try {
-    const datos = await leerJson(`${urlBase(config)}/media.json`);
+    const datos = await leerArchivo(config, 'media.json');
     const fondos = (Array.isArray(datos?.fondos) ? datos.fondos : [])
       .filter((f) => typeof f?.url === 'string')
       .slice(0, 100)
