@@ -15,6 +15,7 @@ if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) config.urlBase = process.e
 const dirDatos = app.getPath('userData');
 const archivoAjustes = path.join(dirDatos, 'ajustes.json');
 const archivoCacheManifest = path.join(dirDatos, 'manifest-cache.json');
+const archivoCacheNoticias = path.join(dirDatos, 'noticias-cache.json');
 
 let ventana;
 let ajustes = {};
@@ -68,8 +69,14 @@ async function refrescarRepositorio() {
     sinConexion = true;
     try { manifest = JSON.parse(await fsp.readFile(archivoCacheManifest, 'utf8')); } catch { /* sin caché */ }
   }
+  // Si GitHub no responde (sin conexión o límite de peticiones), se quedan las últimas noticias que se vieron.
   const nuevas = await obtenerNoticias(config);
-  if (!nuevas.fallo || !(noticias.launcher.length || noticias.escuadron.length)) noticias = nuevas;
+  if (!nuevas.fallo) {
+    noticias = nuevas;
+    await fsp.writeFile(archivoCacheNoticias, JSON.stringify(nuevas)).catch(() => {});
+  } else if (!(noticias.launcher.length || noticias.escuadron.length)) {
+    try { noticias = JSON.parse(await fsp.readFile(archivoCacheNoticias, 'utf8')); } catch { noticias = nuevas; }
+  }
   const media = await obtenerMedia(config);
   if (media?.fondos.length) fondos = media.fondos.filter((f) => recursos.permitido(f.url));
   if (media?.enlaces.length) enlaces = media.enlaces;
