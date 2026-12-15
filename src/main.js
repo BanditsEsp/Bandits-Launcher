@@ -3,7 +3,7 @@ const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 const { GestorMods } = require('./core/gestor-mods');
-const { obtenerManifest, obtenerNoticias, obtenerMedia } = require('./core/repositorio');
+const { obtenerManifest, obtenerNoticias, obtenerMedia, obtenerLista } = require('./core/repositorio');
 const { Recursos } = require('./core/recursos');
 const opcionesDcs = require('./core/opciones-dcs');
 const { PresenciaDiscord } = require('./core/discord');
@@ -81,6 +81,10 @@ function urlsDeRecursos() {
 }
 
 function estadoParaInterfaz(extra = {}) {
+  if (detectados.length) {
+    extra = { ...extra, detectados };
+    detectados = [];
+  }
   const mods = manifest.mods.map((m) => {
     const e = gestor.entrada(m.id) || {};
     const decidido = m.obligatorio || gestor.decidido(m.id);
@@ -111,13 +115,40 @@ function estadoParaInterfaz(extra = {}) {
   };
 }
 
+const listas = new Map();
+function listaDe(mod) {
+  const clave = `${mod.id}@${mod.version}`;
+  if (!listas.has(clave)) listas.set(clave, obtenerLista(config, mod).catch(() => { listas.delete(clave); return null; }));
+  return listas.get(clave);
+}
+
+let detectados = [];
+
 async function sincronizar() {
   const r = await gestor.sincronizar(manifest.mods, {
     savedGames: ajustes.savedGames,
+    obtenerLista: listaDe,
     onProgreso: (p) => enviar('progreso', p),
   });
+  detectados.push(...r.detectados);
   if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
   return r.errores;
+}
+
+// Skins y mods nuevos que el piloto ya tenía puestos a mano: se dan por instalados sin preguntar.
+async function detectarEnPc() {
+  if (dcsAbierto || !ajustes.savedGames) return;
+  const encontrados = await gestor.detectar(manifest.mods, {
+    savedGames: ajustes.savedGames,
+    obtenerLista: listaDe,
+    onProgreso: (p) => enviar('progreso', p),
+    soloPendientes: true,
+  });
+  if (encontrados.length) {
+    if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
+    detectados.push(...encontrados);
+    enviar('estado', estadoParaInterfaz());
+  }
 }
 
 async function alCerrarDcs() {
@@ -246,6 +277,7 @@ function registrarIpc() {
   ipcMain.handle('refrescar', () => enCola(async () => {
     comprobarActualizacion(true);
     await refrescarRepositorio();
+    await detectarEnPc();
     return estadoParaInterfaz();
   }));
 
@@ -433,8 +465,10 @@ if (!app.requestSingleInstanceLock()) {
     await refrescarRepositorio();
     registrarIpc();
     crearVentana();
+    ventana.webContents.once('did-finish-load', () => setTimeout(() => enCola(detectarEnPc), 1500));
     setInterval(() => enCola(async () => {
       await refrescarRepositorio();
+      await detectarEnPc();
       enviar('estado', estadoParaInterfaz());
     }), 15 * 60 * 1000);
 

@@ -5,7 +5,7 @@ const path = require('path');
 const http = require('http');
 const { execFileSync } = require('child_process');
 const archiver = require('archiver');
-const { GestorMods } = require('../src/core/gestor-mods');
+const { GestorMods, hashArchivo } = require('../src/core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = require('../src/core/repositorio');
 const { separarArgumentos } = require('../src/core/lanzador');
 const { planificar } = require('../tools/generar-manifest');
@@ -247,6 +247,55 @@ function publicar(version, extra = []) {
 
   assert.deepStrictEqual(separarArgumentos('--force_enable_VR --ruta "C:\\Mi carpeta"'), ['--force_enable_VR', '--ruta', 'C:\\Mi carpeta']);
   paso('argumentos de lanzamiento con comillas');
+
+  {
+    const sg = path.join(raiz, 'SG2', 'DCS');
+    const dir = path.join(sg, 'Liveries', 'F-16C_50', 'Viper Bandits');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'description.lua'), 'name = "Viper Bandits"\n');
+    fs.writeFileSync(path.join(dir, 'fuselaje.dds'), Buffer.alloc(200000, 3));
+    fs.writeFileSync(path.join(dir, 'notas-mias.txt'), 'esto es mío');
+    const archivos = [];
+    for (const n of ['description.lua', 'fuselaje.dds']) {
+      const abs = path.join(dir, n);
+      archivos.push([`Liveries/F-16C_50/Viper Bandits/${n}`, fs.statSync(abs).size, (await hashArchivo(abs)).slice(0, 20)]);
+    }
+    const lista = { version: '3', archivos };
+    const mod = { id: 'viper-bandits', nombre: 'Viper Bandits', tipo: 'livery', destino: '.', version: '3', url: 'http://127.0.0.1:1/no', sha256: 'x',
+      muestra: { ruta: 'Liveries/F-16C_50/Viper Bandits/fuselaje.dds', tamano: 200000 } };
+    const otro = { ...mod, id: 'viper-otra', nombre: 'Viper otra', muestra: { ...mod.muestra } };
+    const gd = new GestorMods({ dirDatos: path.join(raiz, 'datos-det') });
+    await gd.cargar();
+    let pedidas = 0;
+    const obtenerLista = async (m) => { pedidas++; return m.id === 'viper-otra' ? { version: '3', archivos: [[archivos[0][0], archivos[0][1], 'f'.repeat(20)], archivos[1]] } : lista; };
+    const r = await gd.sincronizar([mod, otro], { savedGames: sg, obtenerLista });
+    assert.deepStrictEqual(r.detectados, ['Viper Bandits'], 'la idéntica se reconoce, la distinta no');
+    assert.deepStrictEqual(r.errores.length, 0);
+    assert.strictEqual(gd.entrada('viper-bandits').version, '3');
+    assert.strictEqual(gd.entrada('viper-bandits').seleccionado, true);
+    assert.ok(existe(path.join(gd.carpetaAlmacen('viper-bandits', '3'), 'Liveries/F-16C_50/Viper Bandits/fuselaje.dds')));
+    assert.strictEqual(gd.entrada('viper-otra').version, null, 'la distinta no se adopta ni se descarga (estaba pendiente)');
+    assert.strictEqual(gd.entrada('viper-otra').comprobado, '3', 'no se vuelve a comprobar');
+    const antes = pedidas;
+    await gd.detectar([otro], { savedGames: sg, obtenerLista, soloPendientes: true });
+    assert.strictEqual(pedidas, antes, 'no repite la comprobación');
+
+    await gd.activar('viper-bandits', sg);
+    await gd.desactivar('viper-bandits');
+    assert.ok(existe(path.join(dir, 'fuselaje.dds')) && existe(path.join(dir, 'notas-mias.txt')), 'los archivos del piloto siguen ahí');
+    assert.strictEqual(fs.readFileSync(path.join(dir, 'fuselaje.dds')).length, 200000);
+    assert.ok(!fs.readdirSync(dir).some((f) => f.includes('respaldo')), 'sin restos de respaldos');
+    await gd.borrarDescarga('viper-bandits');
+    assert.ok(existe(path.join(dir, 'fuselaje.dds')), 'borrar del launcher no borra la copia del piloto');
+  }
+  paso('detecta skins que el piloto ya tiene y no las vuelve a descargar');
+
+  const { rutaSegura } = require('../src/core/repositorio');
+  assert.ok(rutaSegura('Liveries/F-16C_50/x/a.dds'));
+  for (const mala of ['../a', 'Liveries/../../x', '/etc/x', 'C:/x', '\\\\srv\\x', '']) assert.ok(!rutaSegura(mala), mala);
+  const vm = validarManifest({ mods: [{ id: 'a', destino: '.', url: 'https://x/a.zip', version: '1', muestra: { ruta: '../../x', tamano: 5 } }] });
+  assert.strictEqual(vm.mods[0].muestra, null);
+  paso('listas de archivos: rutas fuera de Saved Games rechazadas');
 
   const { reparacionDcs } = require('../src/core/lanzador');
   const st = reparacionDcs('C:\\Program Files\\Eagle Dynamics\\DCS World\\bin-mt\\DCS.exe');

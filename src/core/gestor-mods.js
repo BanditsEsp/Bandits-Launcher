@@ -22,6 +22,12 @@ function existe(p) {
   return fsp.access(p).then(() => true, () => false);
 }
 
+async function hashArchivo(ruta) {
+  const h = crypto.createHash('sha256');
+  for await (const trozo of fs.createReadStream(ruta, { highWaterMark: 1 << 20 })) h.update(trozo);
+  return h.digest('hex');
+}
+
 class GestorMods {
   constructor({ dirDatos, log = () => {} }) {
     this.dirDatos = dirDatos;
@@ -188,9 +194,86 @@ class GestorMods {
     for (const id of Object.keys(this.estado.mods)) await this.desactivar(id);
   }
 
-  async sincronizar(mods, { savedGames, onProgreso = () => {} } = {}) {
+  // ¿El piloto ya tiene esta skin o mod en Saved Games, idéntico archivo por archivo?
+  // Si es así, se guarda en el almacén con enlaces a esos mismos archivos (sin descargar
+  // ni ocupar espacio extra). Sus archivos no se tocan: al desactivar vuelven a quedar como estaban.
+  async yaEnElPc(mod, { savedGames, obtenerLista, onProgreso = () => {} }) {
+    if (!mod.muestra || !savedGames || !obtenerLista || mod.tipo === 'instalador') return false;
+    const e = this.entrada(mod.id);
+    if (e?.comprobado === mod.version) return false;
+    const raiz = path.join(savedGames, mod.destino);
+    const muestra = await fsp.stat(path.join(raiz, mod.muestra.ruta)).catch(() => null);
+    if (!muestra?.isFile() || muestra.size !== mod.muestra.tamano) return false;
+
+    let lista;
+    try { lista = await obtenerLista(mod); } catch { return false; }
+    if (!lista || lista.version !== mod.version || !lista.archivos.length) return false;
+
+    const descartar = async () => {
+      onProgreso({ id: mod.id, fase: 'nada' });
+      e.comprobado = mod.version;
+      await this.guardar();
+      return false;
+    };
+    for (const [rel, tam] of lista.archivos) {
+      const st = await fsp.stat(path.join(raiz, rel)).catch(() => null);
+      if (!st?.isFile() || st.size !== tam) return descartar();
+    }
+    onProgreso({ id: mod.id, fase: 'comprobando' });
+    for (const [rel, , huella] of lista.archivos) {
+      if (!(await hashArchivo(path.join(raiz, rel))).startsWith(huella)) return descartar();
+    }
+
+    const carpetaTmp = path.join(this.tmp, `${mod.id}-${crypto.randomBytes(4).toString('hex')}`);
+    for (const [rel] of lista.archivos) {
+      const src = path.join(raiz, rel);
+      const dst = path.join(carpetaTmp, rel);
+      await fsp.mkdir(path.dirname(dst), { recursive: true });
+      try {
+        await fsp.link(src, dst);
+      } catch {
+        await fsp.copyFile(src, dst);
+      }
+    }
+    const final = this.carpetaAlmacen(mod.id, mod.version);
+    await fsp.rm(final, { recursive: true, force: true });
+    await fsp.mkdir(path.dirname(final), { recursive: true });
+    await fsp.rename(carpetaTmp, final);
+    return true;
+  }
+
+  // Busca en el PC las skins y mods que aún no están en el almacén.
+  // soloPendientes: solo los que el piloto aún no ha aceptado ni rechazado.
+  async detectar(mods, { savedGames, obtenerLista, onProgreso = () => {}, soloPendientes = false } = {}) {
+    const encontrados = [];
+    for (const mod of mods) {
+      const e = (this.estado.mods[mod.id] ||= { seleccionado: false, decidido: false, activo: false, version: null });
+      e.destino = mod.destino;
+      e.tipo = mod.tipo;
+      if (e.activo || (e.version && (await existe(this.carpetaAlmacen(mod.id, e.version))))) continue;
+      const pendiente = !this.decidido(mod.id) && !mod.obligatorio;
+      if (soloPendientes ? !pendiente : !(e.seleccionado || pendiente || mod.obligatorio)) continue;
+      try {
+        if (!(await this.yaEnElPc(mod, { savedGames, obtenerLista, onProgreso }))) continue;
+      } catch (err) {
+        this.log(`No se pudo comprobar ${mod.id}: ${err.message}`);
+        continue;
+      }
+      e.version = mod.version;
+      e.seleccionado = true;
+      e.decidido = true;
+      await this.guardar();
+      onProgreso({ id: mod.id, fase: 'detectado' });
+      this.log(`${mod.id} ya estaba en el PC`);
+      encontrados.push(mod.nombre);
+    }
+    return encontrados;
+  }
+
+  async sincronizar(mods, { savedGames, obtenerLista, onProgreso = () => {} } = {}) {
     const ids = new Set(mods.map((m) => m.id));
     const errores = [];
+    const detectados = obtenerLista ? await this.detectar(mods, { savedGames, obtenerLista, onProgreso }) : [];
 
     for (const id of Object.keys(this.estado.mods)) {
       if (!ids.has(id)) {
@@ -224,7 +307,7 @@ class GestorMods {
       }
     }
     await this.guardar();
-    return { errores };
+    return { errores, detectados };
   }
 
   async aplicarSeleccion(savedGames) {
@@ -254,4 +337,4 @@ class GestorMods {
   }
 }
 
-module.exports = { GestorMods, listarArchivos };
+module.exports = { GestorMods, listarArchivos, hashArchivo };

@@ -36,6 +36,23 @@ function destinoValido(destino) {
   return !partes.some((p) => p === '..' || p === '.');
 }
 
+function rutaSegura(rel) {
+  return typeof rel === 'string' && rel.length > 0 && rel.length < 400
+    && !/^[\\/]|^[a-z]:|\0/i.test(rel) && !rel.split(/[\\/]/).includes('..');
+}
+
+// Lista de archivos de una skin o mod: [ruta, tamaño, inicio del sha256].
+async function obtenerLista(config, mod) {
+  const datos = await leerJson(`${urlBase(config)}/listas/${mod.id}.json`);
+  if (!datos || datos.version !== mod.version || !Array.isArray(datos.archivos)) return null;
+  const archivos = [];
+  for (const a of datos.archivos) {
+    if (!Array.isArray(a) || !rutaSegura(a[0]) || !(Number(a[1]) >= 0) || !/^[0-9a-f]{16,64}$/.test(a[2] || '')) return null;
+    archivos.push([a[0], Number(a[1]), a[2]]);
+  }
+  return { version: datos.version, archivos };
+}
+
 function validarManifest(datos) {
   const errores = [];
   const mods = [...(Array.isArray(datos?.mods) ? datos.mods : []), ...(Array.isArray(datos?.instaladores) ? datos.instaladores : [])];
@@ -64,6 +81,8 @@ function validarManifest(datos) {
       descripcion: String(m.descripcion || ''),
       obligatorio: Boolean(m.obligatorio),
       actualizado: typeof m.actualizado === 'string' ? m.actualizado : '',
+      muestra: m.tipo !== 'instalador' && rutaSegura(m.muestra?.ruta) && Number(m.muestra?.tamano) > 0
+        ? { ruta: m.muestra.ruta, tamano: Number(m.muestra.tamano) } : null,
     });
   }
   return { mods: validos, errores };
@@ -151,4 +170,4 @@ async function obtenerMedia(config) {
   }
 }
 
-module.exports = { convertirIssues, obtenerManifest, obtenerNoticias, obtenerMedia, validarManifest, destinoValido, urlBase };
+module.exports = { convertirIssues, obtenerManifest, obtenerNoticias, obtenerMedia, validarManifest, destinoValido, urlBase, obtenerLista, rutaSegura };

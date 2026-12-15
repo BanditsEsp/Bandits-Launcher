@@ -28,6 +28,14 @@ function avisar(texto, tipo = 'error') {
   setTimeout(() => a.remove(), tipo === 'error' ? 9000 : 4000);
 }
 
+function avisarDetectados(r) {
+  const n = r?.detectados || [];
+  if (!n.length) return;
+  avisar(n.length === 1
+    ? `${n[0]} ya estaba en tu PC: no hace falta descargarla.`
+    : `${n.length} skins y mods ya estaban en tu PC: no hace falta descargarlos.`, 'info');
+}
+
 function mostrarEstado(visible) {
   $('texto-progreso').classList.toggle('oculto', !visible);
   document.querySelector('.barra').classList.toggle('oculto', !visible);
@@ -143,7 +151,8 @@ $('dialogo-noticias').addEventListener('click', (e) => { if (e.target.id === 'di
 function etiquetaMod(m) {
   const p = progresoPorMod[m.id];
   if (p?.fase === 'error') return ['Error', 'error'];
-  if (p && p.fase !== 'listo') return [p.fase === 'descomprimiendo' ? 'Descomprimiendo…' : 'Descargando…', 'pendiente'];
+  if (p && p.fase === 'comprobando') return ['Comprobando…', 'pendiente'];
+  if (p && p.fase !== 'listo' && p.fase !== 'detectado') return [p.fase === 'descomprimiendo' ? 'Descomprimiendo…' : 'Descargando…', 'pendiente'];
   if (!m.seleccionado) return m.versionLocal ? ['Desactivada', ''] : ['No instalada', ''];
   if (m.tipo === 'instalador') return m.versionLocal ? (m.alDia ? ['Descargado', 'listo'] : ['Actualización', 'pendiente']) : ['Sin descargar', 'pendiente'];
   if (!m.versionLocal) return ['Sin descargar', 'pendiente'];
@@ -399,6 +408,7 @@ async function accion(fn, textoInicio) {
     const nuevo = await fn();
     if (nuevo) estado = nuevo;
     for (const e of nuevo?.errores || []) avisar(e);
+    avisarDetectados(nuevo);
     if (nuevo?.abrirAjustes) irA('ajustes');
   } catch (err) {
     avisar(limpiarError(err));
@@ -468,10 +478,18 @@ for (const b of $$('.btn-actualizar')) b.addEventListener('click', () => accion(
 $('btn-lanzar').addEventListener('click', () => accion(() => launcher.lanzar(), 'Preparando mods…'));
 
 launcher.alProgreso((p) => {
+  if (p.fase === 'nada') {
+    delete progresoPorMod[p.id];
+    if (!ocupado) pintar();
+    return;
+  }
   progresoPorMod[p.id] = p;
+  if (p.fase === 'detectado' && !ocupado) delete progresoPorMod[p.id];
   const mod = estado?.mods.find((m) => m.id === p.id);
   const nombre = mod?.nombre || p.id;
-  if (p.fase === 'descomprimiendo') ponerProgreso(`Descomprimiendo ${nombre}…`, 1);
+  if (p.fase === 'comprobando') ponerProgreso(`Comprobando ${nombre} en tu PC…`, null);
+  else if (p.fase === 'detectado') ponerProgreso(`${nombre}: ya estaba en tu PC`, 1);
+  else if (p.fase === 'descomprimiendo') ponerProgreso(`Descomprimiendo ${nombre}…`, 1);
   else if (p.fase === 'error') ponerProgreso(`Error con ${nombre}`, 0);
   else if (p.fase === 'listo') ponerProgreso(`${nombre} listo`, 1);
   else if (p.total) ponerProgreso(`Descargando ${nombre} · ${tamano(p.recibido)} de ${tamano(p.total)}`, p.recibido / p.total);
@@ -479,7 +497,7 @@ launcher.alProgreso((p) => {
   pintarMods();
 });
 
-launcher.alEstado((nuevo) => { estado = nuevo; pintar(); });
+launcher.alEstado((nuevo) => { estado = nuevo; avisarDetectados(nuevo); pintar(); });
 
 async function cargarIdentidad() {
   const r = estado.recursos || {};

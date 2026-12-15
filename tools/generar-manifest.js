@@ -14,6 +14,7 @@ const BANDEJA = path.join(RAIZ, 'subir-skins');
 const ARCHIVO_MANIFEST = path.join(RAIZ, 'manifest.json');
 const ARCHIVO_CONFIG = path.join(RAIZ, 'skins.json');
 const ARCHIVO_FUENTES = path.join(RAIZ, 'fuentes.json');
+const DIR_LISTAS = path.join(RAIZ, 'listas');
 const TAG_ORIGEN = 'skins';
 const TAG_LAUNCHER = 'skins-launcher';
 const EXTENSIONES = /\.(zip|rar|7z)$/i;
@@ -492,6 +493,7 @@ async function main() {
   }
 
   mods.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  await asegurarListas(mods);
   const instaladores = mods.filter((m) => m.tipo === 'instalador');
   const normales = mods.filter((m) => m.tipo !== 'instalador');
   fs.writeFileSync(ARCHIVO_MANIFEST, JSON.stringify({ mods: normales, instaladores }, null, 2) + '\n');
@@ -500,6 +502,65 @@ async function main() {
   if (process.env.GITHUB_STEP_SUMMARY) {
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Skins y mods\n\n${resumen.map((l) => `- ${l}`).join('\n')}\n`);
   }
+}
+
+// Lista de archivos de cada skin o mod (ruta, tamaño y huella), para que el launcher
+// reconozca lo que un piloto ya tiene en Saved Games y no lo vuelva a descargar.
+function todosLosArchivos(dir, base = dir) {
+  const salida = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const abs = path.join(dir, e.name);
+    if (e.isDirectory()) salida.push(...todosLosArchivos(abs, base));
+    else if (e.isFile()) salida.push(path.relative(base, abs).split(path.sep).join('/'));
+  }
+  return salida;
+}
+
+async function calcularLista(m) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lista-'));
+  try {
+    const zip = path.join(tmp, 'm.zip');
+    const res = await fetch(m.url);
+    if (!res.ok) throw new Error(`no se pudo descargar (HTTP ${res.status})`);
+    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(zip));
+    if (m.sha256 && sha256(zip) !== m.sha256) throw new Error('el zip no coincide con el manifest');
+    const dir = path.join(tmp, 'x');
+    execFileSync('7z', ['x', '-y', '-p-', `-o${dir}`, zip], { stdio: 'ignore' });
+    const archivos = todosLosArchivos(dir).sort().map((rel) => {
+      const abs = path.join(dir, rel);
+      return [rel, fs.statSync(abs).size, sha256(abs).slice(0, 20)];
+    });
+    return { version: m.version, sha256: m.sha256, archivos };
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+async function asegurarListas(mods) {
+  fs.mkdirSync(DIR_LISTAS, { recursive: true });
+  const vivas = new Set();
+  for (const m of mods) {
+    delete m.muestra;
+    if (m.tipo === 'instalador') continue;
+    const archivo = path.join(DIR_LISTAS, `${m.id}.json`);
+    vivas.add(`${m.id}.json`);
+    let lista = null;
+    try { lista = JSON.parse(fs.readFileSync(archivo, 'utf8')); } catch { /* aún no existe */ }
+    if (!lista || lista.version !== m.version || lista.sha256 !== m.sha256) {
+      try {
+        lista = await calcularLista(m);
+        fs.writeFileSync(archivo, JSON.stringify(lista) + '\n');
+        anota(`Lista de archivos: ${m.nombre} (${lista.archivos.length})`);
+      } catch (err) {
+        anota(`✖ Lista de archivos de ${m.nombre}: ${err.message}`);
+        continue;
+      }
+    }
+    if (!lista.archivos.length) continue;
+    const grande = lista.archivos.reduce((a, b) => (b[1] > a[1] ? b : a));
+    m.muestra = { ruta: grande[0], tamano: grande[1] };
+  }
+  for (const f of fs.readdirSync(DIR_LISTAS)) if (!vivas.has(f)) fs.rmSync(path.join(DIR_LISTAS, f));
 }
 
 async function avisarFallos() {
