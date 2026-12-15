@@ -14,6 +14,12 @@
       "url": "https://banditsesp.com/media"
     }
   ],
+  "redes": [
+    { "texto": "Instagram", "url": "https://www.instagram.com/51st_banditssquad_dcs/", "icono": "instagram" },
+    { "texto": "TikTok", "url": "https://www.tiktok.com/@banditssquaddcs", "icono": "tiktok" },
+    { "texto": "Discord", "url": "https://discord.gg/wRnGH97jmy", "icono": "discord" },
+    { "texto": "YouTube", "url": "https://www.youtube.com/@BANDITSSQUAD-DCS", "icono": "youtube" }
+  ],
   "recursos": {
     "fuentes": {
       "Horizon": "https://banditsesp.com/fonts/horizon.woff2",

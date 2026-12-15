@@ -685,6 +685,19 @@ async function cargarIdentidad() {
     });
     nav.appendChild(b);
   }
+  $('redes').replaceChildren(...(estado.redes || []).map((r) => {
+    const b = el('button', 'red');
+    b.title = r.texto;
+    b.setAttribute('aria-label', r.texto);
+    const img = el('img');
+    img.src = `redes/${r.icono}.svg`;
+    img.alt = '';
+    b.appendChild(img);
+    b.addEventListener('click', async () => {
+      if (await confirmar({ titulo: `¿Abrir ${r.texto}?`, texto: `Se abrirá ${r.url} en tu navegador.`, aceptar: `Abrir ${r.texto}` })) launcher.abrirEnlace(r.url);
+    });
+    return b;
+  }));
 
   await Promise.all(Object.entries(r.fuentes || {}).map(async ([nombre, url]) => {
     try {

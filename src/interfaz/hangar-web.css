@@ -25,7 +25,7 @@
 .saludo-anillo:hover .saludo-avatar { transform: scale(1.05); }
 
 .saludo.invitado .saludo-texto { max-width: 560px; }
-.saludo.invitado .saludo-nombre { white-space: normal; }
+.saludo.invitado .saludo-nombre { font-size: clamp(30px, 3.4vw, 46px); }
 .saludo-invita { margin: 2px 0 6px; line-height: 1.55; color: var(--texto-fuerte); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85); animation: entrar 0.6s 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .saludo-entrar { align-self: flex-start; padding: 12px 30px; animation: entrar 0.6s 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both, latido-azul-btn 2.6s 1.4s ease-in-out infinite; }
 @keyframes latido-azul-btn { 0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); } 50% { box-shadow: 0 0 22px 3px rgba(59, 130, 246, 0.5); } }

@@ -333,6 +333,10 @@ body.arrancando .rail-btn { animation: fundido 0.5s both; }
 .dialogo-confirmar .fila-botones { margin-top: 20px; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 .lanzar-bloque .creditos-equipo { margin-top: 0; font-size: 9.5px; opacity: 0.75; }
+.redes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.red { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; background: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); transition: transform 0.12s ease; }
+.red:hover { transform: scale(1.1); }
+.red img { width: 17px; height: 17px; display: block; }
 
 /* Botón «Lanzar DCS»: título, línea de estado y el avión. Con DCS abierto queda «En vuelo». */
 .btn-lanzar {

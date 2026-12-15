@@ -114,6 +114,7 @@ function estadoParaInterfaz(extra = {}) {
     lema: config.lema || '',
     web: config.web,
     enlaces: enlaces.map((e) => ({ texto: e.texto, url: e.url })),
+    redes: config.redes || [],
     recursos: { emblema: config.recursos?.emblema, fuentes: config.recursos?.fuentes || {}, fondos },
     version: app.getVersion(),
     actualizacion,
@@ -487,7 +488,7 @@ function registrarIpc() {
   });
 
   ipcMain.handle('abrir-enlace', (_e, url) => {
-    if (url === config.web || enlaces.some((e) => e.url === url)) return shell.openExternal(url);
+    if (url === config.web || [...enlaces, ...(config.redes || [])].some((e) => e.url === url)) return shell.openExternal(url);
   });
 
   ipcMain.handle('abrir-instalador', async (_e, id) => {
