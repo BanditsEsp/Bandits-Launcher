@@ -43,8 +43,10 @@ async function registrarCuenta({ dirDatos, web, alCambiar }) {
 
   ipcMain.handle('cuenta-estado', () => cuenta.estado());
 
-  ipcMain.handle('cuenta-iniciar', conError(async () => {
-    const estado = await cuenta.iniciarSesion();
+  // El código de verificación llega a la interfaz en cuanto se sabe, antes de que
+  // termine la espera (que puede durar minutos).
+  ipcMain.handle('cuenta-iniciar', conError(async (e) => {
+    const estado = await cuenta.iniciarSesion((codigo) => { if (!e.sender.isDestroyed()) e.sender.send('cuenta-codigo', codigo); });
     traerAlFrente();
     return estado;
   }));
@@ -57,6 +59,13 @@ async function registrarCuenta({ dirDatos, web, alCambiar }) {
     const perfil = await cuenta.perfil();
     for (const u of urlsDeImagenes(perfil)) cuenta.imagenes.add(u);
     return { perfil };
+  }));
+
+  // Vista «Cualificaciones»: solo se permiten los iconos de sus aviones.
+  ipcMain.handle('cuenta-cualificaciones', conError(async () => {
+    const datos = await cuenta.cualificaciones();
+    for (const plan of datos?.planes || []) for (const a of plan.aeronaves || []) if (typeof a.icono === 'string') cuenta.imagenes.add(a.icono);
+    return { datos };
   }));
 
   ipcMain.handle('cuenta-imagen', async (_e, url) => {

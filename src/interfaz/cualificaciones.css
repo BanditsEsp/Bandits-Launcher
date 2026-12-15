@@ -1,0 +1,135 @@
+/* Vista «Cualificaciones» (1.9.0). La estructura la pinta cualificaciones.js:
+   menú (plan + aviones) arriba, y debajo la escalera a la izquierda y la columna
+   lateral (siguiente paso, cifras, leyenda) a la derecha. */
+
+.cq { overflow-y: auto; min-height: 0; padding-right: 8px; display: flex; flex-direction: column; gap: 18px; }
+
+/* Colores de cada estado, en un solo sitio: el resto usa --c. */
+:is(.cq-estado, .cq-que-hacer, .cq-chip-manual, .cq-kpi).apto, .estado-apto { --c: var(--ok); }
+:is(.cq-estado, .cq-que-hacer, .cq-chip-manual, .cq-kpi).siguiente, .estado-siguiente { --c: var(--acento); }
+:is(.cq-estado, .cq-que-hacer, .cq-chip-manual, .cq-kpi).pedida, .estado-pedida { --c: #a78bfa; }
+:is(.cq-estado, .cq-que-hacer, .cq-chip-manual, .cq-kpi).repetir, .estado-repetir { --c: var(--aviso); }
+:is(.cq-estado, .cq-que-hacer, .cq-chip-manual, .cq-kpi).no-apto, .estado-no-apto { --c: var(--error); }
+:is(.cq-estado, .cq-que-hacer, .cq-chip-manual, .cq-kpi).bloqueada, .estado-bloqueada { --c: #64748b; }
+
+/* ── Menú ── */
+.cq-menu { display: flex; flex-direction: column; gap: 14px; }
+.cq-planes { display: flex; gap: 6px; }
+.cq-plan { padding: 6px 16px; border-radius: 99px; border: 1px solid var(--borde); background: transparent; color: var(--texto-suave); font: inherit; letter-spacing: 0.08em; cursor: pointer; }
+.cq-plan:hover { color: var(--texto-fuerte); border-color: var(--borde-fuerte); }
+.cq-plan.activo { background: var(--acento-suave); color: var(--texto-fuerte); border-color: var(--acento); }
+
+.cq-plan-cab { display: flex; align-items: center; gap: 14px; }
+.cq-plan-codigo { font-family: var(--fuente-titulos); font-size: 22px; letter-spacing: 0.08em; color: var(--acento); padding: 6px 14px; border-radius: 10px; border: 1px solid var(--borde-fuerte); background: rgba(8, 13, 28, 0.35); }
+.cq-plan-codigo:empty { display: none; }
+.cq-plan-texto { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.cq-plan-texto strong { color: var(--texto-fuerte); font-size: 17px; font-weight: 500; }
+.cq-plan-texto span { color: var(--texto-suave); font-size: 12.5px; }
+
+.cq-aviones { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.cq-avion { display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; border-radius: var(--radio); border: 1px solid var(--borde); background: var(--panel); color: var(--texto); font: inherit; cursor: pointer; transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
+.cq-avion:hover { border-color: var(--borde-fuerte); transform: translateY(-1px); }
+.cq-avion.activo { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento), 0 8px 24px rgba(37, 99, 235, 0.25); }
+.cq-avion.completo .cq-anillo .valor { stroke: var(--ok); }
+
+.cq-anillo { position: relative; width: 52px; height: 52px; flex: none; display: grid; place-items: center; }
+.cq-anillo svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.cq-anillo circle { fill: none; stroke-width: 3.5; }
+.cq-anillo .pista { stroke: rgba(96, 165, 250, 0.15); }
+.cq-anillo .valor { stroke: var(--acento); stroke-linecap: round; transition: stroke-dasharray 0.5s; }
+.cq-avion-icono { width: 30px; height: 30px; object-fit: contain; }
+.cq-avion-sin-icono { font-size: 11px; letter-spacing: 0.06em; color: var(--texto-suave); text-transform: uppercase; }
+.cq-avion-texto { display: flex; flex-direction: column; min-width: 0; }
+.cq-avion-texto strong { color: var(--texto-fuerte); font-weight: 500; font-size: 15px; }
+.cq-avion-cuenta { font-size: 12px; color: var(--acento-claro); }
+.cq-avion-sig { font-size: 11.5px; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Cuerpo: escalera + columna lateral ── */
+.cq-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+@media (max-width: 1100px) { .cq-cuerpo { grid-template-columns: minmax(0, 1fr); } }
+
+.cq-escalera { display: flex; flex-direction: column; gap: 14px; }
+.cq-programa { padding: 16px 18px; border-radius: var(--radio); border: 1px solid var(--borde); background: var(--panel); }
+.cq-programa-cab { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.cq-programa-codigo { font-family: var(--fuente-titulos); font-size: 15px; letter-spacing: 0.08em; color: var(--acento); min-width: 54px; text-align: center; padding: 6px 8px; border-radius: 8px; background: var(--acento-suave); }
+.cq-programa-texto { flex: 1; min-width: 0; }
+.cq-programa-texto h2 { margin: 0; font-size: 17px; font-weight: 500; color: var(--texto-fuerte); letter-spacing: 0.03em; }
+.cq-programa-texto p { margin: 2px 0 0; font-size: 12.5px; color: var(--texto-suave); }
+.cq-programa-progreso { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--acento-claro); }
+.cq-barra { width: 110px; height: 6px; border-radius: 99px; background: rgba(96, 165, 250, 0.15); overflow: hidden; }
+.cq-barra-relleno { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--acento-oscuro), var(--acento)); }
+
+.cq-bloque { margin: 12px 0 4px; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--texto-suave); display: flex; align-items: center; gap: 10px; }
+.cq-bloque::after { content: ""; flex: 1; height: 1px; background: var(--borde); }
+
+/* Los escalones, unidos por una línea vertical que pasa por los nodos. */
+.cq-pasos { list-style: none; margin: 0; padding: 0; position: relative; }
+.cq-paso { position: relative; animation: cq-entra 0.3s both; animation-delay: calc(var(--i, 0) * 25ms); }
+.cq-paso:not(:last-child)::after { content: ""; position: absolute; left: 27px; top: 44px; bottom: -6px; width: 2px; background: rgba(96, 165, 250, 0.15); }
+.cq-paso.estado-apto:not(:last-child)::after { background: rgba(74, 222, 128, 0.45); }
+@keyframes cq-entra { from { opacity: 0; transform: translateY(4px); } }
+
+.cq-paso-boton { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.cq-paso-boton:hover { background: rgba(96, 165, 250, 0.06); border-color: var(--borde); }
+.cq-paso.actual .cq-paso-boton { background: var(--acento-suave); border-color: var(--borde-fuerte); }
+.cq-paso.estado-bloqueada .cq-paso-texto { opacity: 0.6; }
+
+.cq-nodo { position: relative; z-index: 1; width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--c, #64748b); background: #111a33; color: var(--c, #64748b); }
+.cq-nodo svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cq-paso.estado-apto .cq-nodo { background: var(--ok); color: #0b1424; }
+.cq-paso.actual .cq-nodo { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent); animation: cq-pulso 2s infinite; }
+@keyframes cq-pulso { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--c) 8%, transparent); } }
+/* El checkride (estrella) va en dorado mientras no esté aprobado. */
+.cq-paso.checkride:not(.estado-apto) .cq-nodo { --c: var(--aviso); }
+.cq-paso.checkride:not(.estado-apto) .cq-nodo svg { fill: currentColor; stroke-width: 1; }
+.cq-nodo.mini { width: 22px; height: 22px; border-width: 1.5px; }
+.cq-nodo.mini svg { width: 12px; height: 12px; }
+
+.cq-paso-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cq-paso-texto strong { color: var(--texto-fuerte); font-weight: 500; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+.cq-paso-meta { font-size: 12px; color: var(--texto-suave); }
+.cq-paso-meta:empty { display: none; }
+
+.cq-estado { flex: none; font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; padding: 3px 10px; border-radius: 99px; color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.cq-insignia-cr { font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; padding: 2px 7px; border-radius: 99px; color: var(--aviso); border: 1px solid rgba(251, 191, 36, 0.45); font-weight: 400; }
+.cq-chip-manual { font-size: 10.5px; letter-spacing: 0.08em; padding: 3px 10px; border-radius: 99px; color: var(--c, var(--texto)); border: 1px solid color-mix(in srgb, var(--c, #94a3b8) 50%, transparent); white-space: nowrap; }
+
+/* ── Columna lateral ── */
+.cq-lado { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 0; }
+.cq-tarjeta { padding: 16px; border-radius: var(--radio); border: 1px solid var(--borde); background: var(--panel); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.cq-tarjeta p { margin: 0; font-size: 13px; line-height: 1.45; }
+.cq-siguiente { border-color: var(--borde-fuerte); background: linear-gradient(160deg, rgba(37, 99, 235, 0.28), rgba(15, 23, 46, 0.9)); }
+.cq-siguiente.completo { border-color: rgba(74, 222, 128, 0.5); background: linear-gradient(160deg, rgba(34, 197, 94, 0.22), rgba(15, 23, 46, 0.9)); }
+.cq-siguiente h3 { margin: 0; font-size: 21px; font-weight: 500; color: var(--texto-fuerte); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cq-ruta { font-size: 12px; color: var(--acento-claro); letter-spacing: 0.04em; }
+.cq-siguiente .btn-primario { margin-top: 4px; }
+
+.cq-kpis { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.cq-kpi { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: 10px; background: rgba(8, 13, 28, 0.35); }
+.cq-kpi strong { font-size: 20px; font-weight: 500; color: var(--texto-fuerte); }
+.cq-kpi.vigor strong { color: var(--acento-claro); }
+.cq-kpi.apto strong, .cq-kpi.repetir strong, .cq-kpi.no-apto strong { color: var(--c); }
+.cq-kpi span { font-size: 10.5px; color: var(--texto-suave); text-align: center; }
+
+.cq-leyenda { gap: 6px; }
+.cq-leyenda-fila { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+.cq-leyenda-fila.estado-apto .cq-nodo { background: var(--ok); color: #0b1424; }
+.cq-leyenda-fila.checkride .cq-nodo { --c: var(--aviso); }
+.cq-leyenda-fila.checkride .cq-nodo svg { fill: currentColor; stroke-width: 1; }
+.cq-lado .pf-docs { margin-top: 0; }
+
+/* ── Detalle de un escalón (dentro del diálogo de detalle) ── */
+.cq-detalle { display: flex; flex-direction: column; gap: 10px; }
+.cq-detalle-cab { display: flex; align-items: center; gap: 10px; }
+.cq-detalle-desc { margin: 0; color: var(--texto); line-height: 1.5; }
+.cq-que-hacer { margin: 0; padding: 10px 12px; border-radius: 10px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 9%, transparent); font-size: 13px; line-height: 1.45; }
+.cq-tareas { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.cq-tareas li::marker { color: var(--acento); }
+.cq-escala { display: flex; flex-wrap: wrap; gap: 6px; }
+.cq-escala span { font-size: 11.5px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--borde); color: var(--texto-suave); }
+
+/* ── «¿Cómo funciona?» ── */
+.cq-como { display: flex; flex-direction: column; gap: 10px; }
+.cq-como-paso { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--borde); background: rgba(8, 13, 28, 0.35); }
+.cq-como-paso strong { color: var(--texto-fuerte); font-weight: 500; }
+.cq-como-paso p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }

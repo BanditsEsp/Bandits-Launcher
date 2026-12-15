@@ -303,7 +303,8 @@ const rutaExe = (exe) => String(exe || '').replace(/\\/g, '/');
 // Instaladores (PoBit, SRS…): se reparten en un zip con el .exe dentro. Un .exe suelto
 // se mete en un zip, en la ruta que dice la web.
 async function empaquetarInstalador(archivo, nombre, it, launcher, tmp) {
-  const exe = rutaExe(it.ejecutable);
+  // Un .exe suelto sin ruta en el panel: se ejecuta él mismo.
+  const exe = rutaExe(it.ejecutable || (/\.exe$/i.test(nombre) ? nombre : ''));
   if (!/\.exe$/i.test(exe) || exe.includes('..') || exe.startsWith('/')) throw new Error('falta la ruta del instalador (.exe) en el panel');
   let zip = archivo;
   if (/\.(exe|msi)$/i.test(nombre)) {

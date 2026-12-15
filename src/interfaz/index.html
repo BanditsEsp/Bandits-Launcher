@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="estilos.css">
   <link rel="stylesheet" href="perfil.css">
   <link rel="stylesheet" href="hangar-web.css">
+  <link rel="stylesheet" href="cualificaciones.css">
 </head>
 <body>
   <div class="fondo" aria-hidden="true">
@@ -42,6 +43,10 @@
       <button class="rail-btn" data-vista="servidor" title="Servidor de DCS del escuadrón">
         <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg>
         <span>Servidor</span>
+      </button>
+      <button class="rail-btn" data-vista="cualificaciones" title="Cualificaciones: tu programa de instrucción">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M12 6l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2L8.8 8.3 11 8z"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/></svg>
+        <span>Cualif.</span>
       </button>
       <button class="rail-btn" data-vista="graficos" title="Gráficos">
         <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>
@@ -203,6 +208,20 @@
     <div id="gr-contenido" class="graficos"></div>
   </main>
 
+  <main id="vista-cualificaciones" class="vista vista-lista">
+    <header class="vista-cabecera">
+      <div>
+        <div class="kicker">Programa de instrucción</div>
+        <h1>Cualificaciones</h1>
+      </div>
+      <div class="vista-acciones">
+        <button id="cq-como" class="btn-contorno">¿Cómo funciona?</button>
+        <button id="cq-refrescar" class="btn-contorno oculto-total">Actualizar</button>
+      </div>
+    </header>
+    <div id="cq-contenido" class="cq"></div>
+  </main>
+
   <main id="vista-documentacion" class="vista vista-lista">
     <header class="vista-cabecera">
       <div>
@@ -330,6 +349,22 @@
     </form>
   </dialog>
 
+  <!-- Antes de lanzar DCS: sin sesión o sin lo obligatorio (hangar-web.js, avisoAntesDeLanzar). -->
+  <dialog id="dialogo-lanzar" class="dialogo dialogo-lanzar">
+    <div class="dialogo-cabecera">
+      <div>
+        <div class="kicker">Antes de despegar</div>
+        <h2 id="dl-titulo"></h2>
+      </div>
+    </div>
+    <div class="dialogo-contenido">
+      <p id="dl-texto"></p>
+      <ul id="dl-lista" class="dl-lista"></ul>
+      <label class="dl-no-mostrar"><input type="checkbox" id="dl-no-mostrar"><span id="dl-no-mostrar-texto">No volver a mostrar este aviso</span></label>
+      <div id="dl-botones" class="fila-botones dl-botones"></div>
+    </div>
+  </dialog>
+
   <dialog id="dialogo-detalle" class="dialogo dialogo-detalle">
     <div class="dialogo-cabecera">
       <div>
@@ -349,5 +384,6 @@
   <script src="graficos.js"></script>
   <script src="perfil.js"></script>
   <script src="hangar-web.js"></script>
+  <script src="cualificaciones.js"></script>
 </body>
 </html>

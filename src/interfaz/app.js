@@ -303,12 +303,11 @@ function pintarGrupos(contenedor, mods, vacio) {
     if (!grupos.has(escuadron)) grupos.set(escuadron, []);
     grupos.get(escuadron).push(m);
   }
+  // El orden lo elige el mando en la web (Admin › Hangar › Skins › Orden); sin él, alfabético.
+  const rango = (lista) => Math.min(...lista.map((m) => (Number.isFinite(m.escuadronOrden) ? m.escuadronOrden : 500)));
   const orden = [...grupos.entries()].sort(([a, la], [b, lb]) => {
-    const na = la.some((m) => m.pendiente);
-    const nb = lb.some((m) => m.pendiente);
-    if (na !== nb) return na ? -1 : 1;
     if (a === OTRAS || b === OTRAS) return a === OTRAS ? 1 : -1;
-    return a.localeCompare(b, 'es');
+    return (rango(la) - rango(lb)) || a.localeCompare(b, 'es');
   });
 
   let i = 0;
@@ -317,6 +316,7 @@ function pintarGrupos(contenedor, mods, vacio) {
     const nuevas = lista.filter((m) => m.pendiente).length;
     const grupo = el('section', `grupo-avion${plegados.has(escuadron) && !nuevas ? ' plegado' : ''}`);
     grupo.style.setProperty('--i', i);
+    grupo.dataset.n = lista.length; // columnas que ocupa (hangar-web.js, colocarGruposSkins)
 
     const cab = el('div', 'grupo-cabecera');
     const titulo = el('button', 'grupo-titulo');
@@ -362,6 +362,8 @@ function pintarGrupos(contenedor, mods, vacio) {
     contenedor.appendChild(grupo);
     i++;
   }
+  contenedor.classList.add('skins-flujo');
+  if (typeof colocarGruposSkins === 'function') colocarGruposSkins();
 }
 
 const nuevosDe = (tipo) => estado.mods.filter((m) => m.pendiente && (tipo === 'mod' ? m.tipo !== 'livery' : m.tipo === 'livery'));
@@ -639,7 +641,12 @@ for (const b of $$('.btn-instalar-nuevo')) {
   b.addEventListener('click', () => accion(() => instalarTodoNuevo(b.closest('#vista-mods') ? 'mod' : 'livery'), 'Instalando novedades…'));
 }
 for (const b of $$('.btn-actualizar')) b.addEventListener('click', () => accion(() => launcher.sincronizar(), 'Actualizando…'));
-$('btn-lanzar').addEventListener('click', () => accion(() => launcher.lanzar(), 'Preparando mods…'));
+// Sin sesión o sin lo obligatorio, primero un aviso (hangar-web.js, avisoAntesDeLanzar).
+async function lanzarDcs() {
+  if (typeof avisoAntesDeLanzar === 'function' && !(await avisoAntesDeLanzar())) return;
+  accion(() => launcher.lanzar(), 'Preparando mods…');
+}
+$('btn-lanzar').addEventListener('click', lanzarDcs);
 $('rail-modulos').addEventListener('click', async () => {
   if (ocupado) return avisar('Espera a que termine la descarga', 'info');
   if (estado.dcsAbierto) return avisar('DCS ya está abierto: los módulos se gestionan desde su pantalla de inicio.', 'info');
@@ -735,7 +742,8 @@ function iniciarFondos(inicial) {
         otra.classList.remove('visible');
         const vieja = otra.src;
         setTimeout(() => { if (vieja.startsWith('blob:')) URL.revokeObjectURL(vieja); }, 2000);
-        $('credito-foto').textContent = f.autor ? `Captura de ${f.autor}` : '';
+        if (typeof pintarCreditoFoto === 'function') pintarCreditoFoto(f); // hangar-web.js
+        else $('credito-foto').textContent = f.autor ? `Captura de ${f.autor}` : '';
         actual = 1 - actual;
       };
       capa.src = url;

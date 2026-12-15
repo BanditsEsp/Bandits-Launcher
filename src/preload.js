@@ -35,9 +35,11 @@ contextBridge.exposeInMainWorld('launcher', {
   cuenta: {
     estado: () => ipcRenderer.invoke('cuenta-estado'),
     iniciar: () => ipcRenderer.invoke('cuenta-iniciar'),
+    alCodigo: (fn) => ipcRenderer.on('cuenta-codigo', (_e, codigo) => fn(codigo)),
     cancelar: () => ipcRenderer.invoke('cuenta-cancelar'),
     cerrar: () => ipcRenderer.invoke('cuenta-cerrar'),
     perfil: () => ipcRenderer.invoke('cuenta-perfil'),
+    cualificaciones: () => ipcRenderer.invoke('cuenta-cualificaciones'),
     imagen: (url) => ipcRenderer.invoke('cuenta-imagen', url),
     abrirWeb: (url) => ipcRenderer.invoke('cuenta-abrir-web', url),
   },

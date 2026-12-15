@@ -434,7 +434,7 @@ function publicar(version, extra = []) {
   console.log('Cuenta del escuadrón');
   {
     const crypto = require('crypto');
-    const { Cuenta, crearPkce, urlsDeImagenes } = require('../src/core/cuenta');
+    const { Cuenta, codigoVerificacion, crearPkce, urlsDeImagenes } = require('../src/core/cuenta');
     const b64 = (b) => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
     const { verifier, challenge } = crearPkce();
@@ -442,8 +442,9 @@ function publicar(version, extra = []) {
     assert.strictEqual(challenge, b64(crypto.createHash('sha256').update(verifier).digest()));
     paso('PKCE: verifier válido y challenge = base64url(sha256)');
 
-    // Web falsa: guarda el challenge al «autorizar» y comprueba el verifier al canjear.
-    const codigos = new Map();
+    // Web falsa: guarda la respuesta del piloto por su state y comprueba el verifier
+    // cuando el launcher pregunta (desde la 1.9.0 no hay vuelta a 127.0.0.1).
+    const respuestas = new Map();
     let tokenValido = 'bndl_prueba';
     let peticionesLogout = 0;
     let webCaida = false;
@@ -454,13 +455,16 @@ function publicar(version, extra = []) {
       for await (const t of req) cuerpo += t;
       if (u.pathname === '/api/launcher/token') {
         const b = JSON.parse(cuerpo);
-        const c = codigos.get(b.code);
-        codigos.delete(b.code);
-        const vale = c && c.redirect === b.redirect_uri && c.challenge === b64(crypto.createHash('sha256').update(b.code_verifier).digest());
+        assert.ok(!b.code && !b.redirect_uri, 'solo state y verifier');
+        const r = respuestas.get(b.state);
+        if (!r) return json(400, { error: 'authorization_pending' });
+        respuestas.delete(b.state);
+        if (r.denegado) return json(400, { error: 'access_denied' });
+        const vale = r.challenge === b64(crypto.createHash('sha256').update(b.code_verifier).digest());
         return vale ? json(200, { token: tokenValido, apodo: 'Dreig' }) : json(400, { error: 'invalid_grant' });
       }
       if (u.pathname === '/api/launcher/galeria') {
-        return json(200, { version: 1, fotos: [{ url: 'https://s3.banditsesp.com/g/1.webp', autor: 'Dreig' }, { url: 'https://otro.com/x.png' }, { url: 'http://s3.banditsesp.com/inseguro.png' }] });
+        return json(200, { version: 1, fotos: [{ url: 'https://s3.banditsesp.com/g/1.webp', autor: 'Dreig', avatar: 'https://banditsesp.com/a/1.png', piloto: true }, { url: 'https://s3.banditsesp.com/g/2.webp', autor: 'Otro', avatar: 'https://cdn.discordapp.com/x.png' }, { url: 'https://otro.com/x.png' }, { url: 'http://s3.banditsesp.com/inseguro.png' }] });
       }
       if (webCaida) return json(503);
       if (req.headers.authorization !== `Bearer ${tokenValido}`) return json(401, { error: 'unauthenticated' });
@@ -479,35 +483,38 @@ function publicar(version, extra = []) {
     await new Promise((r) => web.listen(0, '127.0.0.1', r));
     const urlWeb = `http://127.0.0.1:${web.address().port}`;
 
-    // «Navegador»: comprueba lo que pide el launcher, «autoriza» y vuelve a 127.0.0.1.
+    // «Navegador»: comprueba lo que pide el launcher y contesta como el piloto en la web.
     let abierto = null;
     const navegador = (modo) => async (url) => {
       const u = new URL(url);
       abierto = u;
       assert.strictEqual(u.origin + u.pathname, `${urlWeb}/launcher/autorizar`);
       assert.strictEqual(u.searchParams.get('code_challenge_method'), 'S256');
-      const vuelta = new URL(u.searchParams.get('redirect_uri'));
-      assert.strictEqual(vuelta.hostname, '127.0.0.1');
+      assert.strictEqual(u.searchParams.get('redirect_uri'), null, 'sin 127.0.0.1');
+      const state = u.searchParams.get('state');
       if (modo === 'espera') return;
-      const state = modo === 'otro-state' ? 'state-de-otro' : u.searchParams.get('state');
-      if (modo === 'cancelar') return fetch(`${vuelta}?error=access_denied&state=${state}`);
-      const code = crypto.randomBytes(16).toString('hex');
-      codigos.set(code, { challenge: modo === 'challenge-malo' ? 'x'.repeat(43) : u.searchParams.get('code_challenge'), redirect: vuelta.toString() });
-      const r = await fetch(`${vuelta}?code=${code}&state=${state}`);
-      if (modo === 'otro-state') assert.strictEqual(r.status, 400);
+      const contestar = () => respuestas.set(state, {
+        challenge: modo === 'challenge-malo' ? 'x'.repeat(43) : u.searchParams.get('code_challenge'),
+        denegado: modo === 'cancelar',
+      });
+      // El piloto tarda un poco en autorizar: el launcher pregunta varias veces.
+      setTimeout(contestar, 40);
     };
     const cifrado = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(`cifrado:${s}`), decryptString: (b) => b.toString().replace(/^cifrado:/, '') };
     const dirCuenta = path.join(raiz, 'cuenta');
     fs.mkdirSync(dirCuenta);
-    const nueva = (modo) => new Cuenta({ web: urlWeb, dirDatos: dirCuenta, cifrado, abrirNavegador: navegador(modo) });
+    const nueva = (modo) => new Cuenta({ web: urlWeb, dirDatos: dirCuenta, cifrado, abrirNavegador: navegador(modo), intervaloMs: 15 });
 
     const c = nueva('bien');
-    assert.deepStrictEqual(await c.iniciarSesion(), { conectado: true, apodo: 'Dreig', esperando: false });
+    let codigoVisto = null;
+    assert.deepStrictEqual(await c.iniciarSesion((codigo) => { codigoVisto = codigo; }), { conectado: true, apodo: 'Dreig', esperando: false, codigo: null });
+    assert.strictEqual(codigoVisto, codigoVerificacion(abierto.searchParams.get('state')));
+    assert.strictEqual(codigoVerificacion('estado-de-prueba-1234'), '720 909', 'el mismo código que calcula la web');
     assert.ok(fs.readFileSync(path.join(dirCuenta, 'cuenta.bin'), 'utf8').startsWith('cifrado:'), 'el token se guarda cifrado');
     const otraVez = nueva('bien');
     await otraVez.cargar();
     assert.strictEqual(otraVez.estado().conectado, true, 'la sesión sigue al reabrir el launcher');
-    paso('iniciar sesión: navegador, vuelta a 127.0.0.1, canje con PKCE y token cifrado en disco');
+    paso('iniciar sesión: navegador, código de verificación, espera con state + PKCE y token cifrado en disco');
 
     const perfil = await otraVez.perfil();
     assert.strictEqual(perfil.piloto.apodo, 'Dreig');
@@ -538,7 +545,11 @@ function publicar(version, extra = []) {
     paso('hangar: de la web con sesión, bloqueado sin ella, caché sin conexión y campos limpios');
 
     const fotos = await fotosGaleria(otraVez, (u) => new URL(u).hostname.endsWith('banditsesp.com'));
-    assert.deepStrictEqual(fotos, [{ url: 'https://s3.banditsesp.com/g/1.webp', autor: 'Dreig' }]);
+    assert.deepStrictEqual(fotos, [
+      { url: 'https://s3.banditsesp.com/g/1.webp', autor: 'Dreig', avatar: 'https://banditsesp.com/a/1.png', piloto: true },
+      // Un avatar de un host no permitido se descarta, pero la foto se queda.
+      { url: 'https://s3.banditsesp.com/g/2.webp', autor: 'Otro', avatar: null, piloto: false },
+    ]);
     paso('carrusel: fotos de la galería de la web, solo https y de hosts permitidos');
 
     const valores = leerValores([
@@ -553,7 +564,7 @@ function publicar(version, extra = []) {
     paso('dependencias: lee la versión instalada del registro de Windows');
 
     let cambios = 0;
-    const avisa = new Cuenta({ web: urlWeb, dirDatos: path.join(dirCuenta, 'avisa'), cifrado, abrirNavegador: navegador('bien'), alCambiar: () => cambios++ });
+    const avisa = new Cuenta({ web: urlWeb, dirDatos: path.join(dirCuenta, 'avisa'), cifrado, abrirNavegador: navegador('bien'), alCambiar: () => cambios++, intervaloMs: 15 });
     fs.mkdirSync(path.join(dirCuenta, 'avisa'));
     await avisa.iniciarSesion();
     await avisa.cerrarSesion();
@@ -565,15 +576,13 @@ function publicar(version, extra = []) {
     await assert.rejects(nueva('challenge-malo').iniciarSesion(), (e) => e.codigo === 'rechazado');
     const esperando = nueva('espera');
     const promesa = esperando.iniciarSesion();
-    await new Promise((r) => setTimeout(r, 50));
-    assert.strictEqual(esperando.estado().esperando, true);
-    // Un state que no es el suyo no cierra la espera; cancelar sí.
-    await fetch(`${new URL(abierto.searchParams.get('redirect_uri'))}?code=x&state=otro`).then((r) => assert.strictEqual(r.status, 400));
-    assert.strictEqual(esperando.estado().esperando, true);
+    await new Promise((r) => setTimeout(r, 80));
+    assert.strictEqual(esperando.estado().esperando, true, 'sin respuesta en la web, sigue esperando');
+    assert.match(esperando.estado().codigo, /^\d{3} \d{3}$/);
     esperando.cancelar();
     await assert.rejects(promesa, (e) => e.codigo === 'cancelado');
     assert.strictEqual(esperando.estado().esperando, false);
-    paso('cancelar en la web, PKCE que no cuadra, state ajeno y cancelar en el launcher');
+    paso('cancelar en la web, PKCE que no cuadra y cancelar en el launcher');
 
     tokenValido = 'bndl_otro'; // quitado desde la web
     await assert.rejects(otraVez.perfil(), (e) => e.codigo === 'sin-sesion');

@@ -38,7 +38,8 @@ function presenciaVolando() {
 let fondos = config.recursos?.fondos || [];
 let enlaces = config.enlaces || [];
 const hostWeb = new URL(config.web || 'https://banditsesp.com').hostname.replace(/^www\./, '');
-const recursos = new Recursos({ dirDatos, hostsPermitidos: [hostWeb] });
+// Las fotos del carrusel y sus autores: la web, su almacenamiento y los avatares de Discord.
+const recursos = new Recursos({ dirDatos, hostsPermitidos: [hostWeb, 'discordapp.com'] });
 if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) recursos.permitido = () => true;
 const gestor = new GestorMods({ dirDatos, log: (m) => console.log('[mods]', m) });
 
@@ -86,7 +87,7 @@ async function refrescarRepositorio() {
 
 function urlsDeRecursos() {
   const r = config.recursos || {};
-  return new Set([...Object.values(r.fuentes || {}), ...fondos.map((f) => f.url)].filter(Boolean));
+  return new Set([...Object.values(r.fuentes || {}), ...fondos.flatMap((f) => [f.url, f.avatar])].filter(Boolean));
 }
 
 function estadoParaInterfaz(extra = {}) {

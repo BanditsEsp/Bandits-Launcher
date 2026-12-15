@@ -66,7 +66,13 @@ async function fotosGaleria(cuenta, permitida, maximo = 20) {
     return (Array.isArray(datos?.fotos) ? datos.fotos : [])
       .filter((f) => urlHttps(f?.url) && permitida(f.url))
       .slice(0, maximo)
-      .map((f) => ({ url: f.url, autor: String(f.autor || '').slice(0, 60) }));
+      .map((f) => ({
+        url: f.url,
+        autor: String(f.autor || '').slice(0, 60),
+        // Desde la web 3.218.0: el avatar de quien la hizo (de la web si es piloto, si no de Discord).
+        avatar: urlHttps(f.avatar) && permitida(f.avatar) ? f.avatar : null,
+        piloto: Boolean(f.piloto),
+      }));
   } catch {
     return [];
   }

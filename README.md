@@ -35,11 +35,13 @@ Las novedades del launcher (arriba en Inicio) son Issues con la etiqueta `launch
 
 ## Cuenta del escuadrón
 
-La vista **Perfil** inicia sesión con la cuenta de banditsesp.com. Se hace en el navegador (OAuth con PKCE, sin ninguna clave en este repositorio): la web vuelve al launcher por `http://127.0.0.1` y el launcher guarda un token de ese PC, cifrado con la protección de datos de Windows. Cada piloto ve y quita sus PCs conectados en la web: Perfil › Configurar mi perfil › Cuenta.
+La vista **Perfil** inicia sesión con la cuenta de banditsesp.com. Se hace en el navegador (PKCE, sin ninguna clave en este repositorio y sin abrir ningún puerto en el PC): el launcher y la web enseñan el mismo código de 6 cifras, el piloto pulsa «Autorizar» y el launcher recoge el token preguntando a la web cada 2,5 s con el `state` y el `code_verifier` (como el «device flow» de OAuth, RFC 8628). El token de ese PC se guarda cifrado con la protección de datos de Windows. Cada piloto ve y quita sus PCs conectados en la web: Perfil › Configurar mi perfil › Cuenta.
 
 - Código: `src/core/cuenta.js` (flujo y API), `src/cuenta-ipc.js` (IPC), `src/interfaz/perfil.js` y `perfil.css` (vista).
-- API de la web: `/launcher/autorizar`, `/api/launcher/token`, `/api/launcher/perfil` (JSON con `version`), `/api/launcher/logout`.
+- API de la web: `/launcher/autorizar`, `/api/launcher/token`, `/api/launcher/perfil` (JSON con `version`), `/api/launcher/cualificaciones`, `/api/launcher/logout`.
 - Con la sesión iniciada se ven las skins, los mods y el servidor (`/api/launcher/hangar` y `/api/launcher/servidor`). Sin sesión, esas vistas quedan bloqueadas y no se descarga ni se borra nada: lo ya descargado se sigue poniendo al lanzar (`src/core/hangar.js`, `src/hangar-ipc.js`, `src/interfaz/hangar-web.js`).
+- Al pulsar «Lanzar DCS» avisa si no hay sesión o si falta algo obligatorio (skins, mods o programas), con opción de ir a instalarlo, lanzar igualmente o no volver a avisar (`avisoAntesDeLanzar` en `hangar-web.js`).
+- La vista **Cualificaciones** (`src/interfaz/cualificaciones.js`) enseña el programa de instrucción del piloto avión por avión (`/api/launcher/cualificaciones`): plan → programa (BCR, MCR) → bloque → cualificación, en escalera.
 - Para probar contra una web local: `LAUNCHER_WEB=http://127.0.0.1:8000 npm start` (solo sin empaquetar).
 
 ## Desarrollo

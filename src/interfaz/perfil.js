@@ -84,7 +84,11 @@ function pintarSinSesion(esperando = false) {
   caja.append(emblema, el('h2', null, 'Tu cuenta del escuadrón'));
 
   if (esperando) {
-    caja.append(el('p', null, 'Termina en el navegador: entra con tu cuenta y pulsa «Autorizar». El launcher te espera aquí.'));
+    caja.append(el('p', null, 'Termina en el navegador: entra con tu cuenta, comprueba que la web enseña este código y pulsa «Autorizar». El launcher te espera aquí.'));
+    // Llega por cuenta.alCodigo en cuanto se abre el navegador.
+    const codigo = el('div', 'pf-codigo');
+    codigo.append(el('span', null, 'Código'), el('strong', null, codigoSesion || '··· ···'));
+    caja.append(codigo);
     const fila = el('div', 'pf-entrar-botones');
     const cancelar = el('button', 'btn-contorno', 'Cancelar');
     cancelar.addEventListener('click', () => cuenta.cancelar());
@@ -105,9 +109,16 @@ function pintarSinSesion(esperando = false) {
 // Cada intento lleva su número: si se cancela uno para abrir otro, la respuesta
 // tardía del primero no debe pintar encima del segundo.
 let intentoSesion = 0;
+let codigoSesion = null;
+cuenta.alCodigo((codigo) => {
+  codigoSesion = codigo;
+  const caja = document.querySelector('.pf-codigo strong');
+  if (caja) caja.textContent = codigo;
+});
 
 async function iniciarSesion() {
   const intento = ++intentoSesion;
+  codigoSesion = null;
   pintarSinSesion(true);
   const r = await cuenta.iniciar();
   if (intento !== intentoSesion) return;
@@ -321,7 +332,7 @@ function abrirEvaluacion(e) {
       const fila = el('div', 'pf-rubrica-fila');
       const pista = el('div', 'pf-barra-pista');
       const relleno = el('div', 'pf-barra-relleno');
-      relleno.style.width = `${r.nota == null ? 0 : Math.max(4, Math.min(100, (r.nota / 5) * 100))}%`;
+      relleno.style.width = `${r.nota == null ? 0 : Math.max(4, Math.min(100, (r.nota / 4) * 100))}%`;
       pista.append(relleno);
       fila.append(el('span', 'pf-rubrica-aspecto', r.aspecto), pista, el('span', 'pf-barra-valor', r.nota == null ? '—' : String(r.nota)));
       lista.append(fila);

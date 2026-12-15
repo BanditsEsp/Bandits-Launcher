@@ -2,15 +2,21 @@
 //
 // Se inicia en el navegador, no en el launcher: este repositorio es público y no
 // puede guardar ninguna clave, así que se usa OAuth para apps de escritorio con
-// PKCE (RFC 8252 y RFC 7636), como hacen gh o gcloud:
+// PKCE (RFC 8252 y RFC 7636):
 //
-//   1. El launcher abre un servidor de un solo uso en 127.0.0.1 y abre en el
-//      navegador banditsesp.com/launcher/autorizar con la dirección de vuelta,
-//      un `state` y el sha256 de un secreto (`code_verifier`).
-//   2. El piloto entra en la web como siempre y autoriza a este PC.
-//   3. La web devuelve al navegador a 127.0.0.1 con un código de un solo uso.
-//   4. El launcher canjea el código, más el secreto, por un token propio de este
-//      PC y lo guarda cifrado con la protección de datos de Windows (safeStorage).
+//   1. El launcher abre en el navegador banditsesp.com/launcher/autorizar con un
+//      `state` y el sha256 de un secreto (`code_verifier`), y enseña un código de
+//      6 cifras sacado del `state` (codigoVerificacion).
+//   2. El piloto entra en la web como siempre, comprueba que la web enseña el
+//      mismo código y autoriza a este PC. El navegador se queda en la web
+//      («Listo, vuelve al launcher»).
+//   3. Mientras, el launcher pregunta a la web cada pocos segundos, con el `state`
+//      y el secreto, si ya ha contestado (como la autorización de dispositivos de
+//      RFC 8628). Al aceptar, la web le da un token propio de este PC, que se guarda
+//      cifrado con la protección de datos de Windows (safeStorage).
+//
+// Hasta la 1.8.1 la web devolvía el navegador a un servidor de un solo uso en
+// 127.0.0.1; ya no hace falta ninguno.
 //
 // El token no caduca: dura hasta «Cerrar sesión» o hasta que se quita el PC en
 // la web (Perfil › Configurar mi perfil › Cuenta). Con un 401 se borra y se
@@ -18,11 +24,11 @@
 
 const crypto = require('crypto');
 const fsp = require('fs/promises');
-const http = require('http');
 const os = require('os');
 const path = require('path');
 
-const ESPERA_NAVEGADOR_MS = 5 * 60 * 1000;
+const ESPERA_NAVEGADOR_MS = 10 * 60 * 1000;
+const INTERVALO_MS = 2500; // la web deja 60 peticiones por minuto
 
 const base64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
@@ -32,14 +38,14 @@ function crearPkce() {
   return { verifier, challenge };
 }
 
-// Lo que ve el piloto en el navegador al volver. Sin scripts ni recursos externos.
-function paginaVuelta(ok, texto) {
-  const color = ok ? '#4ade80' : '#f87171';
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Bandits Launcher</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f172e;color:#cbd5e1;font:16px "Segoe UI",sans-serif}
-div{max-width:440px;padding:32px 36px;border-radius:16px;border:1px solid rgba(96,165,250,.25);background:rgba(30,41,72,.8);text-align:center}
-h1{margin:0 0 10px;font-size:20px;letter-spacing:.08em;text-transform:uppercase;color:${color}}p{margin:0;line-height:1.5}</style></head>
-<body><div><h1>${ok ? 'Sesión iniciada' : 'No se ha iniciado sesión'}</h1><p>${texto}</p></div></body></html>`;
+/**
+ * Código de 6 cifras («123 456») que enseñan a la vez el launcher y la web, sacado
+ * del `state`. Si no coinciden, la página de autorización no la ha abierto este
+ * launcher. La web lo calcula igual (AuthorizeController::verificationCode).
+ */
+function codigoVerificacion(state) {
+  const n = parseInt(crypto.createHash('sha256').update(state).digest('hex').slice(0, 8), 16) % 1000000;
+  return String(n).padStart(6, '0').replace(/^(\d{3})/, '$1 ');
 }
 
 // Todas las URLs de imagen que trae el perfil: solo esas se pueden pedir.
@@ -73,12 +79,14 @@ class Cuenta {
    * @param {(url: string) => any} o.abrirNavegador
    * @param {(m: string) => void} [o.log]
    * @param {() => void} [o.alCambiar]  se llama al entrar o salir (refresca el hangar)
+   * @param {number} [o.intervaloMs]    cada cuánto se pregunta a la web al iniciar sesión
    */
-  constructor({ web, dirDatos, cifrado, abrirNavegador, log = () => {}, alCambiar = () => {} }) {
+  constructor({ web, dirDatos, cifrado, abrirNavegador, log = () => {}, alCambiar = () => {}, intervaloMs = INTERVALO_MS }) {
     this.web = web.replace(/\/$/, '');
     this.archivo = path.join(dirDatos, 'cuenta.bin');
     this.archivoPerfil = path.join(dirDatos, 'perfil-cache.json');
     this.archivoHangar = path.join(dirDatos, 'hangar-cache.json');
+    this.archivoCualificaciones = path.join(dirDatos, 'cualificaciones-cache.json');
     this.alCambiar = alCambiar;
     this.imagenes = new Set(); // URLs de imagen de la web que la interfaz puede pedir
     this.cifrado = cifrado;
@@ -86,7 +94,8 @@ class Cuenta {
     this.log = log;
     this.token = null;
     this.apodo = null;
-    this.espera = null; // inicio de sesión en curso
+    this.intervaloMs = intervaloMs;
+    this.espera = null; // inicio de sesión en curso: { cancelar, codigo }
   }
 
   async cargar() {
@@ -101,7 +110,7 @@ class Cuenta {
   }
 
   estado() {
-    return { conectado: Boolean(this.token), apodo: this.apodo, esperando: Boolean(this.espera) };
+    return { conectado: Boolean(this.token), apodo: this.apodo, esperando: Boolean(this.espera), codigo: this.espera?.codigo || null };
   }
 
   // Sin protección de datos (no debería pasar en Windows) no se guarda el token
@@ -133,42 +142,41 @@ class Cuenta {
     await fsp.rm(this.archivo, { force: true });
     await fsp.rm(this.archivoPerfil, { force: true });
     await fsp.rm(this.archivoHangar, { force: true });
+    await fsp.rm(this.archivoCualificaciones, { force: true });
     if (habia) this.alCambiar();
   }
 
-  /** Abre el navegador y espera a que el piloto autorice. Devuelve el estado nuevo. */
-  async iniciarSesion() {
+  /**
+   * Abre el navegador y espera a que el piloto autorice. Devuelve el estado nuevo.
+   * `alEsperar(codigo)` se llama en cuanto se sabe el código de verificación, para
+   * que la interfaz lo enseñe mientras tanto.
+   */
+  async iniciarSesion(alEsperar = () => {}) {
     this.cancelar();
     const { verifier, challenge } = crearPkce();
     const state = base64url(crypto.randomBytes(24));
-
-    const { servidor, puerto, codigo } = await this.esperarVuelta(state);
-    const espera = this.espera;
-    const redirectUri = `http://127.0.0.1:${puerto}/callback`;
+    const codigo = codigoVerificacion(state);
     const url = `${this.web}/launcher/autorizar?${new URLSearchParams({
-      redirect_uri: redirectUri,
       state,
       code_challenge: challenge,
       code_challenge_method: 'S256',
       nombre: os.hostname().slice(0, 60),
     })}`;
 
+    let cancelado = false;
+    let despertar = () => {};
+    const espera = { codigo, cancelar: () => { cancelado = true; despertar(); } };
+    this.espera = espera;
+
     try {
+      alEsperar(codigo);
       await this.abrirNavegador(url);
-      const code = await codigo;
-      const res = await fetch(`${this.web}/api/launcher/token`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ code, code_verifier: verifier, redirect_uri: redirectUri }),
-      });
-      if (!res.ok) throw new ErrorCuenta('La web no ha aceptado el inicio de sesión. Inténtalo otra vez.', 'rechazado');
-      const datos = await res.json();
+      const datos = await this.esperarRespuesta(state, verifier, () => cancelado, (fn) => { despertar = fn; });
       this.token = datos.token;
       this.apodo = datos.apodo || null;
       await this.guardar();
       this.alCambiar();
     } finally {
-      servidor.close();
       if (this.espera === espera) this.espera = null;
     }
     return this.estado();
@@ -179,38 +187,37 @@ class Cuenta {
     if (this.espera) this.espera.cancelar();
   }
 
-  // Servidor de un solo uso en 127.0.0.1 (nunca en todas las interfaces): recibe
-  // la vuelta del navegador y se cierra.
-  async esperarVuelta(state) {
-    let resolver;
-    let rechazar;
-    const codigo = new Promise((ok, mal) => { resolver = ok; rechazar = mal; });
-    codigo.catch(() => {}); // si se cancela antes de que alguien la espere
+  // Pregunta a la web cada pocos segundos si el piloto ya ha contestado. Un fallo de
+  // red suelto no corta la espera: se vuelve a preguntar.
+  async esperarRespuesta(state, verifier, cancelado, alDormir) {
+    const limite = Date.now() + ESPERA_NAVEGADOR_MS;
+    const cortado = () => new ErrorCuenta('Inicio de sesión cancelado.', 'cancelado');
+    for (;;) {
+      await new Promise((ok) => {
+        const t = setTimeout(ok, this.intervaloMs);
+        alDormir(() => { clearTimeout(t); ok(); });
+      });
+      if (cancelado()) throw cortado();
+      if (Date.now() > limite) throw new ErrorCuenta('Se ha agotado el tiempo para iniciar sesión.', 'tiempo');
 
-    const servidor = http.createServer((req, res) => {
-      const u = new URL(req.url, 'http://127.0.0.1');
-      if (u.pathname !== '/callback') { res.writeHead(404); return res.end(); }
-      const responder = (ok, texto) => {
-        res.writeHead(ok ? 200 : 400, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(paginaVuelta(ok, texto));
-      };
-      if (u.searchParams.get('state') !== state) {
-        return responder(false, 'Este enlace no es de este inicio de sesión. Vuelve al launcher y pulsa otra vez «Iniciar sesión».');
+      let res;
+      try {
+        res = await fetch(`${this.web}/api/launcher/token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ state, code_verifier: verifier }),
+        });
+      } catch {
+        continue; // sin conexión un momento
       }
-      if (u.searchParams.get('error') || !u.searchParams.get('code')) {
-        responder(false, 'Has cancelado. Puedes cerrar esta pestaña.');
-        return rechazar(new ErrorCuenta('Inicio de sesión cancelado.', 'cancelado'));
-      }
-      responder(true, 'Ya puedes cerrar esta pestaña y volver al launcher.');
-      resolver(u.searchParams.get('code'));
-    });
+      if (cancelado()) throw cortado();
+      if (res.ok) return res.json();
 
-    await new Promise((ok, mal) => { servidor.once('error', mal); servidor.listen(0, '127.0.0.1', ok); });
-    const temporizador = setTimeout(() => rechazar(new ErrorCuenta('Se ha agotado el tiempo para iniciar sesión.', 'tiempo')), ESPERA_NAVEGADOR_MS);
-    codigo.finally(() => clearTimeout(temporizador)).catch(() => {});
-    this.espera = { cancelar: () => rechazar(new ErrorCuenta('Inicio de sesión cancelado.', 'cancelado')) };
-
-    return { servidor, puerto: servidor.address().port, codigo };
+      const { error } = await res.json().catch(() => ({}));
+      if (error === 'authorization_pending' || res.status === 429 || res.status >= 500) continue;
+      if (error === 'access_denied') throw new ErrorCuenta('Has cancelado en la web: el launcher no ha entrado con tu cuenta.', 'cancelado');
+      throw new ErrorCuenta('La web no ha aceptado el inicio de sesión. Inténtalo otra vez.', 'rechazado');
+    }
   }
 
   async peticion(ruta, opciones = {}) {
@@ -242,6 +249,25 @@ class Cuenta {
       if (err instanceof ErrorCuenta && err.codigo === 'sin-sesion') throw err;
       try {
         return { ...JSON.parse(await fsp.readFile(this.archivoPerfil, 'utf8')), sinConexion: true };
+      } catch {
+        throw new ErrorCuenta('No se puede conectar con la web del escuadrón.', 'sin-conexion');
+      }
+    }
+  }
+
+  /**
+   * La escalera de cualificaciones del piloto, avión por avión (vista
+   * «Cualificaciones», web 3.218.0). Sin conexión, la última que se vio.
+   */
+  async cualificaciones() {
+    try {
+      const datos = await (await this.peticion('/api/launcher/cualificaciones')).json();
+      await fsp.writeFile(this.archivoCualificaciones, JSON.stringify(datos)).catch(() => {});
+      return datos;
+    } catch (err) {
+      if (err instanceof ErrorCuenta && err.codigo === 'sin-sesion') throw err;
+      try {
+        return { ...JSON.parse(await fsp.readFile(this.archivoCualificaciones, 'utf8')), sinConexion: true };
       } catch {
         throw new ErrorCuenta('No se puede conectar con la web del escuadrón.', 'sin-conexion');
       }
@@ -307,4 +333,4 @@ class Cuenta {
   }
 }
 
-module.exports = { Cuenta, ErrorCuenta, crearPkce, urlsDeImagenes };
+module.exports = { Cuenta, ErrorCuenta, codigoVerificacion, crearPkce, urlsDeImagenes };

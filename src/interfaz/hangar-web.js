@@ -85,85 +85,111 @@ function abrirDetalle(kicker, titulo, contenido) {
 $('dd-cerrar').addEventListener('click', () => $('dialogo-detalle').close());
 $('dialogo-detalle').addEventListener('click', (e) => { if (e.target.id === 'dialogo-detalle') e.target.close(); });
 
-function abrirFotos(m, inicio = 0) {
-  const fotos = m.imagenes;
-  let i = inicio;
-  const grande = el('img', 'hg-foto-grande');
-  grande.alt = m.nombre;
-  const contador = el('span', 'hg-foto-contador');
-  const tira = el('div', 'hg-foto-tira');
-  const mostrar = () => {
-    imagenHangar(grande, fotos[i]);
-    contador.textContent = `${i + 1} / ${fotos.length}`;
-    [...tira.children].forEach((t, j) => t.classList.toggle('activa', j === i));
-  };
-  const mover = (d) => { i = (i + d + fotos.length) % fotos.length; mostrar(); };
-  const visor = el('div', 'hg-visor');
-  visor.append(grande);
-  if (fotos.length > 1) {
-    const ant = el('button', 'btn-flecha hg-visor-ant');
-    ant.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
-    ant.title = 'Anterior';
-    ant.addEventListener('click', () => mover(-1));
-    const sig = el('button', 'btn-flecha hg-visor-sig');
-    sig.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
-    sig.title = 'Siguiente';
-    sig.addEventListener('click', () => mover(1));
-    visor.append(ant, sig, contador);
-    fotos.forEach((u, j) => {
-      const b = el('button', 'hg-foto-mini');
-      const img = el('img');
-      img.alt = '';
-      imagenHangar(img, u);
-      b.append(img);
-      b.addEventListener('click', () => { i = j; mostrar(); });
-      tira.append(b);
-    });
-  }
-  const teclas = (e) => {
-    if (e.key === 'ArrowLeft') mover(-1);
-    if (e.key === 'ArrowRight') mover(1);
-  };
-  document.addEventListener('keydown', teclas);
-  $('dialogo-detalle').addEventListener('close', () => document.removeEventListener('keydown', teclas), { once: true });
-  const pie = [m.escuadronNombre, m.avion].filter(Boolean).join(' · ');
-  abrirDetalle(pie || (m.categoria === 'skin' ? 'Skin' : 'Mod'), m.nombre, [visor, ...(fotos.length > 1 ? [tira] : [])]);
-  $('dialogo-detalle').classList.add('ancho');
-  $('dialogo-detalle').addEventListener('close', () => $('dialogo-detalle').classList.remove('ancho'), { once: true });
-  mostrar();
-}
-
 // ── Cada skin, mod o dependencia: fotos, etiqueta y versiones ───────────────
 
-// Skins en ficha, como en Admin › Hangar de la web: foto arriba con el estado encima, datos y, abajo, interruptor y botones.
+// Skins en ficha: la foto manda. Ocupa todo el ancho de la tarjeta, lleva encima el
+// nombre, el avión y el estado, y sus fotos se pasan DENTRO de la tarjeta (flechas y
+// puntos; sin ampliar). Debajo, toda la información y, al pie, interruptor y botones.
+const fotoSkin = new Map(); // id → foto que se estaba viendo (sobrevive a los repintados)
+
 function fichaSkin(m, fila) {
   const fotos = m.imagenes || [];
-  const foto = el(fotos.length ? 'button' : 'div', 'ficha-foto');
+  const foto = el('div', `ficha-foto${fotos.length ? '' : ' sin-fotos'}`);
+  const capa = el('img', 'ficha-img');
+  capa.alt = '';
   if (fotos.length) {
-    foto.title = fotos.length > 1 ? `Ver las ${fotos.length} fotos` : 'Ver la foto';
-    const img = el('img');
-    img.alt = '';
-    imagenHangar(img, fotos[0]);
-    foto.append(img);
-    if (fotos.length > 1) foto.append(el('span', 'hg-mini-n', `${fotos.length} fotos`));
-    foto.addEventListener('click', () => abrirFotos(m));
+    foto.append(capa);
   } else {
     const parche = el('img', 'ficha-parche');
     parche.src = parcheEscuadron(m.escuadronNombre || escuadronDe(m.nombre));
     parche.alt = '';
-    foto.append(parche);
+    foto.append(parche, el('span', 'ficha-sin-fotos', 'Sin fotos todavía'));
   }
-  const aviso = fila.querySelector('.etiqueta') || fila.querySelector('.insignia-nuevo');
-  if (aviso) foto.append(aviso);
-  fila.querySelector('.mod-nombre').parentElement.classList.add('ficha-info');
+  foto.append(el('div', 'ficha-velo'));
+
+  // Encima de la foto: estado (arriba a la izquierda), obligatoria (derecha) y el nombre abajo.
+  const arriba = el('div', 'ficha-arriba');
+  const aviso = fila.querySelector('.insignia-nuevo') || fila.querySelector('.mod-derecha .etiqueta');
+  if (aviso) arriba.append(aviso);
+  arriba.append(el('span', 'espaciador'));
+  arriba.append(el('span', `ficha-oblig ${m.obligatorio ? 'obligatorio' : 'opcional'}`, m.obligatorio ? 'Obligatoria' : 'Opcional'));
+  const titulo = el('div', 'ficha-titulo');
+  const nombre = fila.querySelector('.mod-nombre');
+  if (nombre) titulo.append(nombre);
+  if (m.avion) titulo.append(etiquetaAvion(m.avion));
+  foto.append(arriba, titulo);
+
+  if (fotos.length > 1) {
+    let i = Math.min(fotoSkin.get(m.id) || 0, fotos.length - 1);
+    const puntos = el('div', 'ficha-puntos');
+    const mostrar = () => {
+      fotoSkin.set(m.id, i);
+      capa.classList.remove('cambia');
+      void capa.offsetWidth;
+      capa.classList.add('cambia');
+      imagenHangar(capa, fotos[i]);
+      [...puntos.children].forEach((p, j) => p.classList.toggle('activo', j === i));
+    };
+    const mover = (d) => { i = (i + d + fotos.length) % fotos.length; mostrar(); };
+    for (const [clase, d, texto, ruta] of [['ant', -1, 'Foto anterior', 'M15 5l-7 7 7 7'], ['sig', 1, 'Foto siguiente', 'M9 5l7 7-7 7']]) {
+      const b = el('button', `ficha-flecha ${clase}`);
+      b.type = 'button';
+      b.title = texto;
+      b.setAttribute('aria-label', texto);
+      b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ruta}"/></svg>`;
+      b.addEventListener('click', () => mover(d));
+      foto.append(b);
+    }
+    fotos.forEach((_u, j) => {
+      const p = el('button', 'ficha-punto');
+      p.type = 'button';
+      p.title = `Foto ${j + 1} de ${fotos.length}`;
+      p.addEventListener('click', () => { i = j; mostrar(); });
+      puntos.append(p);
+    });
+    foto.append(puntos);
+    mostrar();
+  } else if (fotos.length) {
+    imagenHangar(capa, fotos[0]);
+  }
+
+  // Lo que estaba en la línea de detalle (avión · fecha · tamaño) sin repetir el avión.
+  const info = fila.querySelector('.mod-detalle')?.parentElement;
+  if (info) {
+    info.classList.add('ficha-info');
+    info.querySelector('.mod-detalle .avion')?.nextSibling?.remove(); // el « · » de detrás
+    info.querySelector('.mod-detalle .avion')?.remove();
+    // La etiqueta Obligatoria ya va en la foto.
+    info.querySelector('.hg-etiqueta.obligatorio, .hg-etiqueta.opcional')?.remove();
+    if (!info.querySelector('.hg-etiquetas')?.children.length) info.querySelector('.hg-etiquetas')?.remove();
+  }
   fila.classList.add('ficha');
   fila.prepend(foto);
 }
 
+// Los escuadrones con pocas skins se ponen uno al lado del otro: cada grupo ocupa
+// tantas columnas como skins tiene (sin pasar del ancho), en el orden de la web.
+const ANCHO_FICHA = 320;
+const HUECO_FICHA = 14;
+
+function colocarGruposSkins() {
+  const lista = $('lista-skins');
+  if (!lista || !lista.classList.contains('skins-flujo')) return;
+  const ancho = lista.clientWidth - 8;
+  const columnas = Math.max(1, Math.floor((ancho + HUECO_FICHA) / (ANCHO_FICHA + HUECO_FICHA)));
+  lista.style.setProperty('--columnas', columnas);
+  for (const g of lista.querySelectorAll(':scope > .grupo-avion')) {
+    const n = Math.min(Number(g.dataset.n) || 1, columnas);
+    g.style.gridColumn = `span ${n}`;
+    g.style.setProperty('--n', n);
+  }
+}
+new ResizeObserver(() => colocarGruposSkins()).observe($('lista-skins'));
+
 // Tarjetas abiertas: sobreviven a los repintados de la lista.
 const expandidas = new Set();
 
-// Galería dentro de la tarjeta: foto grande, flechas y miniaturas. Pulsar la foto la abre a pantalla completa.
+// Galería dentro de la tarjeta: foto grande, flechas y miniaturas (sin ampliar: todo se ve en la tarjeta).
 function galeria(m) {
   const fotos = m.imagenes;
   let i = 0;
@@ -173,11 +199,9 @@ function galeria(m) {
   const grande = el('img', 'hg-escenario-foto');
   fondo.alt = '';
   grande.alt = m.nombre;
-  const ampliar = el('button', 'hg-ampliar');
-  ampliar.title = 'Ver a pantalla completa';
-  ampliar.append(grande);
-  ampliar.addEventListener('click', () => abrirFotos(m, i));
-  escenario.append(fondo, ampliar);
+  const marco = el('div', 'hg-ampliar');
+  marco.append(grande);
+  escenario.append(fondo, marco);
   const tira = el('div', 'hg-galeria-tira');
   const mostrar = () => {
     imagenHangar(grande, fotos[i]);
@@ -310,9 +334,12 @@ function panelBloqueo(que) {
     skins: 'Inicia sesión para ver las skins',
     mods: 'Inicia sesión para ver los mods',
     servidor: 'Inicia sesión para ver el servidor',
+    cualificaciones: 'Inicia sesión para ver tus cualificaciones',
   };
   caja.append(icono, el('div', 'kicker', 'Solo para pilotos del escuadrón'), el('h2', null, titulos[que]));
-  caja.append(el('p', null, 'Las skins, los mods y los datos para entrar al servidor son del escuadrón. Entra con tu cuenta de banditsesp.com y aparecerán aquí.'));
+  caja.append(el('p', null, que === 'cualificaciones'
+    ? 'Tu escalera del programa de instrucción, avión por avión, sale de tu cuenta de banditsesp.com. Entra y aparecerá aquí.'
+    : 'Las skins, los mods y los datos para entrar al servidor son del escuadrón. Entra con tu cuenta de banditsesp.com y aparecerán aquí.'));
   const b = el('button', 'btn-primario', 'Iniciar sesión');
   b.addEventListener('click', entrar);
   caja.append(b, el('p', 'nota', 'Lo que ya tienes descargado se sigue poniendo al lanzar DCS.'));
@@ -356,10 +383,14 @@ function pintarSaludo() {
   if (!conSesion()) {
     const t = el('div', 'saludo-texto');
     t.append(el('span', 'kicker', 'Bienvenido al hangar, piloto'), letras('Identifícate'));
-    t.append(el('p', 'saludo-invita', 'Inicia sesión con tu cuenta de banditsesp.com para ver las skins, los mods y el servidor del escuadrón.'));
+    t.append(el('p', 'saludo-invita', 'Sin iniciar sesión el launcher no sabe quién eres: no te llegan las skins, los mods ni los datos del servidor del escuadrón.'));
+    const ventajas = el('ul', 'saludo-ventajas');
+    for (const texto of ['Skins y mods del escuadrón, siempre al día', 'Aviso de lo obligatorio antes de volar', 'Dirección y contraseña del servidor', 'Tu ficha, condecoraciones y cualificaciones']) {
+      ventajas.append(el('li', null, texto));
+    }
     const b = el('button', 'btn-primario saludo-entrar', 'Iniciar sesión');
     b.addEventListener('click', entrar);
-    t.append(b);
+    t.append(ventajas, b);
     s.append(t);
     return;
   }
@@ -604,7 +635,7 @@ function pintarVistaServidor(s) {
   if (s.notas) con.append(el('p', 'sv-notas', s.notas));
   const lanzar = el('button', 'btn-primario sv-lanzar', estado.dcsAbierto ? 'DCS en marcha' : 'Lanzar DCS');
   lanzar.disabled = ocupado || estado.dcsAbierto;
-  lanzar.addEventListener('click', () => accion(() => launcher.lanzar(), 'Preparando mods…'));
+  lanzar.addEventListener('click', lanzarDcs);
   con.append(lanzar);
   rejilla.append(con);
 
@@ -666,6 +697,133 @@ function pintarCuentaAjustes() {
   c.append(avatar, texto, botones);
 }
 
+// ── Antes de lanzar DCS ─────────────────────────────────────────────────────
+
+const AVISO_SESION = 'aviso-lanzar-sin-sesion';
+const AVISO_OBLIGATORIAS = 'aviso-lanzar-obligatorias'; // las que faltaban cuando dijo «no volver a mostrar»
+
+// Lo obligatorio que no va a estar en DCS: skins y mods sin activar, y dependencias
+// (SRS…) que no están instaladas en Windows.
+function obligatoriasQueFaltan() {
+  return (estado.mods || []).filter((m) => m.obligatorio && (m.categoria === 'dependencia'
+    ? !m.versionPc
+    : !m.seleccionado && !m.externo && !m.propio));
+}
+
+function leerAviso(clave) {
+  try { return JSON.parse(localStorage.getItem(clave) || 'null'); } catch { return null; }
+}
+
+/**
+ * Si hace falta, avisa antes de lanzar. Devuelve true si hay que lanzar.
+ * «No volver a mostrar»: sin sesión, para siempre; con lo obligatorio, hasta que
+ * falte algo distinto de lo que faltaba (una skin obligatoria nueva vuelve a avisar).
+ */
+function avisoAntesDeLanzar() {
+  if (estado.dcsAbierto) return Promise.resolve(true);
+  if (!conSesion()) {
+    if (leerAviso(AVISO_SESION)) return Promise.resolve(true);
+    return dialogoLanzar({
+      titulo: 'No has iniciado sesión',
+      texto: 'Sin sesión no se descargan ni se ponen al día las skins y los mods del escuadrón, ni se comprueba lo obligatorio. En el servidor puedes ver aviones sin su pintura o que te falte algo para volar con el resto.',
+      botones: [['Iniciar sesión', 'entrar', 'btn-primario']],
+      guardar: () => localStorage.setItem(AVISO_SESION, 'true'),
+    });
+  }
+  if (!estado.hangarListo) return Promise.resolve(true);
+  const faltan = obligatoriasQueFaltan();
+  const ids = faltan.map((m) => m.id).sort();
+  const vistas = leerAviso(AVISO_OBLIGATORIAS) || [];
+  if (!faltan.length || ids.every((id) => vistas.includes(id))) return Promise.resolve(true);
+  const skins = faltan.filter((m) => m.categoria === 'skin');
+  const resto = faltan.filter((m) => m.categoria !== 'skin');
+  const botones = [];
+  if (skins.length) botones.push([`Ir a Skins (${skins.length})`, 'skins', 'btn-primario']);
+  if (resto.length) botones.push([`Ir a Mods (${resto.length})`, 'mods', skins.length ? 'btn-contorno' : 'btn-primario']);
+  return dialogoLanzar({
+    titulo: faltan.length === 1 ? 'Te falta 1 cosa obligatoria' : `Te faltan ${faltan.length} cosas obligatorias`,
+    texto: 'El escuadrón vuela con esto. Puedes instalarlo ahora o lanzar DCS igualmente.',
+    lista: faltan,
+    botones,
+    textoNoMostrar: 'No volver a avisar de estas',
+    guardar: () => localStorage.setItem(AVISO_OBLIGATORIAS, JSON.stringify([...new Set([...vistas, ...ids])])),
+  });
+}
+
+function dialogoLanzar({ titulo, texto, lista = [], botones, guardar, textoNoMostrar = 'No volver a mostrar este aviso' }) {
+  const d = $('dialogo-lanzar');
+  $('dl-titulo').textContent = titulo;
+  $('dl-texto').textContent = texto;
+  $('dl-no-mostrar').checked = false;
+  $('dl-no-mostrar-texto').textContent = textoNoMostrar;
+  const ul = $('dl-lista');
+  ul.replaceChildren(...lista.map((m) => {
+    const li = el('li', `dl-item cat-${m.categoria}`);
+    const tipo = { skin: 'Skin', mod: 'Mod', dependencia: 'Programa' }[m.categoria] || 'Mod';
+    const t = el('div', 'dl-item-texto');
+    t.append(el('strong', null, m.nombre), el('span', null, [tipo, m.avion, m.escuadronNombre].filter(Boolean).join(' · ')));
+    li.append(iconoAvion(m.avion) || el('span', 'dl-item-punto'), t, el('span', 'dl-item-estado', m.categoria === 'dependencia' ? 'No instalado' : 'Sin activar'));
+    return li;
+  }));
+  ul.classList.toggle('oculto-total', !lista.length);
+
+  const fila = $('dl-botones');
+  fila.replaceChildren();
+  return new Promise((resolve) => {
+    const cerrar = (valor, accionTras) => {
+      if ($('dl-no-mostrar').checked) guardar();
+      d.close();
+      resolve(valor);
+      accionTras?.();
+    };
+    const cancelar = el('button', 'btn-texto', 'Cancelar');
+    cancelar.addEventListener('click', () => cerrar(false));
+    fila.append(cancelar, el('span', 'espaciador'));
+    const igual = el('button', 'btn-contorno', 'Lanzar igualmente');
+    igual.addEventListener('click', () => cerrar(true));
+    fila.append(igual);
+    for (const [texto, destino, clase] of botones) {
+      const b = el('button', clase, texto);
+      b.addEventListener('click', () => cerrar(false, () => (destino === 'entrar' ? entrar() : irA(destino))));
+      fila.append(b);
+    }
+    d.addEventListener('cancel', () => resolve(false), { once: true });
+    d.showModal();
+    fila.lastChild.focus();
+  });
+}
+
+// ── Inicio: quién hizo la foto del fondo ────────────────────────────────────
+
+let creditoActual = '';
+let avatarCredito = null;
+
+function pintarCreditoFoto(f) {
+  const c = $('credito-foto');
+  const firma = JSON.stringify([f.autor, f.avatar]);
+  if (firma === creditoActual) return;
+  creditoActual = firma;
+  c.className = 'credito-foto';
+  c.replaceChildren();
+  if (!f.autor) return;
+  const avatar = el('img', 'cf-avatar');
+  avatar.alt = '';
+  avatar.src = 'emblema.png';
+  if (f.avatar) {
+    launcher.recurso(f.avatar).then((datos) => {
+      if (creditoActual !== firma) return;
+      if (avatarCredito) URL.revokeObjectURL(avatarCredito);
+      avatarCredito = URL.createObjectURL(new Blob([datos]));
+      avatar.src = avatarCredito;
+    }).catch(() => {});
+  }
+  const t = el('div', 'cf-texto');
+  t.append(el('span', 'cf-kicker', f.piloto ? 'Captura de un piloto del escuadrón' : 'Captura de la comunidad'), el('strong', null, f.autor));
+  c.append(avatar, t);
+  void c.offsetWidth;
+  c.classList.add('visible');
+}
+
 // ── Todo junto, cada vez que app.js repinta ─────────────────────────────────
 
 let sesionAnterior = null;
@@ -674,12 +832,19 @@ function pintarHangarWeb() {
   pintarBloqueo();
   pintarSaludo();
   pintarCuentaAjustes();
+  // Sin sesión: el botón de Perfil llama la atención y el de lanzar lo recuerda.
+  $('rail-perfil').classList.toggle('pide-sesion', !conSesion());
+  if (!conSesion() && !estado.dcsAbierto) {
+    $('btn-lanzar-sub').textContent = 'Sin sesión iniciada';
+  }
+  $('btn-lanzar').classList.toggle('sin-sesion', !conSesion() && !estado.dcsAbierto);
   // Al entrar o salir: las operaciones (para saber si está apuntado) y el servidor.
   if (sesionAnterior !== conSesion()) {
     const habia = sesionAnterior !== null;
     sesionAnterior = conSesion();
     if (habia) cargarOperaciones();
     if (vistaActual === 'servidor') cargarServidor();
+    if (habia && typeof reiniciarCualificaciones === 'function') reiniciarCualificaciones();
   }
 }
 
