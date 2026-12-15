@@ -45,6 +45,14 @@ Al abrirlo, el launcher se actualiza solo a la última versión. Para cambiar es
 
 Issues con la etiqueta `noticia` (abajo) o `launcher` (arriba).
 
+## Cuenta del escuadrón
+
+La vista **Perfil** inicia sesión con la cuenta de banditsesp.com. Se hace en el navegador (OAuth con PKCE, sin ninguna clave en este repositorio): la web vuelve al launcher por `http://127.0.0.1` y el launcher guarda un token de ese PC, cifrado con la protección de datos de Windows. Cada piloto ve y quita sus PCs conectados en la web: Perfil › Configurar mi perfil › Cuenta.
+
+- Código: `src/core/cuenta.js` (flujo y API), `src/cuenta-ipc.js` (IPC), `src/interfaz/perfil.js` y `perfil.css` (vista).
+- API de la web: `/launcher/autorizar`, `/api/launcher/token`, `/api/launcher/perfil` (JSON con `version`), `/api/launcher/logout`.
+- Para probar contra una web local: `LAUNCHER_WEB=http://127.0.0.1:8000 npm start` (solo sin empaquetar).
+
 ## Desarrollo
 
 ```

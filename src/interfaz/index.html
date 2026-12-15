@@ -6,6 +6,7 @@
   <title>Bandits Squad</title>
   <link rel="stylesheet" href="tema.css">
   <link rel="stylesheet" href="estilos.css">
+  <link rel="stylesheet" href="perfil.css">
 </head>
 <body>
   <div class="fondo" aria-hidden="true">
@@ -47,6 +48,11 @@
       </button>
     </nav>
     <nav class="rail-grupo rail-abajo">
+      <button class="rail-btn" data-vista="perfil" id="rail-perfil" title="Tu perfil del escuadrón">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <img id="rail-perfil-avatar" class="rail-avatar oculto-total" alt="">
+        <span>Perfil</span>
+      </button>
       <button class="rail-btn" id="rail-recargar" title="Buscar actualizaciones del launcher y novedades de skins, mods y noticias">
         <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
         <span>Actualizar</span>
@@ -226,6 +232,21 @@
     </form>
   </main>
 
+  <main id="vista-perfil" class="vista vista-lista">
+    <header class="vista-cabecera">
+      <div>
+        <div class="kicker">Cuenta del escuadrón</div>
+        <h1 id="pf-titulo">Perfil</h1>
+      </div>
+      <div class="vista-acciones">
+        <button id="pf-web" class="btn-contorno oculto-total">Ver en la web</button>
+        <button id="pf-refrescar" class="btn-contorno oculto-total">Actualizar</button>
+        <button id="pf-cerrar" class="btn-contorno oculto-total">Cerrar sesión</button>
+      </div>
+    </header>
+    <div id="pf-contenido" class="perfil"></div>
+  </main>
+
   <dialog id="dialogo-noticias" class="dialogo">
     <div class="dialogo-cabecera">
       <div>
@@ -262,5 +283,6 @@
   <script src="escuadrones.js"></script>
   <script src="app.js"></script>
   <script src="graficos.js"></script>
+  <script src="perfil.js"></script>
 </body>
 </html>

@@ -30,4 +30,13 @@ contextBridge.exposeInMainWorld('launcher', {
   ventana: (accion) => ipcRenderer.send('ventana', accion),
   alMaximizar: (fn) => ipcRenderer.on('ventana-max', (_e, v) => fn(v)),
   alEstado: (fn) => ipcRenderer.on('estado', (_e, d) => fn(d)),
+  cuenta: {
+    estado: () => ipcRenderer.invoke('cuenta-estado'),
+    iniciar: () => ipcRenderer.invoke('cuenta-iniciar'),
+    cancelar: () => ipcRenderer.invoke('cuenta-cancelar'),
+    cerrar: () => ipcRenderer.invoke('cuenta-cerrar'),
+    perfil: () => ipcRenderer.invoke('cuenta-perfil'),
+    imagen: (url) => ipcRenderer.invoke('cuenta-imagen', url),
+    abrirWeb: (url) => ipcRenderer.invoke('cuenta-abrir-web', url),
+  },
 });

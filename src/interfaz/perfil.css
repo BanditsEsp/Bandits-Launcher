@@ -1,0 +1,114 @@
+/* Vista «Perfil» (perfil.js). Mismas variables que el resto del launcher (tema.css). */
+
+.rail-avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid var(--borde-fuerte); }
+.rail-btn.activo .rail-avatar { border-color: var(--acento); box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.25); }
+
+.pf-img-oculta { visibility: hidden; }
+
+.perfil { overflow-y: auto; min-height: 0; padding-right: 8px; display: flex; flex-direction: column; gap: 16px; }
+.perfil::-webkit-scrollbar { width: 6px; }
+.perfil::-webkit-scrollbar-thumb { background: var(--borde-fuerte); border-radius: 3px; }
+
+/* ── Sin sesión ─────────────────────────────────────────────────────────── */
+.pf-entrar {
+  margin: auto; max-width: 460px; padding: 34px 38px; text-align: center; border-radius: var(--radio);
+  background: var(--panel); border: 1px solid var(--borde); display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.pf-entrar-emblema { width: 68px; height: 68px; border-radius: 50%; }
+.pf-entrar h2 { font-size: 16px; letter-spacing: 0.06em; }
+.pf-entrar p { margin: 0; line-height: 1.55; color: var(--texto); }
+.pf-entrar .btn-primario { margin-top: 6px; padding: 12px 30px; }
+.pf-entrar-botones { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin-top: 6px; }
+.pf-esperando { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--borde-fuerte); border-top-color: var(--acento); animation: pf-girar 0.9s linear infinite; }
+@keyframes pf-girar { to { transform: rotate(360deg); } }
+
+/* ── Ficha ──────────────────────────────────────────────────────────────── */
+.pf-ficha { display: flex; align-items: center; gap: 20px; padding: 20px 22px; border-radius: var(--radio); background: var(--panel); border: 1px solid var(--borde); }
+.pf-avatar { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; flex: none; border: 2px solid var(--borde-fuerte); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.pf-ficha-datos { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pf-apodo { font-family: var(--fuente-titulos); font-size: 22px; letter-spacing: 0.06em; color: var(--texto-fuerte); text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-nombre { color: var(--texto-suave); font-size: 13.5px; }
+.pf-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pf-chip { font-size: 11px; padding: 3px 10px; border-radius: 99px; background: rgba(8, 13, 28, 0.7); border: 1px solid var(--borde); color: var(--texto-suave); letter-spacing: 0.06em; }
+.pf-chip.situacion-active { color: var(--ok); border-color: rgba(74, 222, 128, 0.35); }
+.pf-chip.situacion-reserve { color: var(--aviso); border-color: rgba(251, 191, 36, 0.35); }
+.pf-chip.situacion-inactive { color: var(--error); border-color: rgba(248, 113, 113, 0.35); }
+.pf-chip.mando { color: var(--acento-claro); border-color: var(--borde-fuerte); }
+
+.pf-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.pf-cifra { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--borde); border-left: 3px solid var(--borde-fuerte); min-width: 0; }
+.pf-cifra-icono { width: 44px; height: 30px; object-fit: contain; flex: none; }
+.pf-cifra-texto { display: flex; flex-direction: column; min-width: 0; }
+.pf-cifra-etiqueta { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--texto-suave); }
+.pf-cifra-valor { font-family: var(--fuente-titulos); font-size: 15px; color: var(--texto-fuerte); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-cifra.es-texto .pf-cifra-valor { font-family: var(--fuente); font-size: 18px; font-weight: 500; letter-spacing: 0.02em; margin-top: 1px; }
+.pf-cifra-nota { font-size: 11.5px; color: var(--acento-claro); margin-top: 2px; }
+
+/* ── Secciones ──────────────────────────────────────────────────────────── */
+.pf-columnas { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pf-columna { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pf-seccion { padding: 16px 18px; border-radius: var(--radio); background: var(--panel); border: 1px solid var(--borde); }
+.pf-seccion-cab { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--borde); }
+.pf-seccion-cab h2 { font-size: 12.5px; letter-spacing: 0.1em; }
+.pf-contador { margin-left: auto; font-size: 11px; color: var(--texto-suave); letter-spacing: 0.08em; text-transform: uppercase; }
+.pf-vacio { margin: 4px 0; color: var(--texto-suave); font-size: 13px; }
+.pf-aviso { margin: 0 0 10px; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.08); color: var(--aviso); font-size: 12.5px; }
+
+.pf-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pf-kpi { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 10px; background: rgba(8, 13, 28, 0.45); border: 1px solid var(--borde); }
+.pf-kpi-valor { font-family: var(--fuente-titulos); font-size: 14px; color: var(--texto-fuerte); }
+.pf-kpi-etiqueta { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--texto-suave); margin-top: 3px; }
+
+.pf-barras { display: flex; flex-direction: column; gap: 7px; margin-top: 14px; }
+.pf-barra { display: grid; grid-template-columns: minmax(0, 170px) 1fr auto; align-items: center; gap: 10px; font-size: 12.5px; }
+.pf-barra-nombre { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--texto-fuerte); }
+.pf-barra-nombre span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-barra-icono { width: 30px; height: 20px; object-fit: contain; flex: none; }
+.pf-barra-pista { height: 6px; border-radius: 3px; background: rgba(8, 13, 28, 0.6); overflow: hidden; }
+.pf-barra-relleno { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--acento-oscuro), var(--acento)); }
+.pf-barra-valor { color: var(--acento-claro); font-variant-numeric: tabular-nums; }
+
+.pf-areas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.pf-area { font-size: 11.5px; padding: 3px 10px; border-radius: 99px; color: var(--texto-fuerte); border: 1px solid var(--color-area); background: rgba(8, 13, 28, 0.6); }
+
+.pf-mision { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px; }
+.pf-mision + .pf-mision { border-top: 1px solid var(--borde); border-radius: 0 0 10px 10px; }
+.pf-mision-icono { width: 40px; height: 26px; object-fit: contain; }
+.pf-mision-texto { display: flex; flex-direction: column; min-width: 0; }
+.pf-mision-titulo { color: var(--texto-fuerte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-mision-detalle { font-size: 11.5px; color: var(--texto-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-mision-fecha { font-size: 11px; color: var(--acento); letter-spacing: 0.08em; }
+.pf-enlace { cursor: pointer; transition: background 0.15s; }
+.pf-enlace:hover { background: var(--acento-suave); }
+
+.pf-actividad { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pf-evento { position: relative; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 10px; padding: 7px 0; align-items: start; }
+.pf-evento:not(:last-child)::after { content: ""; position: absolute; left: 6px; top: 22px; bottom: -6px; width: 1px; background: var(--borde); }
+.pf-evento-punto { width: 9px; height: 9px; margin: 5px 0 0 2px; border-radius: 50%; background: var(--acento); box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.15); }
+.tipo-good .pf-evento-punto { background: var(--ok); }
+.tipo-bad .pf-evento-punto { background: var(--error); }
+.tipo-warn .pf-evento-punto, .tipo-medal .pf-evento-punto { background: var(--aviso); }
+.tipo-join .pf-evento-punto { background: var(--acento-claro); }
+.pf-evento-texto { display: flex; flex-direction: column; min-width: 0; }
+.pf-evento-titulo { color: var(--texto-fuerte); font-size: 13px; line-height: 1.4; }
+.pf-evento-detalle { font-size: 11.5px; color: var(--texto-suave); }
+.pf-evento-fecha { font-size: 11px; color: var(--texto-suave); white-space: nowrap; padding-top: 2px; }
+
+.pf-grupo { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--acento); margin: 10px 0 8px; }
+.pf-grupo:first-of-type { margin-top: 0; }
+.pf-medallas { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+.pf-medalla { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.pf-medalla-img { width: 56px; height: 56px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5)); }
+.pf-medalla-nombre { font-size: 10.5px; line-height: 1.3; color: var(--texto); }
+.pf-medalla.bloqueada { opacity: 0.4; }
+.pf-medalla.bloqueada .pf-medalla-img { filter: grayscale(1); }
+
+.pf-modulos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pf-modulo { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: rgba(8, 13, 28, 0.45); border: 1px solid var(--borde); min-width: 0; font-size: 12.5px; color: var(--texto-fuerte); }
+.pf-modulo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-modulo-icono { width: 22px; height: 22px; object-fit: contain; flex: none; }
+
+@media (max-width: 1100px) {
+  .pf-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-columnas { grid-template-columns: 1fr; }
+}
