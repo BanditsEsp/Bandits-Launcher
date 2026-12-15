@@ -153,28 +153,6 @@
       }
     },
     {
-      "id": "bheltra-vii-454-1",
-      "nombre": "BHELTRA VII 454 1",
-      "tipo": "livery",
-      "avion": "CH-47F Chinook",
-      "avionCarpeta": "CH-47F",
-      "cfgAvion": "null",
-      "destino": ".",
-      "version": "2026.12.14.1922",
-      "actualizado": "2026-12-14T19:22:37Z",
-      "subido": "2026-12-15T17:12:46Z",
-      "origen": "BHELTRA.VII.454.1.zip",
-      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/bheltra-vii-454-1.zip",
-      "sha256": "f280e6b420e98a8d1255262dd4dbeee7f41fb7d19387906b8a3ddfdb451c10f6",
-      "tamano": 76949071,
-      "descripcion": "",
-      "obligatorio": false,
-      "muestra": {
-        "ruta": "Liveries/CH-47F/BHELTRA VII 454 1/Pilot_CH47_Body_Normal.dds",
-        "tamano": 22369776
-      }
-    },
-    {
       "id": "civil-aircraft-mod",
       "nombre": "Civil Aircraft Mod",
       "tipo": "mod",
