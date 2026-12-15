@@ -15,7 +15,11 @@
       "sha256": "4f4e8493849837e13c666cac97fbace3f3781aa3ffcdad9b78cbc9fe19b150fb",
       "tamano": 50808395,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/AH-64D_BLK_II/2nd batallion AC Nomads/AH-64D_bottom_1_Nomads_RoughMet.dds",
+        "tamano": 22369776
+      }
     },
     {
       "id": "476rangetargets",
@@ -32,7 +36,11 @@
       "sha256": "516955ae3b4e405d468e444645736c2ef933f77f4ea722e6d8df0c177b9d015f",
       "tamano": 45154539,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Mods/tech/476 vFG - Range Targets/Textures/Range_Target.zip",
+        "tamano": 41232003
+      }
     },
     {
       "id": "ah-6l-little-bird",
@@ -48,7 +56,11 @@
       "sha256": "bb7e8c957d15564086848aea4b8f9b79f2302dcf8185380dce1eb0eeab19cbe4",
       "tamano": 484295329,
       "descripcion": "Mod de NettoZer0",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "AH-6L/Cockpit/Textures/AH6L_CockpitTextures/AH6L_CPT_1.dds",
+        "tamano": 22369796
+      }
     },
     {
       "id": "bhelma-x-290",
@@ -65,7 +77,11 @@
       "sha256": "e12b0b2db5020918402a41635a019366f49a3e7f3c79d3782dddc2202f0c1f89",
       "tamano": 44920328,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/UH-1H/BHELMA X 290/pilot_uh1_head.dds",
+        "tamano": 22369776
+      }
     },
     {
       "id": "bhelma-x-292",
@@ -82,7 +98,11 @@
       "sha256": "0cd3601dcdef6eebcd5b376eb28d52f2f357b2160bb03b787e9566992b16f18b",
       "tamano": 44900073,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/UH-1H/BHELMA X 292/pilot_uh1_head.dds",
+        "tamano": 22369776
+      }
     },
     {
       "id": "bheltra-vii-450",
@@ -99,7 +119,11 @@
       "sha256": "58de7295b4d3e5c704a708bd0c33f55cfe6fe5fbdf4231011db1945e09020c86",
       "tamano": 77411677,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/CH-47F/BHELTRA VII 450/Pilot_CH47_Body_Normal.dds",
+        "tamano": 22369776
+      }
     },
     {
       "id": "bheltra-vii-454",
@@ -116,7 +140,11 @@
       "sha256": "2ecc4ba901f714b48532ca880da5cdb5b68c663a8128c8667d2ab538a4ef75db",
       "tamano": 76948991,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/CH-47F/BHELTRA VII 454/Pilot_CH47_Body_Normal.dds",
+        "tamano": 22369776
+      }
     },
     {
       "id": "bheltra-vii-454-1",
@@ -133,7 +161,11 @@
       "sha256": "f280e6b420e98a8d1255262dd4dbeee7f41fb7d19387906b8a3ddfdb451c10f6",
       "tamano": 76949071,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/CH-47F/BHELTRA VII 454 1/Pilot_CH47_Body_Normal.dds",
+        "tamano": 22369776
+      }
     },
     {
       "id": "civil-aircraft-mod",
@@ -150,7 +182,11 @@
       "sha256": "eb652c4654e4c6f9337b1ea4fd25ba4dd27153e429103ca9ee593b0ed6aad857",
       "tamano": 892574226,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Mods/tech/Civil Aircraft Mod/Textures/CAM_Object.zip",
+        "tamano": 129585320
+      }
     },
     {
       "id": "desde-mi-cabina-simulation",
@@ -166,7 +202,11 @@
       "sha256": "6815f4bc7ec99d5e18c33860279f316f5d4bbc8d1e52c11185e9911fa11eda30",
       "tamano": 1915651003,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Mods/tech/desdemicabina-simulation/Shapes/L61/L61.EDM",
+        "tamano": 136787881
+      }
     },
     {
       "id": "f-16c-bandits-low-vis",
@@ -183,7 +223,11 @@
       "sha256": "ca8dd9f15923a0b0d391fe7fe761d2f5e11b7831444392a28f6862dad43e6dc7",
       "tamano": 258022120,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/F-16C_50/F-16C BANDITS LOW VIS/F16_bl50_Kil.dds",
+        "tamano": 67108992
+      }
     },
     {
       "id": "samsitesassetpack",
@@ -200,7 +244,11 @@
       "sha256": "2ddee6635a297ad655b156974365d1a6a1bf0e37ad978d35938186e20d1485a0",
       "tamano": 497053498,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Mods/tech/2SAP/Shapes/ERO_55Zh6U_Nebo_U_D.edm",
+        "tamano": 20419972
+      }
     },
     {
       "id": "spain-161th-c-16-72-qh-high-vis",
@@ -217,7 +265,11 @@
       "sha256": "86013d71dbbb5000ce52cd96024123c6f02e7aaefef59fb7149c0c8a0e236998",
       "tamano": 87551322,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/FA-18C_hornet/Spain 161th c 16-72 QH HIGH VIS/F18C_1_DIFF.dds",
+        "tamano": 67108992
+      }
     },
     {
       "id": "spain-161th-c-16-95-quebrantahuesos",
@@ -234,7 +286,11 @@
       "sha256": "264cfc361afe2bed01f8b7d75a337ae6d70d4c465a44cbc6310068b275b7540a",
       "tamano": 82860605,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/FA-18C_hornet/Spain 161th c 16-95 Quebrantahuesos/F18C_1_DIFF.dds",
+        "tamano": 67108992
+      }
     },
     {
       "id": "usaf-41st-tms-iron-titans",
@@ -251,7 +307,11 @@
       "sha256": "6d5ae125e53e2c2b2ee8212b6e402b5e5c0275610d9b09285be87d5535c0ac34",
       "tamano": 43278541,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/C-130J-30/USAF 41st TMS, Iron Titans/C-130J_ext_01.dds",
+        "tamano": 67108992
+      }
     },
     {
       "id": "vfa-88-angry-badgers-cag",
@@ -268,7 +328,11 @@
       "sha256": "8c3802cf9e27e7fd163fea596ef61cd877ef5a22858bb7f945d26ee469b0fc38",
       "tamano": 88797533,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/FA-18C_hornet/VFA-88 Angry Badgers CAG/F18C_1_DIFF_VFA143_PukinDogs_Line_Alt.dds",
+        "tamano": 67108992
+      }
     },
     {
       "id": "vfa-88-angry-badgers-low-vis",
@@ -285,7 +349,11 @@
       "sha256": "0d239027e125690ccef90f90b37382081878d9a18a38f9d8eeb5cd72672def7e",
       "tamano": 88385729,
       "descripcion": "",
-      "obligatorio": false
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/FA-18C_hornet/VFA-88 Angry Badgers Low Vis/F18C_1_DIFF_VFA143_PukinDogs_Line_Alt.dds",
+        "tamano": 67108992
+      }
     }
   ],
   "instaladores": [
