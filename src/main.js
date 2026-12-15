@@ -274,10 +274,18 @@ function registrarIpc() {
 
   ipcMain.handle('estado', () => estadoParaInterfaz());
 
-  ipcMain.handle('reiniciar', () => {
-    app.relaunch();
-    app.exit(0);
-  });
+  // Botón «Actualizar»: busca versión nueva del launcher (sin reiniciar) y refresca skins, mods y noticias.
+  ipcMain.handle('buscar-actualizacion', () => enCola(async () => {
+    await refrescarRepositorio();
+    await detectarEnPc();
+    let comprobacion = 'sin-actualizador'; // en desarrollo no hay actualizador
+    if (actualizador && ['descargando', 'lista'].includes(actualizacion.estado)) comprobacion = 'en-curso';
+    else if (actualizador) {
+      ultimaComprobacion = Date.now();
+      comprobacion = (await actualizador.checkForUpdates().then(() => 'ok', () => 'error'));
+    }
+    return estadoParaInterfaz({ comprobacion });
+  }));
 
   const dcsCerrado = async () => {
     if (dcsAbierto || (await dcsEnEjecucion())) throw new Error('Cierra DCS antes de cambiar los gráficos.');

@@ -18,7 +18,7 @@ contextBridge.exposeInMainWorld('launcher', {
   graficosGuardar: (cambios) => ipcRenderer.invoke('graficos-guardar', cambios),
   graficosRestaurar: () => ipcRenderer.invoke('graficos-restaurar'),
   graficosPerfil: (n, valores) => ipcRenderer.invoke('graficos-perfil', n, valores),
-  reiniciar: () => ipcRenderer.invoke('reiniciar'),
+  buscarActualizacion: () => ipcRenderer.invoke('buscar-actualizacion'),
   abrirInstalador: (id) => ipcRenderer.invoke('abrir-instalador', id),
   borrar: (ids) => ipcRenderer.invoke('borrar', ids),
   repararDcs: () => ipcRenderer.invoke('reparar-dcs'),

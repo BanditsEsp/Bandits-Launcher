@@ -82,7 +82,17 @@ function irA(vista) {
 for (const b of $$('.rail-btn[data-vista]')) b.addEventListener('click', () => irA(b.dataset.vista));
 $('rail-recargar').addEventListener('click', () => {
   if (ocupado) return avisar('Espera a que termine la descarga', 'info');
-  launcher.reiniciar();
+  accion(async () => {
+    const r = await launcher.buscarActualizacion();
+    const a = r.actualizacion || {};
+    if (a.estado === 'disponible') {
+      avisar(`Hay una versión nueva: v${versionCorta(a.version)}. Pulsa «Actualización disponible».`, 'info');
+      irA('inicio');
+    } else if (r.comprobacion === 'error') avisar('No se pudo comprobar si hay versión nueva. Inténtalo en unos minutos.');
+    else if (r.comprobacion === 'ok') avisar(`Tienes la última versión (v${versionCorta(r.version)}). Skins, mods y noticias al día.`, 'info');
+    else avisar('Skins, mods y noticias al día.', 'info');
+    return r;
+  }, 'Buscando actualizaciones…');
 });
 $('rail-web').addEventListener('click', async () => {
   if (!estado?.web) return;
