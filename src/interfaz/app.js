@@ -63,6 +63,7 @@ function irA(vista) {
   $('velo').classList.toggle('denso', vista !== 'inicio');
   if (vista === 'ajustes') rellenarAjustes();
   if (vista === 'graficos') cargarGraficos();
+  if (vista === 'modulos') cargarModulos();
 }
 for (const b of $$('.rail-btn[data-vista]')) b.addEventListener('click', () => irA(b.dataset.vista));
 $('rail-recargar').addEventListener('click', () => {

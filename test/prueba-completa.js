@@ -382,6 +382,49 @@ function publicar(version, extra = []) {
   }
   paso('escuadrón por nombre de skin e icono de módulo por avión');
 
+  {
+    const md = require('../src/core/modulos-dcs');
+    const dcs = path.join(raiz, 'DCS Modulos');
+    fs.mkdirSync(path.join(dcs, 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(dcs, 'autoupdate.cfg'), JSON.stringify({ branch: 'release', modules: ['WORLD', 'CAUCASUS_terrain', 'FA-18C', 'malo; calc'] }));
+    assert.deepStrictEqual(await md.instalados(path.join(dcs, 'bin', 'DCS.exe')), ['CAUCASUS_terrain', 'FA-18C'], 'sin WORLD ni IDs raros');
+    assert.ok(md.esSteam('D:\\SteamLibrary\\steamapps\\common\\DCSWorld\\bin\\DCS.exe'));
+    for (const malo of ["F-16C'; calc", 'a b', '../x', '', '-install']) assert.ok(!md.idValido(malo), malo);
+    await assert.rejects(md.ejecutarUpdater(path.join(dcs, 'bin', 'DCS.exe'), 'install', "x';calc"), /no válido/);
+    await assert.rejects(md.ejecutarUpdater(path.join(dcs, 'bin', 'DCS.exe'), 'format', 'F-16C'), /no válido/);
+
+    // Login de ED contra un servidor de prueba: la cookie del login tiene que llegar a la lista de licencias.
+    const pedidas = [];
+    const ed = http.createServer((req, res) => {
+      let cuerpo = '';
+      req.on('data', (d) => { cuerpo += d; }).on('end', () => {
+        pedidas.push({ url: req.url, cookie: req.headers.cookie, agente: req.headers['user-agent'], cuerpo });
+        if (req.url === '/login') {
+          const ok = new URLSearchParams(cuerpo).get('password') === 'buena';
+          res.writeHead(ok ? 200 : 401, ok ? { 'Set-Cookie': 'sesion=abc; Path=/; HttpOnly' } : {});
+          return res.end();
+        }
+        if (req.url === '/licencias') return res.end(req.headers.cookie === 'sesion=abc' ? 'Licencias:<br>F-16C<br>SYRIA_terrain<br>F-16C<br>WORLD' : 'Licencias:');
+        res.end();
+      });
+    });
+    await new Promise((r) => ed.listen(0, r));
+    const b = `http://127.0.0.1:${ed.address().port}`;
+    const urls = { login: `${b}/login`, licencias: `${b}/licencias`, logout: `${b}/logout` };
+    assert.deepStrictEqual(await md.licencias('piloto', 'buena', urls), ['F-16C', 'SYRIA_terrain']);
+    assert.strictEqual(pedidas[0].agente, 'DCS_Updater/');
+    assert.ok(pedidas.some((p) => p.url === '/logout' && p.cookie === 'sesion=abc'), 'cierra la sesión');
+    await assert.rejects(md.licencias('piloto', 'mala', urls), /incorrectos/);
+    ed.close();
+
+    const { infoModulo } = require('../src/interfaz/escuadrones');
+    assert.deepStrictEqual(infoModulo('SYRIA_terrain'), { nombre: 'Siria', icono: 'modulos/siria.png', escuadron: true, mapa: true });
+    assert.strictEqual(infoModulo('FA-18C').nombre, 'F/A-18C Hornet');
+    assert.strictEqual(infoModulo('MI-24P').nombre, 'MI-24P');
+    assert.strictEqual(infoModulo('NUEVO_MAPA_terrain').nombre, 'NUEVO MAPA');
+  }
+  paso('módulos de DCS: instalados, login de ED sin guardar contraseña e IDs seguros');
+
   const { rutaSegura } = require('../src/core/repositorio');
   assert.ok(rutaSegura('Liveries/F-16C_50/x/a.dds'));
   for (const mala of ['../a', 'Liveries/../../x', '/etc/x', 'C:/x', '\\\\srv\\x', '']) assert.ok(!rutaSegura(mala), mala);

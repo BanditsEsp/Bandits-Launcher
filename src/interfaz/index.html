@@ -41,6 +41,10 @@
         <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>
         <span>Gráficos</span>
       </button>
+      <button class="rail-btn" data-vista="modulos" title="Módulos de DCS">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>
+        <span>Módulos</span>
+      </button>
     </nav>
     <nav class="rail-grupo rail-abajo">
       <button class="rail-btn" id="rail-recargar" title="Recargar">
@@ -159,6 +163,23 @@
     <div id="gr-contenido" class="graficos"></div>
   </main>
 
+  <main id="vista-modulos" class="vista vista-lista">
+    <header class="vista-cabecera">
+      <div>
+        <div class="kicker">DCS World</div>
+        <h1>Módulos</h1>
+      </div>
+      <div class="vista-acciones">
+        <input id="md-filtro" class="md-filtro" type="search" placeholder="Buscar módulo…" spellcheck="false">
+        <span id="md-cuenta" class="md-cuenta"></span>
+        <button id="md-entrar" class="btn-primario">Ver mis módulos</button>
+        <button id="md-actualizar" class="btn-contorno oculto-total">Actualizar compras</button>
+        <button id="md-salir" class="btn-texto oculto-total">Salir</button>
+      </div>
+    </header>
+    <div id="md-contenido" class="graficos"></div>
+  </main>
+
   <main id="vista-ajustes" class="vista vista-lista">
     <header class="vista-cabecera">
       <div>
@@ -231,9 +252,35 @@
     <div id="dialogo-contenido" class="dialogo-contenido"></div>
   </dialog>
 
+  <dialog id="dialogo-ed" class="dialogo dialogo-ed">
+    <form id="form-ed" method="dialog">
+      <div class="dialogo-cabecera">
+        <div>
+          <div class="kicker">Cuenta de Eagle Dynamics</div>
+          <h2>Ver mis módulos</h2>
+        </div>
+      </div>
+      <div class="dialogo-contenido ajustes">
+        <label>Usuario o email
+          <input id="ed-usuario" type="text" autocomplete="username" spellcheck="false" required>
+        </label>
+        <label>Contraseña
+          <input id="ed-clave" type="password" autocomplete="current-password" required>
+        </label>
+        <p class="nota">Se envían solo a Eagle Dynamics para saber qué módulos tienes comprados, como hace el launcher oficial. La contraseña no se guarda: el launcher recuerda tu lista de módulos y no te la vuelve a pedir.</p>
+        <div class="fila-botones">
+          <span class="espaciador"></span>
+          <button type="button" id="ed-cancelar" class="btn-contorno">Cancelar</button>
+          <button type="submit" id="ed-enviar" class="btn-primario">Entrar</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
   <div id="avisos" class="avisos"></div>
   <script src="escuadrones.js"></script>
   <script src="app.js"></script>
   <script src="graficos.js"></script>
+  <script src="modulos.js"></script>
 </body>
 </html>
