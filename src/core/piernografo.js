@@ -15,7 +15,8 @@ const fsp = require('fs/promises');
 const path = require('path');
 const { carpetaValida } = require('./documentacion');
 
-const IMAGEN = /\.(png|jpe?g|webp)$/i;
+// DCS solo lee PNG y JPG en el piernógrafo (WebP no: la web ya los pasa a PNG al subirlos).
+const IMAGEN = /\.(png|jpe?g)$/i;
 const MAX_HOJAS = 99;
 const nn = (i) => String(i + 1).padStart(2, '0');
 const DEL_PILOTO = /^BND_P_(\d{2})_(.+)$/;
@@ -31,11 +32,9 @@ class Piernografo {
   /**
    * @param {object} o
    * @param {string} o.savedGames  Saved Games\DCS
-   * @param {(ruta: string) => Promise<Buffer>} o.convertir  WebP a PNG (DCS no lee WebP en el piernógrafo)
    */
-  constructor({ savedGames, convertir }) {
+  constructor({ savedGames }) {
     this.raiz = path.join(savedGames, 'Kneeboard');
-    this.convertir = convertir;
   }
 
   /** La carpeta de un avión (o la común con null). Una carpeta rara lanza un error. */
@@ -151,10 +150,9 @@ class Piernografo {
     return this.listarPropias(tipo);
   }
 
-  /** El contenido de una hoja y su extensión; el WebP se pasa a PNG. */
+  /** El contenido de una hoja y su extensión (.jpeg pasa a .jpg). */
   async leerHoja(ruta) {
     const ext = path.extname(ruta).toLowerCase();
-    if (ext === '.webp') return { datos: await this.convertir(ruta), ext: '.png' };
     return { datos: await fsp.readFile(ruta), ext: ext === '.jpeg' ? '.jpg' : ext };
   }
 }
