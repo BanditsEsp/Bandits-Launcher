@@ -434,11 +434,17 @@
         <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <div class="dc-visor-cuerpo"><img id="dc-visor-img" alt=""></div>
+    <div class="dc-visor-marco">
+      <div class="dc-visor-cuerpo"><img id="dc-visor-img" alt=""></div>
+      <button id="dc-visor-ant" class="btn-flecha dc-visor-flecha ant" title="Hoja anterior" aria-label="Hoja anterior">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button id="dc-visor-sig" class="btn-flecha dc-visor-flecha sig" title="Hoja siguiente" aria-label="Hoja siguiente">
+        <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
     <div class="dc-visor-pie">
-      <button id="dc-visor-ant" class="btn-contorno">Anterior</button>
       <button id="dc-visor-guardar" class="btn-texto">Guardar copia</button>
-      <button id="dc-visor-sig" class="btn-contorno">Siguiente</button>
     </div>
   </dialog>
 

@@ -185,7 +185,16 @@ function fichaDoc(d, clave) {
       avisar(dentro ? `«${d.titulo}» ya no está en tu piernógrafo.` : `«${d.titulo}» está en tu piernógrafo de DCS${d.avion ? ` (${d.avion})` : ''}.`, 'info');
       pintarDocs();
     }));
-    if (d.archivos.length) botones.append(boton('Ver hojas', 'btn-contorno', () => verHojas(d)));
+    if (d.archivos.length) {
+      // Toda la portada abre las hojas.
+      portada.classList.add('dc-portada-abrir');
+      portada.tabIndex = 0;
+      portada.setAttribute('role', 'button');
+      portada.setAttribute('aria-label', `Ver las hojas de ${d.titulo}`);
+      portada.title = 'Ver las hojas';
+      portada.addEventListener('click', () => verHojas(d));
+      portada.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); verHojas(d); } });
+    }
   } else {
     if (pdf) botones.append(boton('Leer', 'btn-primario', () => abrirArchivo(pdf.id)));
     if (d.enlace) botones.append(boton('Abrir en la web', pdf ? 'btn-contorno' : 'btn-primario', () => launcher.docs.enlace(d.enlace)));
@@ -240,16 +249,26 @@ async function guardarArchivo(id) {
 // Las hojas de un piernógrafo, en grande, una a una.
 async function verHojas(d) {
   const visor = $('dc-visor');
+  const img = $('dc-visor-img');
   let i = 0;
+  let turno = 0;
+  img.removeAttribute('src');
+  // Sin parpadeo: la hoja de antes sigue a la vista hasta que la nueva está decodificada.
   const pintar = async () => {
+    const yo = ++turno;
     const a = d.archivos[i];
     $('dc-visor-titulo').textContent = `${d.titulo} · ${i + 1} / ${d.archivos.length}`;
-    $('dc-visor-img').removeAttribute('src');
-    const r = await launcher.docs.abrir(a.id);
-    if (r.error) return avisar(r.error);
-    if (r.imagen) $('dc-visor-img').src = URL.createObjectURL(new Blob([r.imagen], { type: r.tipo }));
     $('dc-visor-ant').disabled = i === 0;
     $('dc-visor-sig').disabled = i === d.archivos.length - 1;
+    const r = await launcher.docs.abrir(a.id);
+    if (r.error) return avisar(r.error);
+    if (!r.imagen || yo !== turno) return;
+    const nueva = new Image();
+    nueva.src = URL.createObjectURL(new Blob([r.imagen], { type: r.tipo }));
+    await nueva.decode().catch(() => {});
+    if (yo !== turno) return URL.revokeObjectURL(nueva.src);
+    if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+    img.src = nueva.src;
   };
   $('dc-visor-ant').onclick = () => { if (i > 0) { i--; pintar(); } };
   $('dc-visor-sig').onclick = () => { if (i < d.archivos.length - 1) { i++; pintar(); } };
@@ -339,7 +358,11 @@ function hojaKb(h, i) {
   const baja = boton('↓', 'btn-icono', () => mover(1));
   baja.title = 'Después';
   baja.disabled = i === hojasKb.length - 1;
-  const quitar = boton('✕', 'btn-icono', () => cambiarHojas(launcher.docs.quitarPropia(carpetaKb, h.archivo)));
+  const quitar = boton('✕', 'btn-icono', async () => {
+    // Las que puso el piloto a mano no tienen copia en ningún sitio: se borran del PC.
+    if (!h.archivo.startsWith('BND_P_') && !(await confirmar({ titulo: 'Quitar la hoja', texto: `«${h.archivo}» la pusiste tú en la carpeta del piernógrafo. Se borrará del PC.`, aceptar: 'Borrar', peligro: true }))) return;
+    await cambiarHojas(launcher.docs.quitarPropia(carpetaKb, h.archivo));
+  });
   quitar.title = 'Quitar del piernógrafo';
   sube.setAttribute('aria-label', `Mover la hoja ${i + 1} antes`);
   baja.setAttribute('aria-label', `Mover la hoja ${i + 1} después`);

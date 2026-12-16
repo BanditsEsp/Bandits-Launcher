@@ -9,7 +9,8 @@
 //       BND_E_<id del documento>_<NN>.<ext>
 //   - las hojas que añade el propio piloto desde «Mi piernógrafo»:
 //       BND_P_<NN>_<nombre>.<ext>
-// Lo que el piloto tenga ahí por su cuenta (sin BND_) no se mira ni se borra nunca.
+// Las imágenes que el piloto puso ahí por su cuenta (sin BND_) también salen en «Mi
+// piernógrafo» (2.0.3): solo se tocan si él las mueve (pasan a BND_P_) o las quita.
 
 const fsp = require('fs/promises');
 const path = require('path');
@@ -20,6 +21,7 @@ const IMAGEN = /\.(png|jpe?g)$/i;
 const MAX_HOJAS = 99;
 const nn = (i) => String(i + 1).padStart(2, '0');
 const DEL_PILOTO = /^BND_P_(\d{2})_(.+)$/;
+const esHoja = (n) => IMAGEN.test(n) && !/^BND_E_/i.test(n);
 const delEscuadron = (id) => new RegExp(`^BND_E_${id}_\\d{2}\\.[a-z]+$`, 'i');
 
 /** El nombre de una hoja del piloto, solo con letras, números, - y _ (como mucho 40). */
@@ -99,12 +101,12 @@ class Piernografo {
     return quitados;
   }
 
-  /** Las hojas del piloto en esa carpeta, en orden. */
+  /** Las hojas del piloto en esa carpeta (todas las imágenes menos las del escuadrón), en el orden de DCS. */
   async listarPropias(tipo) {
     const dir = this.carpeta(tipo);
-    let nombres = [];
-    try { nombres = await fsp.readdir(dir); } catch { return []; }
-    return nombres.filter((n) => DEL_PILOTO.test(n) && IMAGEN.test(n)).sort().map((archivo) => ({ archivo, ruta: path.join(dir, archivo) }));
+    let entradas = [];
+    try { entradas = await fsp.readdir(dir, { withFileTypes: true }); } catch { return []; }
+    return entradas.filter((e) => e.isFile() && esHoja(e.name)).map((e) => e.name).sort().map((archivo) => ({ archivo, ruta: path.join(dir, archivo) }));
   }
 
   /** Añade imágenes del PC al final de «Mi piernógrafo». Lo que no es imagen se ignora. */
@@ -114,7 +116,7 @@ class Piernografo {
     const nuevas = rutas.filter((r) => IMAGEN.test(r));
     if (hay.length + nuevas.length > MAX_HOJAS) throw new Error(`Como mucho ${MAX_HOJAS} hojas por carpeta.`);
     await fsp.mkdir(dir, { recursive: true });
-    let siguiente = hay.length ? Number(hay[hay.length - 1].archivo.match(DEL_PILOTO)[1]) : 0;
+    let siguiente = Math.max(0, ...hay.map((h) => Number(h.archivo.match(DEL_PILOTO)?.[1] || 0)));
     for (const ruta of nuevas) {
       const { datos, ext } = await this.leerHoja(ruta);
       await fsp.writeFile(path.join(dir, `BND_P_${nn(siguiente++)}_${nombreLimpio(ruta)}${ext}`), datos);
@@ -122,7 +124,7 @@ class Piernografo {
     return this.listarPropias(tipo);
   }
 
-  /** Renumera las hojas del piloto en el orden que llega (las que falten van detrás). */
+  /** Renumera las hojas del piloto en el orden que llega (las que falten van detrás). Las suyas sin BND_ pasan a BND_P_. */
   async ordenarPropias(tipo, archivosEnOrden) {
     const dir = this.carpeta(tipo);
     const hay = (await this.listarPropias(tipo)).map((h) => h.archivo);
@@ -135,7 +137,7 @@ class Piernografo {
       temporales.push([tmp, a]);
     }
     for (const [i, [tmp, a]] of temporales.entries()) {
-      const nombre = a.replace(/^BND_P_\d{2}_/, `BND_P_${nn(i)}_`);
+      const nombre = DEL_PILOTO.test(a) ? a.replace(/^BND_P_\d{2}_/, `BND_P_${nn(i)}_`) : `BND_P_${nn(i)}_${nombreLimpio(a)}${path.extname(a).toLowerCase()}`;
       await fsp.rename(path.join(dir, tmp), path.join(dir, nombre));
     }
     return this.listarPropias(tipo);
@@ -143,7 +145,7 @@ class Piernografo {
 
   async quitarPropia(tipo, archivo) {
     const dir = this.carpeta(tipo);
-    if (typeof archivo !== 'string' || path.basename(archivo) !== archivo || !DEL_PILOTO.test(archivo)) {
+    if (typeof archivo !== 'string' || path.basename(archivo) !== archivo || !esHoja(archivo)) {
       throw new Error('Eso no es una hoja de «Mi piernógrafo».');
     }
     await fsp.rm(path.join(dir, archivo), { force: true });

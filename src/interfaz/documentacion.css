@@ -58,8 +58,16 @@
 .dc-visor { width: min(860px, 92vw); }
 .dc-visor-cuerpo { display: grid; place-items: center; padding: 14px; background: #0b1220; max-height: calc(80vh - 170px); overflow: auto; }
 .dc-visor-cuerpo img { max-width: 100%; max-height: calc(80vh - 200px); object-fit: contain; }
-.dc-visor-pie { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; }
-.dc-visor-pie .btn-contorno:disabled { opacity: 0.35; }
+.dc-visor-marco { position: relative; }
+.dc-visor-flecha { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; background: rgba(8, 13, 28, 0.75); }
+.dc-visor-flecha.ant { left: 14px; }
+.dc-visor-flecha.sig { right: 14px; }
+.dc-visor-flecha:active { transform: translateY(-50%) scale(0.96); }
+.dc-visor-flecha:disabled { opacity: 0; pointer-events: none; }
+.dc-visor-pie { display: flex; justify-content: center; align-items: center; padding: 12px 20px; }
+.dc-portada-abrir { cursor: pointer; }
+.dc-portada-abrir:hover .dc-portada-img { filter: brightness(1.12); }
+.dc-portada-abrir:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
 
 /* Briefings */
 /* Todo el ancho, pero en columnas: ni filas larguísimas ni media pantalla vacía. */

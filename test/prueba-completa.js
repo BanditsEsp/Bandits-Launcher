@@ -319,13 +319,18 @@ function publicar(version, extra = []) {
 
     await p.añadirPropias('F-16C_50', [hoja('é raro.png', 'x'), hoja('foto.JPEG', 'jpg'), hoja('foto.webp', 'webp'), hoja('notas.txt', 'no')]);
     assert.deepStrictEqual(lista(path.join(kb, 'F-16C_50')), ['BND_P_01_e_raro.png', 'BND_P_02_foto.jpg', 'mia.png'], 'nombre limpio, .jpeg como .jpg y fuera lo que DCS no lee (webp, txt)');
-    await p.ordenarPropias('F-16C_50', ['BND_P_02_foto.jpg', 'BND_P_01_e_raro.png']);
-    assert.deepStrictEqual((await p.listarPropias('F-16C_50')).map((h) => h.archivo), ['BND_P_01_foto.jpg', 'BND_P_02_e_raro.png']);
+    await p.instalarEscuadron({ id: 7, carpetasDcs: ['F-16C_50'] }, [hoja('e.png', '5')]);
+    assert.deepStrictEqual((await p.listarPropias('F-16C_50')).map((h) => h.archivo), ['BND_P_01_e_raro.png', 'BND_P_02_foto.jpg', 'mia.png'], 'también las que el piloto puso a mano; las del escuadrón no');
+    assert.deepStrictEqual((await p.listarPropias(null)).map((h) => h.archivo), ['mia-comun.png']);
+    await p.ordenarPropias('F-16C_50', ['BND_P_02_foto.jpg', 'mia.png', 'BND_P_01_e_raro.png']);
+    assert.deepStrictEqual((await p.listarPropias('F-16C_50')).map((h) => h.archivo), ['BND_P_01_foto.jpg', 'BND_P_02_mia.png', 'BND_P_03_e_raro.png'], 'al moverlas, las suyas pasan a BND_P_');
+    await p.añadirPropias('F-16C_50', [hoja('f.png', 'f')]);
     await p.quitarPropia('F-16C_50', 'BND_P_01_foto.jpg');
-    await assert.rejects(p.quitarPropia('F-16C_50', 'mia.png'), /no es una hoja/);
+    await assert.rejects(p.quitarPropia('F-16C_50', 'BND_E_7_01.png'), /no es una hoja/);
     await assert.rejects(p.añadirPropias('..\\Windows', [hoja('z.png', 'z')]), /carpeta/);
-    assert.deepStrictEqual(lista(path.join(kb, 'F-16C_50')), ['BND_P_02_e_raro.png', 'mia.png']);
-    paso('piernógrafo: hojas del escuadrón y del piloto, con nombres limpios, sin tocar lo que no es suyo');
+    await p.quitarEscuadron(7);
+    assert.deepStrictEqual(lista(path.join(kb, 'F-16C_50')), ['BND_P_02_mia.png', 'BND_P_03_e_raro.png', 'BND_P_04_f.png']);
+    paso('piernógrafo: hojas del escuadrón y del piloto (también las suyas de antes), con nombres limpios');
   }
 
   const { PresenciaDiscord } = require('../src/core/discord');
