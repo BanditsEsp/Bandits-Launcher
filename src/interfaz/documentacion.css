@@ -1,6 +1,6 @@
 /* Vista «Docs» (1.10.0): biblioteca del escuadrón y piernógrafo de DCS. */
 
-.dc { overflow-y: auto; min-height: 0; padding-right: 8px; display: flex; flex-direction: column; gap: 16px; }
+.dc { overflow-y: auto; min-height: 0; padding-right: 8px; display: flex; flex-direction: column; gap: 16px; max-width: 1100px; } /* como Ajustes: no a todo el ancho */
 .dc-titulo { font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--acento-claro); margin: 6px 0 2px; font-weight: 400; }
 .dc-nota { margin: 0; color: var(--texto-suave); font-size: 13px; line-height: 1.45; }
 

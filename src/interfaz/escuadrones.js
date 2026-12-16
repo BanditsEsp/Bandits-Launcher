@@ -1,17 +1,18 @@
-// Escuadrones e iconos de módulo, copiados de la web (bandits_website):
-// app/Support/SquadronCatalog.php y config/dcs_modules.php. Si cambian allí, cambiarlos aquí.
+// Escuadrones e iconos de módulo, copiados de la web (bandits_website): los nombres son los
+// de la página Escuadrones (index_title de database/seeders/SquadronProfileSeeder.php) y los
+// iconos, de config/dcs_modules.php. Si cambian allí, cambiarlos aquí.
 const ESCUADRONES = {
-  BANDITS: 'Escuadrón Bandits',
-  KNIGHTS: 'Escuadrón Knights',
-  BADGERS: 'Escuadrón Badgers',
-  LOBOS: 'Escuadrón 171 Lobos',
-  NOMADS: 'Escuadrón Nomads',
-  TITANS: 'Escuadrón Titans',
-  BHELMA: 'BHELMA X',
-  BHELTRA: 'BHELTRA VII',
-  QUEBRANTAHUESOS: 'Escuadrón 161 Quebrantahuesos',
-  MOONDANCERS: 'Escuadrón VA-57 Moondancers',
-  COBRAS: 'Escuadrón VF-182 Cobras',
+  BANDITS: '117th FS "BANDITS"',
+  KNIGHTS: 'Escuadrón Knights', // retirado de la página pública: sin título allí
+  BADGERS: 'VFA-88 "ANGRY BADGERS"',
+  LOBOS: 'ESC. 171 "LOBOS"',
+  NOMADS: '2nd Bn 415th AR "NOMADS"',
+  TITANS: '41st TMS "IRON TITANS"',
+  BHELMA: 'BHELMA X "HUEY"',
+  BHELTRA: 'BHELTRA VII "CHINOOK"',
+  QUEBRANTAHUESOS: 'ESC. 161 "QUEBRANTAHUESOS"',
+  MOONDANCERS: 'VA-57 "MOONDANCERS"',
+  COBRAS: 'VF-182 "COBRAS"',
 };
 
 // Gana la PRIMERA que aparezca en el nombre de la skin: los compuestos van antes que BANDITS.
@@ -43,6 +44,12 @@ function escuadronDe(nombreSkin) {
 }
 
 // Parche del escuadrón (los de public/images de la web, reducidos). «Otras» lleva el emblema de Bandits.
+// Nombre del escuadrón de una skin: por la clave que manda la web (su escuadronNombre es el
+// interno, «Escuadrón Bandits»), y si no, por el nombre de la skin.
+function nombreEscuadron(m) {
+  return ESCUADRONES[String(m?.escuadron || '').toUpperCase()] || m?.escuadronNombre || escuadronDe(m?.nombre);
+}
+
 function parcheEscuadron(nombre) {
   const clave = Object.keys(ESCUADRONES).find((k) => ESCUADRONES[k] === nombre);
   return clave ? `escuadrones/${clave.toLowerCase()}.png` : 'emblema.png';
@@ -67,4 +74,4 @@ function iconoModulo(avion) {
   return hallado ? `modulos/${hallado[1]}.png` : null;
 }
 
-if (typeof module !== 'undefined') module.exports = { escuadronDe, parcheEscuadron, iconoModulo, OTRAS };
+if (typeof module !== 'undefined') module.exports = { escuadronDe, nombreEscuadron, parcheEscuadron, iconoModulo, OTRAS };

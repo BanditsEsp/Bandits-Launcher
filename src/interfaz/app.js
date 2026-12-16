@@ -315,7 +315,7 @@ function pintarGrupos(contenedor, mods, vacio) {
   }
   const grupos = new Map();
   for (const m of mods) {
-    const escuadron = m.escuadronNombre || escuadronDe(m.nombre);
+    const escuadron = nombreEscuadron(m);
     if (!grupos.has(escuadron)) grupos.set(escuadron, []);
     grupos.get(escuadron).push(m);
   }

@@ -484,19 +484,22 @@ function publicar(version, extra = []) {
   paso('cancelar una descarga la corta, limpia y no sigue con las demás');
 
   {
-    const { escuadronDe, iconoModulo } = require('../src/interfaz/escuadrones');
+    const { escuadronDe, nombreEscuadron, iconoModulo } = require('../src/interfaz/escuadrones');
     const casos = {
-      '2nd batallion AC Nomads': 'Escuadrón Nomads',
-      'BHELMA X 290': 'BHELMA X',
-      'BHELTRA VII 454 1': 'BHELTRA VII',
-      'F-16C BANDITS LOW VIS': 'Escuadrón Bandits',
-      'Spain 161th c 16-72 QH HIGH VIS': 'Escuadrón 161 Quebrantahuesos',
-      'Spain 161th c 16-95 Quebrantahuesos': 'Escuadrón 161 Quebrantahuesos',
-      'USAF 41st TMS Iron Titans': 'Escuadrón Titans',
-      'VFA-88 Angry Badgers CAG': 'Escuadrón Badgers',
+      '2nd batallion AC Nomads': '2nd Bn 415th AR "NOMADS"',
+      'BHELMA X 290': 'BHELMA X "HUEY"',
+      'BHELTRA VII 454 1': 'BHELTRA VII "CHINOOK"',
+      'F-16C BANDITS LOW VIS': '117th FS "BANDITS"',
+      'Spain 161th c 16-72 QH HIGH VIS': 'ESC. 161 "QUEBRANTAHUESOS"',
+      'Spain 161th c 16-95 Quebrantahuesos': 'ESC. 161 "QUEBRANTAHUESOS"',
+      'USAF 41st TMS Iron Titans': '41st TMS "IRON TITANS"',
+      'VFA-88 Angry Badgers CAG': 'VFA-88 "ANGRY BADGERS"',
       'Skin cualquiera': 'Otras',
     };
     for (const [nombre, esperado] of Object.entries(casos)) assert.strictEqual(escuadronDe(nombre), esperado, nombre);
+    // La web manda la clave y su nombre interno: gana el de la página Escuadrones.
+    assert.strictEqual(nombreEscuadron({ escuadron: 'BANDITS', escuadronNombre: 'Escuadrón Bandits' }), '117th FS "BANDITS"');
+    assert.strictEqual(nombreEscuadron({ nombre: 'Skin cualquiera' }), 'Otras');
     assert.strictEqual(iconoModulo('F/A-18C Hornet'), 'modulos/f-18c.png');
     assert.strictEqual(iconoModulo('F-14B Tomcat'), 'modulos/f-14.png');
     assert.strictEqual(iconoModulo('CH-47F Chinook'), 'modulos/ch-47.png');

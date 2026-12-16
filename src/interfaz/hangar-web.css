@@ -77,7 +77,8 @@ body.arrancando .saludo { animation: entrar 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.
 .hg-mini:hover { border-color: var(--acento); }
 .hg-mini.icono { width: 76px; height: 76px; padding: 8px; background: radial-gradient(circle at 50% 40%, rgba(96, 165, 250, 0.18), rgba(8, 13, 28, 0.8)); }
 .hg-mini.icono img { object-fit: contain; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5)); }
-.hg-mini.icono:hover img { transform: scale(1.05); }
+.hg-mini.icono:hover { border-color: var(--borde); }
+.hg-mini.icono:hover img { transform: none; }
 .hg-mini-n { position: absolute; right: 4px; bottom: 4px; font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 6px; border-radius: 99px; background: rgba(8, 13, 28, 0.85); color: #fff; }
 .hg-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .hg-etiqueta { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--borde); color: var(--texto-suave); background: rgba(8, 13, 28, 0.6); }
@@ -182,7 +183,11 @@ body.arrancando .saludo { animation: entrar 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.
 .hg-autor .btn-texto { padding: 2px 4px; }
 .hg-otra-version { margin-top: 8px; }
 .hg-otra-version .btn-primario { padding: 7px 16px; font-size: 11px; white-space: nowrap; }
-.mod.cat-dependencia { border-left-color: var(--acento-claro); }
+.mod.cat-dependencia { border-left-color: var(--acento-claro); grid-template-columns: auto 1fr; }
+/* Sus botones van en una fila propia: así el nombre (SimpleRadio Standalone…) no se parte en cuatro líneas. */
+.mod.cat-dependencia > .mod-derecha { grid-column: 1 / -1; justify-self: end; flex-wrap: wrap; }
+/* Como Ajustes: Mods no se estira a todo el ancho de la pantalla (3 columnas como mucho). */
+#lista-mods { max-width: 1400px; }
 /* SRS, Tacview… que el piloto indicó a mano: su ruta y los botones para cambiarla o quitarla. */
 .hg-ruta-dep { display: flex; align-items: center; gap: 4px 8px; margin-top: 6px; font-size: 11px; min-width: 0; }
 .hg-ruta-dep .btn-texto { padding: 2px 4px; white-space: nowrap; }
@@ -195,6 +200,11 @@ body.arrancando .saludo { animation: entrar 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.
 /* ── Diálogo de detalle y visor de fotos ────────────────────────────────── */
 .dialogo-detalle { width: 560px; }
 .dialogo-detalle .dialogo-contenido { padding-top: 18px; }
+/* Fotos de una skin ampliadas: casi toda la ventana. */
+.ficha-foto.ampliable { cursor: zoom-in; }
+.dialogo-detalle.dialogo-fotos { width: min(1400px, 92vw); max-height: 94vh; }
+.dialogo-fotos .dialogo-contenido { max-height: calc(94vh - 100px); }
+.dialogo-fotos .hg-escenario { height: max(220px, calc(94vh - 240px)); }
 .hg-visor-ant { left: 12px; }
 .hg-visor-sig { right: 12px; }
 .hg-foto-contador { position: absolute; right: 12px; bottom: 10px; font-size: 11px; letter-spacing: 0.1em; padding: 3px 10px; border-radius: 99px; background: rgba(8, 13, 28, 0.8); color: #fff; }

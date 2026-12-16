@@ -76,7 +76,8 @@ function imagenHangar(img, url) {
 
 // ── Diálogo de detalle (fotos, condecoraciones, evaluaciones) ───────────────
 
-function abrirDetalle(kicker, titulo, contenido) {
+function abrirDetalle(kicker, titulo, contenido, clase = '') {
+  $('dialogo-detalle').className = `dialogo dialogo-detalle ${clase}`;
   $('dd-kicker').textContent = kicker;
   $('dd-titulo').textContent = titulo;
   $('dd-contenido').replaceChildren(...[].concat(contenido));
@@ -89,7 +90,7 @@ $('dialogo-detalle').addEventListener('click', (e) => { if (e.target.id === 'dia
 
 // Skins en ficha: la foto manda. Ocupa todo el ancho de la tarjeta, lleva encima el
 // nombre, el avión y el estado, y sus fotos se pasan DENTRO de la tarjeta (flechas y
-// puntos; sin ampliar). Debajo, toda la información y, al pie, interruptor y botones.
+// puntos; al pulsarla se amplía). Debajo, toda la información y, al pie, interruptor y botones.
 const fotoSkin = new Map(); // id → foto que se estaba viendo (sobrevive a los repintados)
 
 function fichaSkin(m, fila) {
@@ -101,7 +102,7 @@ function fichaSkin(m, fila) {
     foto.append(capa);
   } else {
     const parche = el('img', 'ficha-parche');
-    parche.src = parcheEscuadron(m.escuadronNombre || escuadronDe(m.nombre));
+    parche.src = parcheEscuadron(nombreEscuadron(m));
     parche.alt = '';
     foto.append(parche, el('span', 'ficha-sin-fotos', 'Sin fotos todavía'));
   }
@@ -152,6 +153,15 @@ function fichaSkin(m, fila) {
   } else if (fotos.length) {
     imagenHangar(capa, fotos[0]);
   }
+  // Pulsar la foto la amplía, empezando por la que se está viendo.
+  if (fotos.length) {
+    foto.classList.add('ampliable');
+    foto.title = 'Ampliar';
+    foto.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      abrirDetalle('Skin', m.nombre, galeria(m, Math.min(fotoSkin.get(m.id) || 0, fotos.length - 1)), 'dialogo-fotos');
+    });
+  }
 
   // Lo que estaba en la línea de detalle (avión · fecha · tamaño) sin repetir el avión.
   const info = fila.querySelector('.mod-detalle')?.parentElement;
@@ -171,9 +181,9 @@ function fichaSkin(m, fila) {
 const expandidas = new Set();
 
 // Galería dentro de la tarjeta: foto grande, flechas y miniaturas (sin ampliar: todo se ve en la tarjeta).
-function galeria(m) {
+function galeria(m, inicio = 0) {
   const fotos = m.imagenes;
-  let i = 0;
+  let i = inicio;
   const caja = el('div', 'hg-galeria');
   const escenario = el('div', 'hg-escenario');
   const fondo = el('img', 'hg-escenario-fondo');
@@ -325,17 +335,19 @@ function decorarTarjeta(m, fila, info) {
   if (m.imagenes?.length && m.categoria !== 'skin') {
     const texto = el('div', 'hg-texto');
     texto.append(...info.childNodes);
-    // Las dependencias (SRS, Tacview) traen su icono, no una foto: entero, sin recortar.
-    const mini = el('button', `hg-mini${m.categoria === 'dependencia' ? ' icono' : ''}`);
-    mini.title = 'Ver fotos';
-    mini.setAttribute('aria-expanded', String(expandidas.has(m.id)));
+    // Las dependencias (SRS, Tacview) traen su icono, no una foto: entero, sin recortar y sin ampliar.
+    const dependencia = m.categoria === 'dependencia';
+    const mini = el(dependencia ? 'div' : 'button', `hg-mini${dependencia ? ' icono' : ''}`);
     const img = el('img');
     img.alt = '';
     imagenHangar(img, m.imagenes[0]);
     mini.append(img);
-    if (m.imagenes.length > 1) mini.append(el('span', 'hg-mini-n', `${m.imagenes.length} fotos`));
     info.classList.add('hg-info');
     info.append(mini, texto);
+    if (dependencia) { fila.classList.add(`cat-${m.categoria}`); return; }
+    mini.title = 'Ver fotos';
+    mini.setAttribute('aria-expanded', String(expandidas.has(m.id)));
+    if (m.imagenes.length > 1) mini.append(el('span', 'hg-mini-n', `${m.imagenes.length} fotos`));
     fila.classList.add('con-fotos');
     if (expandidas.has(m.id)) fila.append(galeria(m));
     fila.addEventListener('click', (e) => {
@@ -797,7 +809,7 @@ function dialogoLanzar({ titulo, texto, lista = [], botones, guardar, textoNoMos
     const li = el('li', `dl-item cat-${m.categoria}`);
     const tipo = { skin: 'Skin', mod: 'Mod', dependencia: 'Programa' }[m.categoria] || 'Mod';
     const t = el('div', 'dl-item-texto');
-    t.append(el('strong', null, m.nombre), el('span', null, [tipo, m.avion, m.escuadronNombre].filter(Boolean).join(' · ')));
+    t.append(el('strong', null, m.nombre), el('span', null, [tipo, m.avion, m.escuadronNombre && nombreEscuadron(m)].filter(Boolean).join(' · ')));
     li.append(iconoAvion(m.avion) || el('span', 'dl-item-punto'), t, el('span', 'dl-item-estado', m.categoria === 'dependencia' ? 'No instalado' : 'Sin activar'));
     return li;
   }));
