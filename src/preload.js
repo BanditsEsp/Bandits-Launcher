@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('launcher', {
   lanzar: (conLauncherDcs = false, modoVr = null) => ipcRenderer.invoke('lanzar', conLauncherDcs, modoVr),
   guardarAjustes: (a) => ipcRenderer.invoke('guardar-ajustes', a),
   desactivarTodo: () => ipcRenderer.invoke('desactivar-todo'),
-  elegirExe: () => ipcRenderer.invoke('elegir-exe'),
+  elegirExe: (titulo) => ipcRenderer.invoke('elegir-exe', titulo),
   elegirCarpeta: () => ipcRenderer.invoke('elegir-carpeta'),
   detectarRutas: () => ipcRenderer.invoke('detectar-rutas'),
   comprobarRuta: (ruta, tipo) => ipcRenderer.invoke('comprobar-ruta', ruta, tipo),

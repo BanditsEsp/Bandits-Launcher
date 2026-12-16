@@ -636,6 +636,9 @@ function rellenarAjustes() {
   const a = estado.ajustes;
   $('aj-saved').value = a.savedGames || '';
   $('aj-exe').value = a.dcsExe || '';
+  $('aj-aitrack').value = a.aitrackExe || '';
+  $('aj-opentrack').value = a.opentrackExe || '';
+  $('aj-headtracking').checked = a.headTracking === true;
   for (const id of Object.keys(RUTAS)) validarRuta(id);
   $('aj-args').value = a.argumentos || '';
   $('aj-sesion').checked = a.modoSesion;
@@ -645,7 +648,7 @@ function rellenarAjustes() {
   $('aj-version').textContent = `Launcher v${versionCorta(estado.version)} · Desarrollado por Mario Denes y Jorge Ruiz`;
 }
 // Rutas de Ajustes: el icono del campo se pone verde si la ruta existe y ámbar si no.
-const RUTAS = { 'aj-saved': 'carpeta', 'aj-exe': 'exe' };
+const RUTAS = { 'aj-saved': 'carpeta', 'aj-exe': 'exe', 'aj-aitrack': 'exe', 'aj-opentrack': 'exe' };
 async function validarRuta(id) {
   const valor = $(id).value.trim();
   const ok = Boolean(valor) && (await launcher.comprobarRuta(valor, RUTAS[id]));
@@ -657,6 +660,9 @@ async function validarRuta(id) {
 for (const id of Object.keys(RUTAS)) $(id).addEventListener('input', () => validarRuta(id));
 $('aj-saved-elegir').addEventListener('click', async () => { const r = await launcher.elegirCarpeta(); if (r) { $('aj-saved').value = r; validarRuta('aj-saved'); } });
 $('aj-exe-elegir').addEventListener('click', async () => { const r = await launcher.elegirExe(); if (r) { $('aj-exe').value = r; validarRuta('aj-exe'); } });
+for (const [id, nombre] of [['aj-aitrack', 'AITrack.exe'], ['aj-opentrack', 'opentrack.exe']]) {
+  $(`${id}-elegir`).addEventListener('click', async () => { const r = await launcher.elegirExe(`Elige ${nombre}`); if (r) { $(id).value = r; validarRuta(id); } });
+}
 for (const [id, clave, nombre] of [['aj-saved', 'savedGames', 'la carpeta Saved Games de DCS'], ['aj-exe', 'dcsExe', 'DCS.exe']]) {
   $(`${id}-detectar`).addEventListener('click', async (e) => {
     const b = e.currentTarget;
@@ -715,6 +721,9 @@ $('form-ajustes').addEventListener('submit', (e) => {
       autoActualizar: $('aj-auto').checked,
       saltarLauncherDcs: $('aj-saltar').checked,
       discord: $('aj-discord').checked,
+      headTracking: $('aj-headtracking').checked,
+      aitrackExe: $('aj-aitrack').value.trim(),
+      opentrackExe: $('aj-opentrack').value.trim(),
     });
     if (!r.errores?.length) avisar('Ajustes guardados', 'info');
     return r;

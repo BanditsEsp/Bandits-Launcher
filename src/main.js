@@ -9,7 +9,7 @@ const { Recursos } = require('./core/recursos');
 const opcionesDcs = require('./core/opciones-dcs');
 const { PresenciaDiscord } = require('./core/discord');
 const { detectarSavedGames, detectarDcsExe, sitiosDcs } = require('./core/rutas');
-const { lanzarDcs, argumentosDcs, dcsEnEjecucion, reparacionDcs, abrirReparacion, lanzarDesinstalacion } = require('./core/lanzador');
+const { lanzarDcs, argumentosDcs, dcsEnEjecucion, abrirPrograma, reparacionDcs, abrirReparacion, lanzarDesinstalacion } = require('./core/lanzador');
 const { registrarCuenta } = require('./cuenta-ipc');
 const { registrarHangar } = require('./hangar-ipc');
 const { registrarDocs } = require('./docs-ipc');
@@ -77,6 +77,9 @@ async function cargarAjustes() {
     ajustes.modoVr = valores.vrEnable ? 'vr' : 'monitor';
   }
   ajustes.discord ??= true;
+  ajustes.headTracking ??= false; // abrir AITrack y OpenTrack al lanzar DCS
+  ajustes.aitrackExe ??= '';
+  ajustes.opentrackExe ??= '';
   // id de la dependencia -> su .exe, cuando el launcher no la encuentra sola (SRS, Tacview…).
   if (!ajustes.rutasDependencias || typeof ajustes.rutasDependencias !== 'object') ajustes.rutasDependencias = {};
   await guardarAjustes();
@@ -479,6 +482,12 @@ function registrarIpc() {
       saltarLauncherDcs: ajustes.saltarLauncherDcs,
       modoVr: ajustes.modoVr,
     });
+    if (ajustes.headTracking) {
+      for (const [exe, nombre] of [[ajustes.aitrackExe, 'AITrack'], [ajustes.opentrackExe, 'OpenTrack']]) {
+        if (exe && fs.existsSync(exe)) await abrirPrograma(exe);
+        else errores.push(`No encuentro ${nombre}. Elígelo en Ajustes.`);
+      }
+    }
     lanzarDcs({ exe: ajustes.dcsExe, argumentos }, alCerrarDcs);
     aBandeja();
     return estadoParaInterfaz({ errores });
@@ -496,6 +505,9 @@ function registrarIpc() {
       autoActualizar: Boolean(nuevos.autoActualizar),
       saltarLauncherDcs: Boolean(nuevos.saltarLauncherDcs),
       discord: Boolean(nuevos.discord),
+      headTracking: Boolean(nuevos.headTracking),
+      aitrackExe: String(nuevos.aitrackExe ?? ajustes.aitrackExe),
+      opentrackExe: String(nuevos.opentrackExe ?? ajustes.opentrackExe),
     };
     await guardarAjustes();
     discord.activar(ajustes.discord);
@@ -517,10 +529,10 @@ function registrarIpc() {
     return estadoParaInterfaz();
   }));
 
-  ipcMain.handle('elegir-exe', async () => {
+  ipcMain.handle('elegir-exe', async (_e, titulo) => {
     const r = await dialog.showOpenDialog(ventana, {
-      title: 'Elige DCS.exe (carpeta bin de DCS World)',
-      filters: [{ name: 'DCS', extensions: ['exe'] }],
+      title: typeof titulo === 'string' ? titulo : 'Elige DCS.exe (carpeta bin de DCS World)',
+      filters: [{ name: 'Programa', extensions: ['exe'] }],
       properties: ['openFile'],
     });
     return r.canceled ? null : r.filePaths[0];

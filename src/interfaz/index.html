@@ -308,7 +308,28 @@
         <input id="aj-auto" type="checkbox">
         <span><strong>Descargar novedades al abrir</strong></span>
       </label>
+
+      <label class="check">
+        <input id="aj-headtracking" type="checkbox">
+        <span><strong>Abrir AITrack y OpenTrack al lanzar DCS</strong> <small>Si ya están abiertos no se abren otra vez.</small></span>
+      </label>
       </div>
+
+      <label>AITrack.exe
+        <div class="campo-ruta">
+          <svg class="campo-icono" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <input id="aj-aitrack" type="text" spellcheck="false">
+          <button type="button" id="aj-aitrack-elegir" class="btn-icono" title="Elegir AITrack.exe…"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M14 3v5h5M14 3l5 5v3"/><circle cx="17" cy="16" r="3"/><path d="M19.2 18.2L21 20"/></svg></button>
+        </div>
+      </label>
+
+      <label>opentrack.exe
+        <div class="campo-ruta">
+          <svg class="campo-icono" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <input id="aj-opentrack" type="text" spellcheck="false">
+          <button type="button" id="aj-opentrack-elegir" class="btn-icono" title="Elegir opentrack.exe…"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M14 3v5h5M14 3l5 5v3"/><circle cx="17" cy="16" r="3"/><path d="M19.2 18.2L21 20"/></svg></button>
+        </div>
+      </label>
 
       <div class="fila-botones">
         <button type="button" id="aj-abrir-saved" class="btn-contorno">Abrir Saved Games</button>

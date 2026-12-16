@@ -1,13 +1,20 @@
 const { spawn, execFile } = require('child_process');
 const path = require('path');
 
-function dcsEnEjecucion() {
+function enEjecucion(imagen) {
   return new Promise((resolve) => {
     if (process.platform !== 'win32') return resolve(false);
-    execFile('tasklist', ['/FI', 'IMAGENAME eq DCS.exe', '/NH'], { windowsHide: true }, (err, stdout) => {
-      resolve(!err && /DCS\.exe/i.test(stdout));
+    execFile('tasklist', ['/FI', `IMAGENAME eq ${imagen}`, '/NH'], { windowsHide: true }, (err, stdout) => {
+      resolve(!err && String(stdout).toLowerCase().includes(imagen.toLowerCase()));
     });
   });
+}
+const dcsEnEjecucion = () => enEjecucion('DCS.exe');
+
+// Programas que se abren junto a DCS (AITrack, OpenTrack): si ya están abiertos no se abren otra vez.
+async function abrirPrograma(exe) {
+  if (await enEjecucion(path.basename(exe))) return;
+  spawn(exe, [], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
 }
 
 function separarArgumentos(texto = '') {
@@ -91,4 +98,4 @@ function lanzarDesinstalacion(opciones) {
   }).unref();
 }
 
-module.exports = { lanzarDcs, argumentosDcs, dcsEnEjecucion, separarArgumentos, reparacionDcs, abrirReparacion, ordenDesinstalar, lanzarDesinstalacion };
+module.exports = { lanzarDcs, argumentosDcs, dcsEnEjecucion, abrirPrograma, separarArgumentos, reparacionDcs, abrirReparacion, ordenDesinstalar, lanzarDesinstalacion };
