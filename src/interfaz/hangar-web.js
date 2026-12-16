@@ -630,8 +630,9 @@ function campoCopiable(etiqueta, valor, secreto = false) {
 
 function pintarVistaServidor(s) {
   const c = $('sv-contenido');
+  // Al repintar (volver a la vista, refresco de cada minuto, «Actualizar») no se repite la animación.
+  const rejilla = el('div', `sv-rejilla${c.querySelector('.sv-rejilla') ? ' sin-animar' : ''}`);
   c.replaceChildren();
-  const rejilla = el('div', 'sv-rejilla');
 
   // Estado
   const est = el('section', `sv-panel sv-estado estado-${s.estado?.clave || 'unknown'}`);
