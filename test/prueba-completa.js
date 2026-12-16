@@ -514,6 +514,8 @@ function publicar(version, extra = []) {
     let tokenValido = 'bndl_prueba';
     let peticionesLogout = 0;
     let webCaida = false;
+    let peticionesDocs = 0;
+    const urlWebDocs = () => urlWeb;
     const web = http.createServer(async (req, res) => {
       const u = new URL(req.url, 'http://x');
       const json = (codigo, cuerpo) => { res.writeHead(codigo, { 'Content-Type': 'application/json' }); res.end(cuerpo ? JSON.stringify(cuerpo) : ''); };
@@ -543,6 +545,19 @@ function publicar(version, extra = []) {
             ultimaVersion: '2.5.0.0', origen: { tipo: 'github', repo: 'ciribob/DCS-SimpleRadioStandalone' }, detectar: { programa: 'SimpleRadio' } },
         ] });
       }
+      if (u.pathname === '/api/launcher/documentacion') {
+        peticionesDocs++;
+        const archivo = (id, nombre, contenido) => ({ id, nombre, tipo: 'application/pdf', tamano: contenido.length, sha256: crypto.createHash('sha256').update(contenido).digest('hex'), url: `${urlWebDocs()}/api/launcher/documentacion/archivo/${id}` });
+        return json(200, { version: 1,
+          manuales: [
+            { id: 1, titulo: 'SOP F-16C', descripcion: 'Procedimientos', avion: 'F-16C Viper', carpetasDcs: ['F-16C_50'], portada: null, enlace: null, actualizado: '2026-12-16T10:00:00Z', archivos: [archivo(11, 'sop.pdf', '%PDF sop')] },
+            { id: 2, titulo: 'Malo', archivos: [{ id: 12, nombre: 'x.pdf', tipo: 'application/pdf', tamano: 1, sha256: 'z', url: 'http://otro.com/x.pdf' }], carpetasDcs: ['..\\System32'] },
+            { titulo: 'Sin id' },
+          ],
+          guias: [], piernografos: [], briefings: [{ id: 5, titulo: 'Op', inicio: '2026-12-20T19:00:00Z', pasada: false, apuntado: true, briefing: 'Hola', documentos: [{ titulo: 'Carta', url: 'javascript:alert(1)', tipo: 'link' }, { titulo: 'Bien', url: 'https://example.test/a.pdf', tipo: 'link' }], url: `${urlWebDocs()}/mission/5` }],
+          cualificaciones: [{ plan: 'AQP', avion: 'F-16C', icono: null, programas: [{ nombre: 'BCR', documentos: [{ cualificacion: 1, nombre: 'BCR 1', estado: 'apto', titulo: 'BCR 1', url: 'https://docs.example.test/b1', privado: false }], bloqueadas: 2 }] }] });
+      }
+      if (u.pathname === '/api/launcher/documentacion/archivo/11') { res.writeHead(200); return res.end('%PDF sop'); }
       if (u.pathname === '/api/launcher/perfil') return json(200, { version: 1, piloto: { apodo: 'Dreig', avatar: 'https://cdn.discordapp.com/a.png' }, modulos: [{ nombre: 'F-16C', icono: 'https://banditsesp.com/i.png' }] });
       if (u.pathname === '/api/launcher/logout') { peticionesLogout++; return json(204); }
       json(404);
@@ -633,6 +648,33 @@ function publicar(version, extra = []) {
     assert.strictEqual(valores.length, 1);
     assert.deepStrictEqual(valores[0].valores, { DisplayName: 'DCS-SimpleRadio Standalone', DisplayVersion: '2.1.0.6' });
     paso('dependencias: lee la versión instalada del registro de Windows');
+
+    // Docs (1.10.0): la lista de la web, validada, y los archivos en caché por su sha.
+    {
+      const { validarDocumentacion, CacheDocumentos } = require('../src/core/documentacion');
+      const datos = validarDocumentacion(await otraVez.documentacion(), urlWeb);
+      assert.deepStrictEqual(datos.manuales.map((d) => d.titulo), ['SOP F-16C', 'Malo'], 'sin id: fuera');
+      assert.deepStrictEqual(datos.manuales[1].archivos, [], 'un archivo de otro sitio se descarta');
+      assert.deepStrictEqual(datos.manuales[1].carpetasDcs, [], 'una carpeta que sale de Kneeboard se descarta');
+      assert.deepStrictEqual(datos.briefings[0].documentos.map((d) => d.titulo), ['Bien'], 'solo enlaces https');
+      assert.strictEqual(datos.cualificaciones[0].programas[0].bloqueadas, 2);
+
+      const cache = new CacheDocumentos({ dir: path.join(raiz, 'docs-cache') });
+      const archivo = datos.manuales[0].archivos[0];
+      let descargas = 0;
+      const descargar = async (url) => { descargas++; return otraVez.descargarArchivo(url); };
+      const ruta = await cache.obtener(archivo, descargar);
+      assert.strictEqual(fs.readFileSync(ruta, 'utf8'), '%PDF sop');
+      assert.strictEqual(await cache.obtener(archivo, descargar), ruta);
+      assert.strictEqual(descargas, 1, 'la segunda vez sale de la caché');
+      const malo = { ...archivo, id: 99, sha256: 'a'.repeat(64) };
+      await assert.rejects(cache.obtener(malo, descargar), /no coincide/);
+      assert.ok(!fs.existsSync(cache.ruta(malo)), 'lo que no cuadra no se queda');
+      await assert.rejects(otraVez.descargarArchivo('https://otro.com/a.pdf'), /web del escuadrón/);
+      await cache.podar([]);
+      assert.ok(!fs.existsSync(ruta), 'podar quita lo que ya no está en la lista');
+      paso('docs: la lista se valida y los archivos se guardan en caché comprobando su sha');
+    }
 
     if (process.platform === 'win32') {
       const { versionesInstaladas, versionDeExe } = require('../src/core/hangar');

@@ -90,6 +90,7 @@ class Cuenta {
     this.archivoPerfil = path.join(dirDatos, 'perfil-cache.json');
     this.archivoHangar = path.join(dirDatos, 'hangar-cache.json');
     this.archivoCualificaciones = path.join(dirDatos, 'cualificaciones-cache.json');
+    this.archivoDocumentacion = path.join(dirDatos, 'documentacion-cache.json');
     this.alCambiar = alCambiar;
     this.imagenes = new Set(); // URLs de imagen de la web que la interfaz puede pedir
     this.cifrado = cifrado;
@@ -294,6 +295,34 @@ class Cuenta {
         throw new ErrorCuenta('No se puede conectar con la web del escuadrón.', 'sin-conexion');
       }
     }
+  }
+
+  /**
+   * La biblioteca «Docs» (web 3.222.0): manuales, guías, piernógrafos, briefings y
+   * los documentos de las cualificaciones alcanzadas. Sin conexión, la última que se vio.
+   */
+  async documentacion() {
+    try {
+      const datos = await (await this.peticion('/api/launcher/documentacion')).json();
+      await fsp.writeFile(this.archivoDocumentacion, JSON.stringify(datos)).catch(() => {});
+      return datos;
+    } catch (err) {
+      if (err instanceof ErrorCuenta && err.codigo === 'sin-sesion') throw err;
+      try {
+        return { ...JSON.parse(await fsp.readFile(this.archivoDocumentacion, 'utf8')), sinConexion: true };
+      } catch {
+        throw new ErrorCuenta('No se puede conectar con la web del escuadrón.', 'sin-conexion');
+      }
+    }
+  }
+
+  /** Un archivo de la documentación, con el token. Solo de la web del escuadrón. */
+  async descargarArchivo(url) {
+    let u;
+    try { u = new URL(url); } catch { u = null; }
+    if (!u || u.origin !== new URL(this.web).origin) throw new ErrorCuenta('Ese archivo no es de la web del escuadrón.', 'web');
+    const res = await this.peticion(u.pathname + u.search, { headers: { Accept: '*/*' } });
+    return Buffer.from(await res.arrayBuffer());
   }
 
   /** Cómo conectarse al servidor de DCS del escuadrón. Solo con sesión y sin caché (lleva la contraseña). */
