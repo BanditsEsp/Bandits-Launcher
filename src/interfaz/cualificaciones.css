@@ -2,7 +2,7 @@
    menú (plan + aviones) arriba, y debajo la escalera a la izquierda y la columna
    lateral (siguiente paso, cifras, leyenda) a la derecha. */
 
-.cq { overflow-y: auto; min-height: 0; padding-right: 8px; display: flex; flex-direction: column; gap: 18px; }
+.cq { overflow-y: auto; min-height: 0; padding-right: 8px; display: flex; flex-direction: column; gap: 18px; max-width: 1400px; } /* como Docs y Mods: no a todo el ancho */
 .cq::-webkit-scrollbar { width: 6px; }
 .cq::-webkit-scrollbar-track { background: transparent; }
 .cq::-webkit-scrollbar-thumb { background: var(--borde-fuerte); border-radius: 3px; }
@@ -52,7 +52,8 @@
 .cq-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
 @media (max-width: 1100px) { .cq-cuerpo { grid-template-columns: minmax(0, 1fr); } }
 
-.cq-escalera { display: flex; flex-direction: column; gap: 14px; }
+/* Programas (BCR, MCR…) uno al lado del otro; si no caben, uno debajo de otro. */
+.cq-escalera { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; align-items: start; }
 .cq-programa { padding: 16px 18px; border-radius: var(--radio); border: 1px solid var(--borde); background: var(--panel); }
 .cq-programa-cab { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
 .cq-programa-codigo { font-family: var(--fuente-titulos); font-size: 15px; letter-spacing: 0.08em; color: var(--acento); min-width: 54px; text-align: center; padding: 6px 8px; border-radius: 8px; background: var(--acento-suave); }
