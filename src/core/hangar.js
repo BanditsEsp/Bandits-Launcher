@@ -6,6 +6,7 @@
 // borra nada. Lo que el piloto ya tiene descargado se sigue poniendo al lanzar.
 
 const { execFile } = require('child_process');
+const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -156,14 +157,31 @@ async function versionInstalada(programa) {
   return null;
 }
 
-/** id -> { nombre, version } de las dependencias que el piloto tiene instaladas (o null). */
-async function versionesInstaladas(mods) {
+// Si el programa no está en el registro (instalado a mano, portable, copiado de otro PC…),
+// el piloto puede indicar dónde está su .exe: la versión sale del propio archivo.
+function versionDeExe(ruta) {
+  return new Promise((ok) => {
+    execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', '(Get-Item -LiteralPath $env:BL_RUTA).VersionInfo.ProductVersion'],
+      { windowsHide: true, timeout: 15000, env: { ...process.env, BL_RUTA: ruta } },
+      (err, stdout) => ok(err ? null : texto(String(stdout).replace(/,\s*/g, '.'), 40)));
+  });
+}
+
+/**
+ * id -> { nombre, version, manual?, ruta? } de las dependencias que el piloto tiene instaladas
+ * (o null). rutasManuales: id -> .exe que indicó él; solo cuenta si el registro no lo encuentra.
+ */
+async function versionesInstaladas(mods, rutasManuales = {}, leerVersion = versionDeExe) {
   if (process.platform !== 'win32') return {};
   const resultado = {};
   for (const m of mods) {
-    if (m.categoria === 'dependencia' && m.detectar?.programa) resultado[m.id] = await versionInstalada(m.detectar.programa);
+    if (m.categoria !== 'dependencia') continue;
+    const delRegistro = m.detectar?.programa ? await versionInstalada(m.detectar.programa) : null;
+    const ruta = rutasManuales[m.id];
+    if (delRegistro || !ruta) resultado[m.id] = delRegistro;
+    else resultado[m.id] = fs.existsSync(ruta) ? { nombre: m.nombre, version: await leerVersion(ruta), manual: true, ruta } : null;
   }
   return resultado;
 }
 
-module.exports = { extrasHangar, leerHangar, fotosGaleria, podarRecursos, versionesInstaladas, leerValores, BLOQUEADO };
+module.exports = { extrasHangar, leerHangar, fotosGaleria, podarRecursos, versionesInstaladas, versionDeExe, leerValores, BLOQUEADO };

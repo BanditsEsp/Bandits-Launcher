@@ -227,6 +227,7 @@ function lineaVersiones(m) {
     else {
       const viejo = pc.version && compararVersiones(pc.version, m.version) === -1;
       parte(pc.version ? `Instalado: ${textoVersion(pc.version)}` : 'Instalado', viejo ? 'viejo' : 'ok');
+      if (pc.manual) parte('Ruta indicada por ti');
       if (viejo) parte('Actualízalo con el instalador', 'nueva');
     }
     parte(`Última: ${textoVersion(m.version)}`);
@@ -276,6 +277,35 @@ function decorarTarjeta(m, fila, info) {
     });
     aviso.append(cambiar);
     info.append(aviso);
+  }
+
+  // SRS, Tacview…: si el launcher no lo encuentra en «Programas instalados» (portable, copiado
+  // de otro PC…), el piloto indica dónde está su .exe y deja de salir como «No instalado».
+  if (m.categoria === 'dependencia' && (!m.versionPc || m.versionPc.manual)) {
+    const fila = el('div', 'hg-ruta-dep');
+    const manual = m.versionPc?.manual;
+    if (manual) {
+      const ruta = el('span', 'hg-ruta-dep-texto', m.versionPc.ruta);
+      ruta.title = m.versionPc.ruta;
+      fila.append(ruta);
+    }
+    const boton = el('button', 'btn-texto', manual ? 'Cambiar' : 'Ya lo tengo: indicar dónde está');
+    boton.disabled = ocupado;
+    boton.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      accion(() => launcher.indicarDependencia(m.id));
+    });
+    fila.append(boton);
+    if (manual) {
+      const quitar = el('button', 'btn-texto', 'Quitar');
+      quitar.disabled = ocupado;
+      quitar.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        accion(() => launcher.indicarDependencia(m.id, true));
+      });
+      fila.append(quitar);
+    }
+    info.append(fila);
   }
 
   // Versión nueva del autor que el mando aún no ha aprobado: se ve, pero no se descarga.

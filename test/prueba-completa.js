@@ -634,6 +634,18 @@ function publicar(version, extra = []) {
     assert.deepStrictEqual(valores[0].valores, { DisplayName: 'DCS-SimpleRadio Standalone', DisplayVersion: '2.1.0.6' });
     paso('dependencias: lee la versión instalada del registro de Windows');
 
+    if (process.platform === 'win32') {
+      const { versionesInstaladas, versionDeExe } = require('../src/core/hangar');
+      const dep = { id: 'tacview', nombre: 'Tacview', categoria: 'dependencia', detectar: { programa: 'NoExisteBanditsXYZ' } };
+      assert.deepStrictEqual(await versionesInstaladas([dep]), { tacview: null }, 'sin ruta indicada: no instalado');
+      const exe = process.execPath; // node.exe: un .exe real con su versión en el archivo
+      assert.deepStrictEqual(await versionesInstaladas([dep], { tacview: exe }, async () => '1.9.4'),
+        { tacview: { nombre: 'Tacview', version: '1.9.4', manual: true, ruta: exe } });
+      assert.deepStrictEqual(await versionesInstaladas([dep], { tacview: path.join(dirCuenta, 'no-esta.exe') }), { tacview: null }, 'si el .exe ya no está, vuelve a «No instalado»');
+      assert.match(await versionDeExe(exe), /^\d+\.\d+/, 'la versión sale del propio .exe');
+      paso('dependencias: la ruta que indica el piloto cuenta si el registro no lo encuentra');
+    }
+
     let cambios = 0;
     const avisa = new Cuenta({ web: urlWeb, dirDatos: path.join(dirCuenta, 'avisa'), cifrado, abrirNavegador: navegador('bien'), alCambiar: () => cambios++, intervaloMs: 15 });
     fs.mkdirSync(path.join(dirCuenta, 'avisa'));

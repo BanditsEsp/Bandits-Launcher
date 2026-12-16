@@ -183,6 +183,10 @@ body.arrancando .saludo { animation: entrar 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.
 .hg-otra-version { margin-top: 8px; }
 .hg-otra-version .btn-primario { padding: 7px 16px; font-size: 11px; white-space: nowrap; }
 .mod.cat-dependencia { border-left-color: var(--acento-claro); }
+/* SRS, Tacview… que el piloto indicó a mano: su ruta y los botones para cambiarla o quitarla. */
+.hg-ruta-dep { display: flex; align-items: center; gap: 4px 8px; margin-top: 6px; font-size: 11px; min-width: 0; }
+.hg-ruta-dep .btn-texto { padding: 2px 4px; white-space: nowrap; }
+.hg-ruta-dep-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto-suave); font-family: Consolas, monospace; }
 /* Las tarjetas llevan overflow: hidden y la rejilla las encogía para que cupieran: cada fila mide lo que su contenido. */
 .rejilla-mods { grid-auto-rows: max-content; }
 .titulo-seccion { grid-column: 1 / -1; font-size: 13px; letter-spacing: 0.12em; color: var(--acento-claro); margin: 8px 0 -2px; }

@@ -6,6 +6,7 @@ Launcher de DCS World para Bandits Squad.
 - Noticias
 - Ajustes gráficos de DCS: las mismas opciones que su menú (pantalla, cabina, escalado, VR y mandos)
 - Entrar en DCS con o sin VR (recuerda la última)
+- SRS y Tacview: se detectan en «Programas instalados»; si no, el piloto indica dónde está su .exe
 - Actividad en Discord
 
 ## Descarga

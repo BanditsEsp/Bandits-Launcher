@@ -75,13 +75,15 @@ async function cargarAjustes() {
     ajustes.modoVr = valores.vrEnable ? 'vr' : 'monitor';
   }
   ajustes.discord ??= true;
+  // id de la dependencia -> su .exe, cuando el launcher no la encuentra sola (SRS, Tacview…).
+  if (!ajustes.rutasDependencias || typeof ajustes.rutasDependencias !== 'object') ajustes.rutasDependencias = {};
   await guardarAjustes();
 }
 
 async function refrescarRepositorio() {
   // Skins, mods y dependencias: de la web y solo con sesión (core/hangar.js).
   ({ manifest, sinConexion } = await leerHangar(cuenta, validarManifest));
-  versionesPc = await versionesInstaladas(manifest.mods);
+  versionesPc = await versionesInstaladas(manifest.mods, ajustes.rutasDependencias);
   // Si GitHub no responde (sin conexión o límite de peticiones), se quedan las últimas noticias que se vieron.
   const nuevas = await obtenerNoticias(config);
   if (!nuevas.fallo) {
@@ -414,6 +416,26 @@ function registrarIpc() {
     if (!manifest.listo || !manifest.mods.some((m) => m.id === id)) return estadoParaInterfaz();
     if (!(await gestor.pedirReemplazo(id))) return estadoParaInterfaz();
     return estadoParaInterfaz(await sincronizar());
+  }));
+
+  // Dependencia que el launcher no ve en «Programas instalados»: el piloto elige su .exe y
+  // deja de salir como «No instalado». Con null se olvida la ruta y se vuelve a buscar sola.
+  ipcMain.handle('indicar-dependencia', (_e, id, olvidar = false) => enCola(async () => {
+    const mod = manifest.mods.find((m) => m.id === id && m.categoria === 'dependencia');
+    if (!mod) return estadoParaInterfaz();
+    if (olvidar === true) delete ajustes.rutasDependencias[id];
+    else {
+      const r = await dialog.showOpenDialog(ventana, {
+        title: `¿Dónde está ${mod.nombre}? Elige su programa (.exe)`,
+        filters: [{ name: 'Programa', extensions: ['exe'] }],
+        properties: ['openFile'],
+      });
+      if (r.canceled || !r.filePaths[0]) return estadoParaInterfaz();
+      ajustes.rutasDependencias[id] = r.filePaths[0];
+    }
+    await guardarAjustes();
+    versionesPc = { ...versionesPc, ...(await versionesInstaladas([mod], ajustes.rutasDependencias)) };
+    return estadoParaInterfaz();
   }));
 
   ipcMain.handle('abrir-ubicacion', async (_e, id) => {
