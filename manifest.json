@@ -261,6 +261,26 @@
       }
     },
     {
+      "id": "mod-bandits",
+      "nombre": "MOD BANDITS",
+      "tipo": "mod",
+      "avion": "",
+      "avionCarpeta": "",
+      "destino": ".",
+      "version": "2026.12.16.1357",
+      "actualizado": "2026-12-16T13:57:55Z",
+      "origen": "TF51_Bandits_Modpack.zip",
+      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/mod-bandits.zip",
+      "sha256": "62d98b1c1f7e78df4c85535b6cde1c69b520ca1f6d2051533801f91c40674b3e",
+      "tamano": 13490240,
+      "descripcion": "Actualmente solo vale para fondo de pantalla y música del menú",
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Mods/tech/Bandits/Sounds/EditorMusic/MainMenuIn.ogg",
+        "tamano": 3757197
+      }
+    },
+    {
       "id": "samsitesassetpack",
       "nombre": "SAMSitesAssetPack",
       "tipo": "mod",

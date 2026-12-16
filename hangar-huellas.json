@@ -17,5 +17,6 @@
   "vfa-88-angry-badgers-low-vis": "[\"archivo\",\"VFA-88.Angry.Badgers.Low.Vis.rar\",null,null,null,null,false,null,null,null]",
   "f-16v-pobit": "[\"github\",null,\"v3.1\",null,\"Jonitane/F16V-PoBit-Downloads\",\"POBIT_F16V-*.zip\",true,\"F16V-PoBit/F16V-PoBit.exe\",null,null]",
   "srs": "[\"github\",null,\"2.4.1.0\",null,\"ciribob/DCS-SimpleRadioStandalone\",\"SRS-AutoUpdater.exe\",true,\"SRS-AutoUpdater.exe\",null,null]",
-  "tacview": "[\"drive\",null,\"1318216368-1793647585000\",\"https://drive.google.com/file/d/1k0Yf_08NMF1-LsLgoDyT-67zM8VCH32u/view\",null,null,true,\"TacviewSetup.exe\",null,null]"
+  "tacview": "[\"drive\",null,\"1318216368-1793647585000\",\"https://drive.google.com/file/d/1k0Yf_08NMF1-LsLgoDyT-67zM8VCH32u/view\",null,null,true,\"TacviewSetup.exe\",null,null]",
+  "mod-bandits": "[\"archivo\",null,null,null,null,null,false,null,null,\"https://s3.banditsesp.com/bandits-media/hangar/entrada/mod-bandits/m4PinQzE9K7m0621QU0v6yVl.zip\"]"
 }
