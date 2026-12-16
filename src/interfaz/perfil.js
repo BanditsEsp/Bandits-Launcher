@@ -46,6 +46,17 @@ function imagen(clase, url, alt = '') {
   return img;
 }
 
+// Caja «Documentación» de Perfil y Cualificaciones: lleva a Docs › Cualificaciones.
+function enlaceDocs(texto) {
+  const docs = el('div', 'pf-docs');
+  docs.append(el('span', 'pf-docs-icono'), el('div', 'pf-docs-texto'));
+  docs.lastChild.append(el('strong', null, 'Documentación'), el('span', null, texto));
+  const b = el('button', 'btn-contorno', 'Ver en Docs');
+  b.addEventListener('click', () => abrirDocs('cualificaciones'));
+  docs.append(b);
+  return docs;
+}
+
 function seccion(titulo, extra) {
   const s = el('section', 'pf-seccion');
   const cab = el('div', 'pf-seccion-cab');
@@ -402,12 +413,7 @@ function pintarCualificaciones(q) {
     }
     sec.append(lista);
   }
-  // La documentación de cada cualificación (manuales, BCR…) llegará más adelante.
-  const docs = el('div', 'pf-docs');
-  docs.append(el('span', 'pf-docs-icono'), el('div', 'pf-docs-texto'));
-  docs.lastChild.append(el('strong', null, 'Documentación'), el('span', null, 'Los manuales y guías de cada cualificación estarán aquí.'));
-  docs.append(el('span', 'pf-docs-chip', 'Próximamente'));
-  sec.append(docs);
+  sec.append(enlaceDocs('Los documentos de las cualificaciones a las que ya has llegado están en Docs.'));
   return sec;
 }
 

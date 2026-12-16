@@ -271,11 +271,7 @@ function columnaLateral(plan, ladder) {
   leyenda.append(cr);
   lado.append(leyenda);
 
-  const docs = el('div', 'pf-docs');
-  docs.append(el('span', 'pf-docs-icono'), el('div', 'pf-docs-texto'));
-  docs.lastChild.append(el('strong', null, 'Documentación'), el('span', null, 'Los manuales de cada cualificación estarán aquí. Mientras, pídelos en el hub de Discord («Mi documentación»).'));
-  docs.append(el('span', 'pf-docs-chip', 'Próximamente'));
-  lado.append(docs);
+  lado.append(enlaceDocs('Los documentos de tu cualificación actual y de las que ya tienes están en Docs. Los siguientes se desbloquean al avanzar.'));
   return lado;
 }
 

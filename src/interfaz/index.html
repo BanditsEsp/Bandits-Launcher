@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="perfil.css">
   <link rel="stylesheet" href="hangar-web.css">
   <link rel="stylesheet" href="cualificaciones.css">
+  <link rel="stylesheet" href="documentacion.css">
 </head>
 <body>
   <div class="fondo" aria-hidden="true">
@@ -246,16 +247,14 @@
   <main id="vista-documentacion" class="vista vista-lista">
     <header class="vista-cabecera">
       <div>
-        <div class="kicker">Bandits Squad</div>
+        <div class="kicker">Biblioteca del escuadrón</div>
         <h1>Documentación</h1>
       </div>
+      <div class="vista-acciones">
+        <button id="dc-refrescar" class="btn-contorno oculto-total">Actualizar</button>
+      </div>
     </header>
-    <div class="proximamente">
-      <div class="proximamente-icono"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7h8M8 11h6"/></svg></div>
-      <div class="kicker">En preparación</div>
-      <h2>Próximamente</h2>
-      <p>Aquí estarán los manuales, procedimientos y guías del escuadrón.</p>
-    </div>
+    <div id="dc-contenido" class="dc"></div>
   </main>
 
   <main id="vista-ajustes" class="vista vista-lista">
@@ -399,6 +398,24 @@
     <div id="dd-contenido" class="dialogo-contenido"></div>
   </dialog>
 
+  <dialog id="dc-visor" class="dialogo dc-visor">
+    <div class="dialogo-cabecera">
+      <div>
+        <div class="kicker">Piernógrafo del escuadrón</div>
+        <h2 id="dc-visor-titulo"></h2>
+      </div>
+      <button id="dc-visor-cerrar" class="btn-flecha" title="Cerrar">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dc-visor-cuerpo"><img id="dc-visor-img" alt=""></div>
+    <div class="dc-visor-pie">
+      <button id="dc-visor-ant" class="btn-contorno">Anterior</button>
+      <button id="dc-visor-guardar" class="btn-texto">Guardar copia</button>
+      <button id="dc-visor-sig" class="btn-contorno">Siguiente</button>
+    </div>
+  </dialog>
+
   <div id="avisos" class="avisos"></div>
   <script src="escuadrones.js"></script>
   <script src="app.js"></script>
@@ -406,5 +423,6 @@
   <script src="perfil.js"></script>
   <script src="hangar-web.js"></script>
   <script src="cualificaciones.js"></script>
+  <script src="documentacion.js"></script>
 </body>
 </html>

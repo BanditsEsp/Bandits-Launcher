@@ -12,6 +12,7 @@ const { detectarSavedGames, detectarDcsExe, sitiosDcs } = require('./core/rutas'
 const { lanzarDcs, argumentosDcs, dcsEnEjecucion, reparacionDcs, abrirReparacion, lanzarDesinstalacion } = require('./core/lanzador');
 const { registrarCuenta } = require('./cuenta-ipc');
 const { registrarHangar } = require('./hangar-ipc');
+const { registrarDocs } = require('./docs-ipc');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
 if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) config.urlBase = process.env.LAUNCHER_URL_BASE;
@@ -24,6 +25,7 @@ let ajustes = {};
 const MODOS_VR = ['vr', 'monitor'];
 let manifest = { mods: [], errores: [], bloqueado: true, listo: false };
 let cuenta = null; // sesión con la cuenta del escuadrón (cuenta-ipc.js)
+let docs = null; // la vista «Docs» y el piernógrafo (docs-ipc.js)
 let versionesPc = {}; // dependencias instaladas en Windows (SRS, Tacview…)
 let noticias = { launcher: [], escuadron: [] };
 let sinConexion = false;
@@ -99,6 +101,8 @@ async function refrescarRepositorio() {
   const galeria = cuenta ? await fotosGaleria(cuenta, (u) => recursos.permitido(u)) : [];
   if (galeria.length) fondos = galeria;
   podarRecursos(recursos.dir, urlsDeRecursos()).catch(() => {});
+  // Los piernógrafos del escuadrón que tiene añadidos el piloto, al día (sin esperar: descarga).
+  docs?.sincronizarPiernografo().catch((e) => console.warn('[piernografo]', e.message));
 }
 
 function urlsDeRecursos() {
@@ -665,6 +669,7 @@ if (!app.requestSingleInstanceLock()) {
       }),
     });
     registrarHangar({ cuenta, mods: () => manifest.mods });
+    docs = registrarDocs({ cuenta, dirDatos, ajustes: () => ajustes, guardar: guardarAjustes, ventana: () => ventana });
     await refrescarRepositorio();
     registrarIpc();
     crearVentana();

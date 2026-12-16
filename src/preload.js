@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('launcher', {
   estado: () => ipcRenderer.invoke('estado'),
@@ -44,6 +44,24 @@ contextBridge.exposeInMainWorld('launcher', {
     cualificaciones: () => ipcRenderer.invoke('cuenta-cualificaciones'),
     imagen: (url) => ipcRenderer.invoke('cuenta-imagen', url),
     abrirWeb: (url) => ipcRenderer.invoke('cuenta-abrir-web', url),
+  },
+  // La vista «Docs» y el piernógrafo (docs-ipc.js). Se piden por id, nunca por URL de descarga.
+  docs: {
+    lista: () => ipcRenderer.invoke('docs-lista'),
+    portada: (id) => ipcRenderer.invoke('docs-portada', id),
+    abrir: (archivoId) => ipcRenderer.invoke('docs-abrir', archivoId),
+    guardar: (archivoId) => ipcRenderer.invoke('docs-guardar', archivoId),
+    cualificacion: (url) => ipcRenderer.invoke('docs-cualificacion', url),
+    enlace: (url) => ipcRenderer.invoke('docs-enlace', url),
+    añadirEscuadron: (id) => ipcRenderer.invoke('kb-añadir-escuadron', id),
+    quitarEscuadron: (id) => ipcRenderer.invoke('kb-quitar-escuadron', id),
+    propias: (carpeta) => ipcRenderer.invoke('kb-propias', carpeta),
+    añadirPropias: (carpeta, rutas) => ipcRenderer.invoke('kb-añadir-propias', carpeta, rutas),
+    ordenar: (carpeta, archivos) => ipcRenderer.invoke('kb-ordenar', carpeta, archivos),
+    quitarPropia: (carpeta, archivo) => ipcRenderer.invoke('kb-quitar-propia', carpeta, archivo),
+    abrirCarpeta: (carpeta) => ipcRenderer.invoke('kb-abrir-carpeta', carpeta),
+    // La ruta en el PC de una imagen soltada en la vista (Electron ya no la pone en File.path).
+    rutaDe: (archivo) => webUtils.getPathForFile(archivo),
   },
   hangar: {
     servidor: () => ipcRenderer.invoke('hangar-servidor'),

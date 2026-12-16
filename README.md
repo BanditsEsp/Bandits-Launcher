@@ -7,6 +7,8 @@ Launcher de DCS World para Bandits Squad.
 - Ajustes gráficos de DCS: las mismas opciones que su menú (pantalla, cabina, escalado, VR y mandos)
 - Entrar en DCS con o sin VR (recuerda la última)
 - SRS y Tacview: se detectan en «Programas instalados»; si no, el piloto indica dónde está su .exe
+- Docs: manuales, guías, briefings de las misiones y los documentos de las cualificaciones a las que has llegado (se publican en banditsesp.com › Admin › Documentación)
+- Piernógrafo de DCS: los del escuadrón se añaden con un botón y se mantienen al día solos; tus propias hojas (PNG o JPG) se sueltan en «Mi piernógrafo»
 - Actividad en Discord
 
 ## Descarga

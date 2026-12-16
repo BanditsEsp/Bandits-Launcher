@@ -368,10 +368,13 @@ function panelBloqueo(que) {
     mods: 'Inicia sesión para ver los mods',
     servidor: 'Inicia sesión para ver el servidor',
     cualificaciones: 'Inicia sesión para ver tus cualificaciones',
+    documentacion: 'Inicia sesión para ver la documentación',
   };
   caja.append(icono, el('div', 'kicker', 'Solo para pilotos del escuadrón'), el('h2', null, titulos[que]));
   caja.append(el('p', null, que === 'cualificaciones'
     ? 'Tu escalera del programa de instrucción, avión por avión, sale de tu cuenta de banditsesp.com. Entra y aparecerá aquí.'
+    : que === 'documentacion'
+    ? 'Los manuales, guías, piernógrafos y briefings son del escuadrón. Entra con tu cuenta de banditsesp.com y aparecerán aquí.'
     : 'Las skins, los mods y los datos para entrar al servidor son del escuadrón. Entra con tu cuenta de banditsesp.com y aparecerán aquí.'));
   const b = el('button', 'btn-primario', 'Iniciar sesión');
   b.addEventListener('click', entrar);
@@ -878,6 +881,7 @@ function pintarHangarWeb() {
     if (habia) cargarOperaciones();
     if (vistaActual === 'servidor') cargarServidor();
     if (habia && typeof reiniciarCualificaciones === 'function') reiniciarCualificaciones();
+    if (habia && typeof reiniciarDocs === 'function') reiniciarDocs();
   }
 }
 
