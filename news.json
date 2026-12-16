@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.0.7",
+      "titulo": "Inicio, como antes",
+      "fecha": "16 dic 2026 · v2.0.7",
+      "texto": "Tu nombre y tu perfil vuelven a salir arriba, y las próximas operaciones abajo, junto al botón de lanzar."
+    },
+    {
       "version": "2.0.6",
       "titulo": "El autor de la foto, arriba",
       "fecha": "16 dic 2026 · v2.0.6",
@@ -11,12 +17,6 @@
       "titulo": "Inicio reordenado",
       "fecha": "16 dic 2026 · v2.0.5",
       "texto": "En Inicio, las próximas operaciones salen ahora arriba, y tu nombre y tu perfil quedan abajo, junto al botón de lanzar."
-    },
-    {
-      "version": "2.0.4",
-      "titulo": "El botón de lanzar, entero",
-      "fecha": "16 dic 2026 · v2.0.4",
-      "texto": "Los textos «Lanzar DCS» y «DCS en marcha» del botón grande ya se leen enteros, sin que se corte la última letra."
     }
   ]
 }
