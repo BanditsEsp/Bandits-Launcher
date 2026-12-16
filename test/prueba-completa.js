@@ -471,7 +471,8 @@ function publicar(version, extra = []) {
       if (u.pathname === '/api/launcher/hangar') {
         return json(200, { version: 1, mods: [
           { id: 'skin-bandits', nombre: 'Bandits Low Vis', categoria: 'skin', tipo: 'livery', destino: '.', version: '2026.12.14.1930', url: 'https://github.com/x/skin.zip', obligatorio: true,
-            escuadron: 'BANDITS', escuadronNombre: 'Escuadrón Bandits', imagenes: ['https://s3.banditsesp.com/hangar/fotos/a.webp', 'javascript:alert(1)'] },
+            escuadron: 'BANDITS', escuadronNombre: 'Escuadrón Bandits', escuadronOrden: 2,
+            fuerza: { clave: 'USAF', nombre: 'UNITED STATES AIR FORCE', orden: 1, pais: 'Estados Unidos', paisCodigo: 'US', logo: 'http://inseguro.png' }, imagenes: ['https://s3.banditsesp.com/hangar/fotos/a.webp', 'javascript:alert(1)'] },
           { id: 'srs', nombre: 'SRS', categoria: 'dependencia', tipo: 'instalador', ejecutable: 'SRS-AutoUpdater.exe', destino: '.', version: '2.4.1.0', url: 'https://github.com/x/srs.zip',
             ultimaVersion: '2.5.0.0', origen: { tipo: 'github', repo: 'ciribob/DCS-SimpleRadioStandalone' }, detectar: { programa: 'SimpleRadio' } },
         ] });
@@ -531,6 +532,9 @@ function publicar(version, extra = []) {
     assert.deepStrictEqual(h.manifest.mods.map((m) => [m.id, m.categoria, m.obligatorio]), [['skin-bandits', 'skin', true], ['srs', 'dependencia', false]]);
     assert.deepStrictEqual(h.manifest.mods[0].imagenes, ['https://s3.banditsesp.com/hangar/fotos/a.webp'], 'solo fotos https');
     assert.strictEqual(h.manifest.mods[0].escuadronNombre, 'Escuadrón Bandits');
+    // Orden y fuerza de la web: pasan la validación (el logo sin https se descarta).
+    assert.strictEqual(h.manifest.mods[0].escuadronOrden, 2);
+    assert.deepStrictEqual([h.manifest.mods[0].fuerza.pais, h.manifest.mods[0].fuerza.paisCodigo, h.manifest.mods[0].fuerza.logo], ['Estados Unidos', 'US', null]);
     assert.strictEqual(h.manifest.mods[1].ultimaVersion, '2.5.0.0');
     assert.strictEqual(h.manifest.mods[1].origen.url, 'https://github.com/ciribob/DCS-SimpleRadioStandalone/releases');
     assert.deepStrictEqual(h.manifest.mods[1].detectar, { programa: 'SimpleRadio' });

@@ -75,6 +75,9 @@ body.arrancando .saludo { animation: entrar 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.
 .hg-mini img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s; }
 .hg-mini:hover img { transform: scale(1.08); }
 .hg-mini:hover { border-color: var(--acento); }
+.hg-mini.icono { width: 76px; height: 76px; padding: 8px; background: radial-gradient(circle at 50% 40%, rgba(96, 165, 250, 0.18), rgba(8, 13, 28, 0.8)); }
+.hg-mini.icono img { object-fit: contain; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5)); }
+.hg-mini.icono:hover img { transform: scale(1.05); }
 .hg-mini-n { position: absolute; right: 4px; bottom: 4px; font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 6px; border-radius: 99px; background: rgba(8, 13, 28, 0.85); color: #fff; }
 .hg-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .hg-etiqueta { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--borde); color: var(--texto-suave); background: rgba(8, 13, 28, 0.6); }
@@ -85,14 +88,37 @@ body.arrancando .saludo { animation: entrar 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.
 .mod-derecha .btn-primario { padding: 8px 14px; }
 
 /* Skins en ficha (1.9.0): la foto manda y se pasan sus fotos dentro de la tarjeta. */
-#lista-skins.skins-flujo { display: grid; grid-template-columns: repeat(var(--columnas, 1), minmax(0, 1fr)); column-gap: 14px; row-gap: 6px; align-items: start; align-content: start; }
-.skins-flujo > .lista-vacia, .skins-flujo > .hg-bloqueo { grid-column: 1 / -1; }
-.skins-flujo .grupo-avion { min-width: 0; margin-bottom: 10px; }
-.skins-flujo .grupo-cabecera { flex-wrap: wrap; row-gap: 4px; }
-.skins-flujo .grupo-titulo { flex-wrap: wrap; row-gap: 4px; flex: 1 1 auto; min-width: 0; }
-.skins-flujo .grupo-titulo h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.skins-flujo .grupo-separador { min-width: 12px; }
-.skins-flujo .grupo-rejilla { grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: 14px; }
+
+/* 1.9.1: agrupadas como la página de Escuadrones (país › fuerza › escuadrón) y fichas
+   grandes, la foto como protagonista. */
+.skins-pais { margin-bottom: 26px; }
+.skins-pais-cab { display: flex; align-items: center; gap: 14px; padding: 4px 0 12px; margin-bottom: 10px; border-bottom: 1px solid var(--borde-fuerte); }
+.skins-pais-cab h2 { margin: 0; font-family: var(--fuente-titulos); font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-fuerte); }
+.skins-pais-n { margin-left: auto; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--texto-suave); }
+.skins-bandera { width: 40px; height: 27px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 4px 12px rgba(0, 0, 0, 0.4); font-size: 11px; color: var(--texto-suave); background: rgba(8, 13, 28, 0.6); }
+.skins-bandera svg { width: 100%; height: 100%; display: block; stroke: none; } /* sin el trazo global de los iconos */
+.skins-fuerza { margin: 0 0 14px; padding-left: 16px; border-left: 2px solid rgba(96, 165, 250, 0.25); }
+.skins-fuerza-cab { display: flex; align-items: center; gap: 12px; margin: 6px 0 8px; }
+.skins-fuerza-logo { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6)); }
+.skins-fuerza-texto { display: flex; flex-direction: column; min-width: 0; }
+.skins-fuerza-texto strong { font-size: 15px; font-weight: 500; letter-spacing: 0.08em; color: var(--acento-claro); }
+.skins-fuerza-texto span { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--texto-suave); }
+
+#lista-skins .skins-escuadrones { display: grid; grid-template-columns: repeat(var(--columnas, 1), minmax(0, 1fr)); column-gap: 18px; align-items: start; }
+#lista-skins .skins-escuadrones > .grupo-avion { min-width: 0; margin-bottom: 8px; }
+#lista-skins .skins-escuadrones .grupo-cabecera { flex-wrap: wrap; row-gap: 4px; }
+#lista-skins .skins-escuadrones .grupo-titulo { flex-wrap: wrap; row-gap: 4px; flex: 1 1 auto; min-width: 0; }
+#lista-skins .skins-escuadrones .grupo-titulo h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lista-skins .skins-escuadrones .grupo-separador { min-width: 12px; }
+#lista-skins .grupo-rejilla { grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: 18px; }
+#lista-skins .ficha-titulo { left: 18px; right: 18px; bottom: 16px; gap: 6px; }
+#lista-skins .ficha-titulo .mod-nombre { font-size: 20px; }
+#lista-skins .ficha-titulo .avion { font-size: 12.5px; }
+#lista-skins .ficha-titulo .icono-modulo { width: 24px; height: 24px; }
+#lista-skins .ficha .ficha-info { padding: 0 18px; }
+#lista-skins .ficha .ficha-info .mod-desc { font-size: 13.5px; }
+#lista-skins .ficha-parche { max-width: 160px; }
+#lista-skins .ficha-flecha { width: 40px; height: 40px; margin-top: -20px; }
 
 .mod.ficha { grid-template-columns: auto 1fr; grid-template-areas: "foto foto" "info info" "inter derecha"; gap: 12px; align-items: center; align-content: start; padding: 0 0 14px; border-left-width: 1px; }
 .mod.ficha:hover { transform: translateY(-3px); }

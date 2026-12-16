@@ -17,13 +17,17 @@ const numero = (n, dec = 0) => (n == null ? '—' : Number(n).toLocaleString('es
 // locales): las pide el proceso principal, que las guarda en caché. Mientras
 // cargan, y si fallan, la imagen sigue ocupando su sitio pero no se ve (clase
 // pf-img-oculta): así no se descolocan las filas. Devuelve si se ha podido poner.
+// Un SVG solo se pinta en <img> si el Blob dice que lo es (los PNG/WebP se reconocen solos).
+// En <img> el SVG no ejecuta scripts.
+const tipoImagen = (url) => (/\.svg(\?|$)/i.test(url) ? { type: 'image/svg+xml' } : {});
+
 function ponerImagen(img, url) {
   img.classList.add('pf-img-oculta');
   if (!url) return Promise.resolve(false);
   return new Promise(async (fin) => {
     let src;
     try {
-      if (!imagenesPerfil.has(url)) imagenesPerfil.set(url, cuenta.imagen(url).then((d) => URL.createObjectURL(new Blob([d]))));
+      if (!imagenesPerfil.has(url)) imagenesPerfil.set(url, cuenta.imagen(url).then((d) => URL.createObjectURL(new Blob([d], tipoImagen(url)))));
       src = await imagenesPerfil.get(url);
     } catch {
       imagenesPerfil.delete(url); // se puede volver a intentar

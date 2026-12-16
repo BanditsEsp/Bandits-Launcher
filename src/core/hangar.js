@@ -13,6 +13,20 @@ const crypto = require('crypto');
 const urlHttps = (u) => (typeof u === 'string' && /^https:\/\//.test(u) && u.length < 600 ? u : null);
 const texto = (t, max = 200) => (typeof t === 'string' && t.trim() ? t.trim().slice(0, max) : null);
 
+// País y fuerza del escuadrón (web 3.219.0), para agrupar las skins como la página de Escuadrones.
+function fuerzaDe(f) {
+  if (!f || typeof f !== 'object' || !texto(f.nombre, 80)) return null;
+  return {
+    clave: texto(f.clave, 40),
+    nombre: texto(f.nombre, 80),
+    subtitulo: texto(f.subtitulo, 140),
+    logo: urlHttps(f.logo),
+    orden: Number.isFinite(f.orden) ? f.orden : 99,
+    pais: texto(f.pais, 60),
+    paisCodigo: /^[A-Z]{2}$/.test(f.paisCodigo || '') ? f.paisCodigo : null,
+  };
+}
+
 /**
  * Lo que la web añade a cada skin o mod además de lo del manifest de siempre
  * (repositorio.js valida lo de siempre y mezcla esto). Con el manifest viejo de
@@ -27,6 +41,9 @@ function extrasHangar(m) {
     escuadron: texto(m?.escuadron, 40),
     escuadronNombre: texto(m?.escuadronNombre, 80),
     parche: urlHttps(m?.parche),
+    fuerza: fuerzaDe(m?.fuerza),
+    // Posición del escuadrón que elige el mando en Admin › Hangar › Skins (web 3.218.0).
+    escuadronOrden: Number.isFinite(m?.escuadronOrden) ? m.escuadronOrden : null,
     iconoAvion: urlHttps(m?.iconoAvion),
     imagenes: (Array.isArray(m?.imagenes) ? m.imagenes : []).map(urlHttps).filter(Boolean).slice(0, 12),
     ultimaVersion: texto(m?.ultimaVersion, 80),

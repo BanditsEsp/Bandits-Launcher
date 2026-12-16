@@ -48,7 +48,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .vista { position: fixed; left: 76px; right: 0; top: 0; bottom: 0; display: none; }
 .vista.visible { display: grid; }
 
-.vista-inicio { grid-template-columns: 1fr auto; grid-template-rows: auto 1fr auto; padding: 46px 34px 26px 36px; gap: 0 30px; }
+.vista-inicio { grid-template-columns: 1fr auto; grid-template-rows: auto 1fr auto auto; padding: 46px 34px 14px 36px; gap: 0 30px; }
 .novedades { grid-column: 1; grid-row: 1; max-width: 600px; }
 .novedad-fila { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
 .novedad-texto { flex: 1; min-width: 0; }
@@ -90,7 +90,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tira-vacia { color: var(--texto-suave); font-size: 13px; padding: 14px 0; }
 
-.lanzar-bloque { width: 280px; flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 7px; }
+.lanzar-bloque { width: 380px; flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 7px; }
 .chip { align-self: flex-end; font-size: 10.5px; padding: 3px 11px; border-radius: 99px; background: rgba(8, 13, 28, 0.7); border: 1px solid var(--borde); color: var(--texto-suave); letter-spacing: 0.1em; text-transform: uppercase; }
 .chip.ok { color: var(--ok); }
 .chip.mal { color: var(--aviso); }
@@ -144,6 +144,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .check { display: flex !important; gap: 12px; align-items: flex-start; line-height: 1.5; text-transform: none !important; letter-spacing: normal !important; font-size: 13.5px !important; padding: 12px 14px; border-radius: 12px; background: rgba(30, 41, 72, 0.5); border: 1px solid var(--borde); }
 .check input { margin-top: 4px; accent-color: var(--acento-fuerte); width: 16px; height: 16px; }
 .check strong { color: var(--texto-fuerte); font-weight: 500; }
+.check small { display: block; margin-top: 2px; font-size: 12px; color: var(--texto-suave); }
 .fila-botones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
 .espaciador { flex: 1; }
 
@@ -332,8 +333,22 @@ body.arrancando .rail-btn { animation: fundido 0.5s both; }
 .dialogo-confirmar p { margin: 0; line-height: 1.6; white-space: pre-line; color: var(--texto); }
 .dialogo-confirmar .fila-botones { margin-top: 20px; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
-.lanzar-bloque .creditos-equipo { margin-top: 0; font-size: 9.5px; opacity: 0.75; }
-.redes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.redes { display: flex; justify-content: center; gap: 8px; }
+
+/* Pie de Inicio (1.9.1): versión, autores y redes, centrado abajo. */
+.inicio-pie { grid-column: 1 / -1; grid-row: 4; display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.inicio-pie .credito { margin: 0; min-height: 0; text-align: center; }
+.inicio-pie .creditos-equipo { opacity: 0.8; }
+.inicio-pie-punto { width: 4px; height: 4px; border-radius: 50%; background: var(--borde-fuerte); }
+.inicio-pie .red { width: 28px; height: 28px; }
+
+/* «Lanzar DCS» y, a su lado, el gris que abre DCS en su propia pantalla de inicio. */
+.lanzar-fila { display: flex; gap: 10px; align-items: stretch; }
+.lanzar-fila .btn-lanzar { flex: 1; min-width: 0; }
+.btn-launcher-dcs { flex: none; width: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 8px 6px; border-radius: 22px; border: 1px solid rgba(203, 213, 225, 0.22); background: linear-gradient(160deg, #475569, #1e293b); color: #e2e8f0; font: inherit; font-size: 10.5px; line-height: 1.2; letter-spacing: 0.1em; text-transform: uppercase; text-align: center; box-shadow: 0 10px 26px rgba(8, 13, 28, 0.5); transition: transform 0.15s, filter 0.15s; }
+.btn-launcher-dcs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.btn-launcher-dcs:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.15); }
+.btn-launcher-dcs:disabled { opacity: 0.45; cursor: default; }
 .red { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; background: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); transition: transform 0.12s ease; }
 .red:hover { transform: scale(1.1); }
 .red img { width: 17px; height: 17px; display: block; }

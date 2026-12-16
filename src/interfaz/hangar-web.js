@@ -167,25 +167,6 @@ function fichaSkin(m, fila) {
   fila.prepend(foto);
 }
 
-// Los escuadrones con pocas skins se ponen uno al lado del otro: cada grupo ocupa
-// tantas columnas como skins tiene (sin pasar del ancho), en el orden de la web.
-const ANCHO_FICHA = 320;
-const HUECO_FICHA = 14;
-
-function colocarGruposSkins() {
-  const lista = $('lista-skins');
-  if (!lista || !lista.classList.contains('skins-flujo')) return;
-  const ancho = lista.clientWidth - 8;
-  const columnas = Math.max(1, Math.floor((ancho + HUECO_FICHA) / (ANCHO_FICHA + HUECO_FICHA)));
-  lista.style.setProperty('--columnas', columnas);
-  for (const g of lista.querySelectorAll(':scope > .grupo-avion')) {
-    const n = Math.min(Number(g.dataset.n) || 1, columnas);
-    g.style.gridColumn = `span ${n}`;
-    g.style.setProperty('--n', n);
-  }
-}
-new ResizeObserver(() => colocarGruposSkins()).observe($('lista-skins'));
-
 // Tarjetas abiertas: sobreviven a los repintados de la lista.
 const expandidas = new Set();
 
@@ -293,7 +274,8 @@ function decorarTarjeta(m, fila, info) {
   if (m.imagenes?.length && m.categoria !== 'skin') {
     const texto = el('div', 'hg-texto');
     texto.append(...info.childNodes);
-    const mini = el('button', 'hg-mini');
+    // Las dependencias (SRS, Tacview) traen su icono, no una foto: entero, sin recortar.
+    const mini = el('button', `hg-mini${m.categoria === 'dependencia' ? ' icono' : ''}`);
     mini.title = 'Ver fotos';
     mini.setAttribute('aria-expanded', String(expandidas.has(m.id)));
     const img = el('img');
@@ -342,7 +324,7 @@ function panelBloqueo(que) {
     : 'Las skins, los mods y los datos para entrar al servidor son del escuadrón. Entra con tu cuenta de banditsesp.com y aparecerán aquí.'));
   const b = el('button', 'btn-primario', 'Iniciar sesión');
   b.addEventListener('click', entrar);
-  caja.append(b, el('p', 'nota', 'Lo que ya tienes descargado se sigue poniendo al lanzar DCS.'));
+  caja.append(b, el('p', 'nota', 'Lo que ya tienes instalado sigue en DCS.'));
   return caja;
 }
 

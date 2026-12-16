@@ -291,6 +291,22 @@ function guardarPlegados() {
   try { localStorage.setItem('grupos-plegados', JSON.stringify([...plegados])); } catch { /* da igual */ }
 }
 
+// Banderas dibujadas aquí (la CSP no deja cargar imágenes de fuera y los emojis de
+// bandera no se ven en Windows). Solo las de los países que tiene el escuadrón.
+const BANDERAS = {
+  ES: '<svg viewBox="0 0 3 2"><rect width="3" height="2" fill="#c60b1e"/><rect y=".5" width="3" height="1" fill="#ffc400"/></svg>',
+  US: '<svg viewBox="0 0 19 13"><rect width="19" height="13" fill="#b22234"/><path d="M0 1.5h19M0 3.5h19M0 5.5h19M0 7.5h19M0 9.5h19M0 11.5h19" stroke="#fff" stroke-width="1"/><rect width="7.6" height="7" fill="#3c3b6e"/></svg>',
+};
+
+function banderaPais(codigo) {
+  const b = el('span', 'skins-bandera');
+  if (BANDERAS[codigo]) b.innerHTML = BANDERAS[codigo];
+  else b.textContent = codigo || '·';
+  return b;
+}
+
+// Skins agrupadas como la página de Escuadrones de la web: país › fuerza › escuadrón.
+// Con un catálogo sin fuerzas (web antigua o caché), solo por escuadrón, como antes.
 function pintarGrupos(contenedor, mods, vacio) {
   contenedor.replaceChildren();
   if (!mods.length) {
@@ -311,59 +327,128 @@ function pintarGrupos(contenedor, mods, vacio) {
   });
 
   let i = 0;
-  for (const [escuadron, lista] of orden) {
-    const instaladas = lista.filter((m) => m.seleccionado).length;
-    const nuevas = lista.filter((m) => m.pendiente).length;
-    const grupo = el('section', `grupo-avion${plegados.has(escuadron) && !nuevas ? ' plegado' : ''}`);
-    grupo.style.setProperty('--i', i);
-    grupo.dataset.n = lista.length; // columnas que ocupa (hangar-web.js, colocarGruposSkins)
-
-    const cab = el('div', 'grupo-cabecera');
-    const titulo = el('button', 'grupo-titulo');
-    titulo.innerHTML = '<svg class="grupo-flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
-    const parche = el('img', 'grupo-parche');
-    parche.src = parcheEscuadron(escuadron);
-    parche.alt = '';
-    titulo.append(parche, el('h2', null, escuadron));
-    const aviones = [...new Set(lista.map((m) => m.avion).filter(Boolean))];
-    const iconos = el('span', 'grupo-iconos');
-    for (const avion of aviones) iconos.appendChild(iconoAvion(avion) || el('span', 'grupo-avion-texto', avion));
-    titulo.appendChild(iconos);
-    const resumen = `${lista.length} ${lista.length === 1 ? 'skin' : 'skins'} · ${instaladas} instalada${instaladas === 1 ? '' : 's'}`;
-    titulo.appendChild(el('span', 'grupo-resumen', resumen));
-    if (nuevas) titulo.appendChild(el('span', 'insignia-nuevo', nuevas === 1 ? '1 nueva' : `${nuevas} nuevas`));
-    titulo.addEventListener('click', () => {
-      grupo.classList.toggle('plegado');
-      if (grupo.classList.contains('plegado')) plegados.add(escuadron); else plegados.delete(escuadron);
-      guardarPlegados();
-    });
-    cab.appendChild(titulo);
-
-    const sinActivar = lista.filter((m) => !m.seleccionado && !m.pendiente);
-    cab.appendChild(el('div', 'grupo-separador'));
-    if (sinActivar.length) {
-      const todas = el('button', 'btn-texto', 'Instalar todas');
-      todas.disabled = ocupado || estado.dcsAbierto;
-      todas.addEventListener('click', () => accion(() => instalarVarias(sinActivar), `Instalando skins de ${escuadron}…`));
-      cab.appendChild(todas);
-    }
-    grupo.appendChild(cab);
-
-    const cuerpo = el('div', 'grupo-cuerpo');
-    const rejilla = el('div', 'grupo-rejilla');
-    ordenarNuevasPrimero(lista).forEach((m, j) => {
-      const t = crearTarjeta(m);
-      if (typeof fichaSkin === 'function') fichaSkin(m, t);
-      t.style.setProperty('--i', i + j);
-      rejilla.appendChild(t);
-    });
-    cuerpo.appendChild(rejilla);
-    grupo.appendChild(cuerpo);
-    contenedor.appendChild(grupo);
-    i++;
+  // Los escuadrones van en una rejilla (ver colocarGruposSkins): los de pocas skins, en la misma fila.
+  const escuadrones = (lista) => {
+    const caja = el('div', 'skins-escuadrones');
+    for (const [escuadron, skins] of lista) caja.appendChild(grupoEscuadron(escuadron, skins, i++));
+    return caja;
+  };
+  if (!orden.some(([, lista]) => lista.some((m) => m.fuerza))) {
+    contenedor.appendChild(escuadrones(orden));
+    colocarGruposSkins();
+    return;
   }
-  contenedor.classList.add('skins-flujo');
-  if (typeof colocarGruposSkins === 'function') colocarGruposSkins();
+
+  // País (por la primera de sus fuerzas) › fuerza (orden de la web) › escuadrones.
+  const paises = new Map();
+  for (const [escuadron, lista] of orden) {
+    const f = lista.find((m) => m.fuerza)?.fuerza || null;
+    const claveP = f ? (f.paisCodigo || f.pais || '?') : '~';
+    if (!paises.has(claveP)) paises.set(claveP, { nombre: f ? (f.pais || 'Otros países') : 'Otras skins', codigo: f?.paisCodigo, orden: 999, fuerzas: new Map() });
+    const pais = paises.get(claveP);
+    pais.orden = Math.min(pais.orden, f ? f.orden : 999);
+    const claveF = f ? (f.clave || f.nombre) : '~';
+    if (!pais.fuerzas.has(claveF)) pais.fuerzas.set(claveF, { fuerza: f, grupos: [] });
+    pais.fuerzas.get(claveF).grupos.push([escuadron, lista]);
+  }
+  for (const pais of [...paises.values()].sort((a, b) => a.orden - b.orden)) {
+    const seccion = el('section', 'skins-pais');
+    const cab = el('header', 'skins-pais-cab');
+    const total = [...pais.fuerzas.values()].reduce((n, x) => n + x.grupos.reduce((k, [, l]) => k + l.length, 0), 0);
+    cab.append(pais.codigo || pais.nombre !== 'Otras skins' ? banderaPais(pais.codigo) : '', el('h2', null, pais.nombre), el('span', 'skins-pais-n', `${total} ${total === 1 ? 'skin' : 'skins'}`));
+    seccion.appendChild(cab);
+    for (const { fuerza, grupos: deFuerza } of [...pais.fuerzas.values()].sort((a, b) => (a.fuerza?.orden ?? 999) - (b.fuerza?.orden ?? 999))) {
+      const bloque = el('div', 'skins-fuerza');
+      if (fuerza) {
+        const fc = el('div', 'skins-fuerza-cab');
+        if (fuerza.logo && typeof imagenHangar === 'function') {
+          const logo = el('img', 'skins-fuerza-logo');
+          logo.alt = '';
+          imagenHangar(logo, fuerza.logo);
+          fc.appendChild(logo);
+        }
+        const t = el('div', 'skins-fuerza-texto');
+        t.append(el('strong', null, fuerza.nombre));
+        if (fuerza.subtitulo) t.append(el('span', null, fuerza.subtitulo));
+        fc.appendChild(t);
+        bloque.appendChild(fc);
+      }
+      bloque.appendChild(escuadrones(deFuerza));
+      seccion.appendChild(bloque);
+    }
+    contenedor.appendChild(seccion);
+  }
+  colocarGruposSkins();
+}
+
+// Cada escuadrón ocupa tantas columnas como skins tiene (sin pasar del ancho): así un
+// escuadrón de una sola skin no deja el resto de la fila vacía.
+const ANCHO_FICHA = 460;
+const HUECO_FICHA = 18;
+
+function colocarGruposSkins() {
+  for (const caja of document.querySelectorAll('#lista-skins .skins-escuadrones')) {
+    const columnas = Math.max(1, Math.floor((caja.clientWidth + HUECO_FICHA) / (ANCHO_FICHA + HUECO_FICHA)));
+    caja.style.setProperty('--columnas', columnas);
+    for (const g of caja.children) {
+      const n = Math.min(Number(g.dataset.n) || 1, columnas);
+      g.style.gridColumn = `span ${n}`;
+      g.style.setProperty('--n', n);
+    }
+  }
+}
+new ResizeObserver(() => colocarGruposSkins()).observe($('lista-skins'));
+
+// Un escuadrón: cabecera plegable (parche, aviones, cuántas hay) y sus fichas.
+function grupoEscuadron(escuadron, lista, i) {
+  const instaladas = lista.filter((m) => m.seleccionado).length;
+  const nuevas = lista.filter((m) => m.pendiente).length;
+  const grupo = el('section', `grupo-avion${plegados.has(escuadron) && !nuevas ? ' plegado' : ''}`);
+  grupo.style.setProperty('--i', i);
+  grupo.dataset.n = lista.length; // columnas que ocupa (colocarGruposSkins)
+
+  const cab = el('div', 'grupo-cabecera');
+  const titulo = el('button', 'grupo-titulo');
+  titulo.innerHTML = '<svg class="grupo-flecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
+  const parche = el('img', 'grupo-parche');
+  parche.src = parcheEscuadron(escuadron);
+  parche.alt = '';
+  titulo.append(parche, el('h2', null, escuadron));
+  const aviones = [...new Set(lista.map((m) => m.avion).filter(Boolean))];
+  const iconos = el('span', 'grupo-iconos');
+  for (const avion of aviones) iconos.appendChild(iconoAvion(avion) || el('span', 'grupo-avion-texto', avion));
+  titulo.appendChild(iconos);
+  const resumen = `${lista.length} ${lista.length === 1 ? 'skin' : 'skins'} · ${instaladas} instalada${instaladas === 1 ? '' : 's'}`;
+  titulo.appendChild(el('span', 'grupo-resumen', resumen));
+  if (nuevas) titulo.appendChild(el('span', 'insignia-nuevo', nuevas === 1 ? '1 nueva' : `${nuevas} nuevas`));
+  titulo.addEventListener('click', () => {
+    grupo.classList.toggle('plegado');
+    if (grupo.classList.contains('plegado')) plegados.add(escuadron); else plegados.delete(escuadron);
+    guardarPlegados();
+  });
+  cab.appendChild(titulo);
+
+  const sinActivar = lista.filter((m) => !m.seleccionado && !m.pendiente);
+  cab.appendChild(el('div', 'grupo-separador'));
+  if (sinActivar.length) {
+    const todas = el('button', 'btn-texto', 'Instalar todas');
+    todas.disabled = ocupado || estado.dcsAbierto;
+    todas.addEventListener('click', () => accion(() => instalarVarias(sinActivar), `Instalando skins de ${escuadron}…`));
+    cab.appendChild(todas);
+  }
+  grupo.appendChild(cab);
+
+  const cuerpo = el('div', 'grupo-cuerpo');
+  const rejilla = el('div', 'grupo-rejilla');
+  ordenarNuevasPrimero(lista).forEach((m, j) => {
+    const t = crearTarjeta(m);
+    if (typeof fichaSkin === 'function') fichaSkin(m, t);
+    t.style.setProperty('--i', i + j);
+    rejilla.appendChild(t);
+  });
+  cuerpo.appendChild(rejilla);
+  grupo.appendChild(cuerpo);
+  return grupo;
 }
 
 const nuevosDe = (tipo) => estado.mods.filter((m) => m.pendiente && (tipo === 'mod' ? m.tipo !== 'livery' : m.tipo === 'livery'));
@@ -460,6 +545,7 @@ function pintar() {
   chip.textContent = 'Sin conexión';
   chip.className = `chip mal${estado.sinConexion ? '' : ' oculto'}`;
   $('btn-lanzar').disabled = ocupado || estado.dcsAbierto;
+  $('btn-launcher-dcs').disabled = ocupado || estado.dcsAbierto;
   $('btn-lanzar-texto').textContent = estado.dcsAbierto ? 'DCS en marcha' : 'Lanzar DCS';
   const porBajar = estado.mods.filter((m) => m.seleccionado && !m.alDia).length;
   $('btn-lanzar-sub').textContent = estado.dcsAbierto ? 'En vuelo' : porBajar ? `${porBajar} por descargar antes` : 'Listo para despegar';
@@ -642,11 +728,14 @@ for (const b of $$('.btn-instalar-nuevo')) {
 }
 for (const b of $$('.btn-actualizar')) b.addEventListener('click', () => accion(() => launcher.sincronizar(), 'Actualizando…'));
 // Sin sesión o sin lo obligatorio, primero un aviso (hangar-web.js, avisoAntesDeLanzar).
-async function lanzarDcs() {
+// Con `true`, DCS se abre en su propia pantalla de inicio (el botón gris «Launcher de DCS»).
+async function lanzarDcs(conLauncherDcs = false) {
   if (typeof avisoAntesDeLanzar === 'function' && !(await avisoAntesDeLanzar())) return;
-  accion(() => launcher.lanzar(), 'Preparando mods…');
+  if (conLauncherDcs === true) accion(() => launcher.lanzar(true), 'Abriendo el launcher de DCS…');
+  else accion(() => launcher.lanzar(), 'Preparando mods…');
 }
-$('btn-lanzar').addEventListener('click', lanzarDcs);
+$('btn-lanzar').addEventListener('click', () => lanzarDcs());
+$('btn-launcher-dcs').addEventListener('click', () => lanzarDcs(true));
 $('rail-modulos').addEventListener('click', async () => {
   if (ocupado) return avisar('Espera a que termine la descarga', 'info');
   if (estado.dcsAbierto) return avisar('DCS ya está abierto: los módulos se gestionan desde su pantalla de inicio.', 'info');

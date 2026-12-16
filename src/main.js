@@ -57,7 +57,15 @@ async function cargarAjustes() {
   ajustes.savedGames ||= await detectarSavedGames();
   if (!ajustes.dcsExe || !fs.existsSync(ajustes.dcsExe)) ajustes.dcsExe = (await detectarDcsExe()) || ajustes.dcsExe || '';
   ajustes.argumentos ??= '';
-  ajustes.modoSesion ??= true;
+  // Desde la 1.9.1 las skins y los mods se quedan instalados en las carpetas de DCS, para
+  // volar aunque se abra DCS sin el launcher. Antes venía activado «solo al jugar desde el
+  // launcher» (se quitaban al cerrar DCS): se apaga una vez para todos; quien lo quiera,
+  // lo vuelve a activar en Ajustes.
+  if (!ajustes.instalacionFija) {
+    ajustes.modoSesion = false;
+    ajustes.instalacionFija = true;
+  }
+  ajustes.modoSesion ??= false;
   ajustes.autoActualizar ??= true;
   ajustes.saltarLauncherDcs ??= true;
   ajustes.discord ??= true;
@@ -589,6 +597,10 @@ if (!app.requestSingleInstanceLock()) {
     presenciaHangar();
     discord.activar(ajustes.discord);
     await recuperarSesion();
+    // Lo ya descargado, puesto en Saved Games\DCS desde el arranque (sin esperar a la sesión).
+    if (!ajustes.modoSesion && !dcsAbierto) {
+      await gestor.aplicarSeleccion(ajustes.savedGames).catch((e) => console.log('[mods]', e.message));
+    }
     // Cuenta del escuadrón (Perfil, hangar, servidor). En desarrollo, LAUNCHER_WEB apunta a una web local.
     // Al entrar o salir se vuelve a leer el hangar: sin sesión queda bloqueado.
     cuenta = await registrarCuenta({

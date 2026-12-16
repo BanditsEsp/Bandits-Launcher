@@ -31,7 +31,7 @@ function registrarHangar({ cuenta, mods }) {
 
   // Fotos, parches e iconos del catálogo: se permiten al pintar el hangar.
   ipcMain.handle('hangar-permitir-imagenes', () => {
-    for (const m of mods()) permitir(...m.imagenes, m.parche, m.iconoAvion);
+    for (const m of mods()) permitir(...m.imagenes, m.parche, m.iconoAvion, m.fuerza?.logo);
     return true;
   });
 

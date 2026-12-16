@@ -39,8 +39,10 @@ La vista **Perfil** inicia sesión con la cuenta de banditsesp.com. Se hace en e
 
 - Código: `src/core/cuenta.js` (flujo y API), `src/cuenta-ipc.js` (IPC), `src/interfaz/perfil.js` y `perfil.css` (vista).
 - API de la web: `/launcher/autorizar`, `/api/launcher/token`, `/api/launcher/perfil` (JSON con `version`), `/api/launcher/cualificaciones`, `/api/launcher/logout`.
-- Con la sesión iniciada se ven las skins, los mods y el servidor (`/api/launcher/hangar` y `/api/launcher/servidor`). Sin sesión, esas vistas quedan bloqueadas y no se descarga ni se borra nada: lo ya descargado se sigue poniendo al lanzar (`src/core/hangar.js`, `src/hangar-ipc.js`, `src/interfaz/hangar-web.js`).
+- Con la sesión iniciada se ven las skins, los mods y el servidor (`/api/launcher/hangar` y `/api/launcher/servidor`). Sin sesión, esas vistas quedan bloqueadas y no se descarga ni se borra nada: lo ya instalado sigue en DCS (`src/core/hangar.js`, `src/hangar-ipc.js`, `src/interfaz/hangar-web.js`).
 - Al pulsar «Lanzar DCS» avisa si no hay sesión o si falta algo obligatorio (skins, mods o programas), con opción de ir a instalarlo, lanzar igualmente o no volver a avisar (`avisoAntesDeLanzar` en `hangar-web.js`).
+- Las skins y los mods se quedan instalados en `Saved Games\DCS` (por ejemplo `Liveries\UH-1H\<skin>`), así que DCS los ve aunque se abra sin el launcher. El ajuste «Quitar las skins y los mods al cerrar DCS» (`modoSesion`) los pone solo al lanzar; desde la 1.9.1 viene apagado (`instalacionFija` en `ajustes.json` marca que ya se apagó una vez).
+- Skins agrupadas como la página de Escuadrones de la web: país › fuerza › escuadrón (campo `fuerza` de `/api/launcher/hangar`).
 - La vista **Cualificaciones** (`src/interfaz/cualificaciones.js`) enseña el programa de instrucción del piloto avión por avión (`/api/launcher/cualificaciones`): plan → programa (BCR, MCR) → bloque → cualificación, en escalera.
 - Para probar contra una web local: `LAUNCHER_WEB=http://127.0.0.1:8000 npm start` (solo sin empaquetar).
 

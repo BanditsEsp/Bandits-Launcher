@@ -3,6 +3,10 @@
    lateral (siguiente paso, cifras, leyenda) a la derecha. */
 
 .cq { overflow-y: auto; min-height: 0; padding-right: 8px; display: flex; flex-direction: column; gap: 18px; }
+.cq::-webkit-scrollbar { width: 6px; }
+.cq::-webkit-scrollbar-track { background: transparent; }
+.cq::-webkit-scrollbar-thumb { background: var(--borde-fuerte); border-radius: 3px; }
+.cq::-webkit-scrollbar-thumb:hover { background: var(--acento); }
 
 /* Colores de cada estado, en un solo sitio: el resto usa --c. */
 :is(.cq-estado, .cq-que-hacer, .cq-chip-manual, .cq-kpi).apto, .estado-apto { --c: var(--ok); }
