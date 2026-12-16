@@ -168,7 +168,15 @@ function fichaDoc(d, clave) {
 
   const botones = el('div', 'dc-botones');
   const pdf = d.archivos.find((a) => /pdf/i.test(a.tipo));
-  if (clave === 'piernografos') {
+  if (d.bloqueado) {
+    // Bloqueado desde la web: se ve, pero sin botones (no vienen archivos ni enlace).
+    ficha.classList.add('bloqueado');
+    const sello = el('span', 'dc-sello dc-sello-candado');
+    sello.innerHTML = ICONOS_DC.candado;
+    sello.append(el('span', null, 'Bloqueado'));
+    portada.append(sello);
+    botones.append(candadoDc(d.motivo || 'El mando lo ha bloqueado por ahora.'));
+  } else if (clave === 'piernografos') {
     const dentro = añadidosDc.has(d.id);
     botones.append(boton(dentro ? 'Quitar de mi piernógrafo' : 'Añadir a mi piernógrafo', dentro ? 'btn-contorno' : 'btn-primario', async (b) => {
       const r = await (dentro ? launcher.docs.quitarEscuadron(d.id) : launcher.docs.añadirEscuadron(d.id));
@@ -186,6 +194,14 @@ function fichaDoc(d, clave) {
   cuerpo.append(botones);
   ficha.append(cuerpo);
   return ficha;
+}
+
+function candadoDc(texto) {
+  const c = el('div', 'dc-cq-candado');
+  const icono = el('span', 'dc-cq-candado-icono');
+  icono.innerHTML = ICONOS_DC.candado;
+  c.append(icono, el('span', null, texto));
+  return c;
 }
 
 function boton(texto, clase, fn) {
@@ -407,10 +423,19 @@ function vistaCualificacionesDc() {
       sec.append(el('h3', 'dc-cq-programa', p.nombre));
       const lista = el('div', 'dc-cq-lista');
       for (const d of p.documentos) {
-        const fila = el('button', 'dc-cq-doc');
+        // La de una cualificación que aún no le toca: se ve en su sitio, con candado y sin abrirse.
+        const fila = el(d.bloqueado ? 'div' : 'button', `dc-cq-doc${d.bloqueado ? ' bloqueado' : ''}`);
         const estado = ESTADOS_CQ[d.estado] || ESTADOS_CQ.apto;
         fila.append(el('span', `cq-estado ${estado.clase}`, estado.texto), el('div', 'dc-cq-textos'));
         fila.lastChild.append(el('strong', null, d.nombre), el('span', null, d.titulo));
+        if (d.bloqueado) {
+          const candado = el('span', 'dc-cq-abrir dc-cq-cerrado');
+          candado.innerHTML = ICONOS_DC.candado;
+          candado.append(el('span', null, d.motivo || 'Al avanzar'));
+          fila.append(candado);
+          lista.append(fila);
+          continue;
+        }
         fila.append(el('span', 'dc-cq-abrir', d.privado ? 'Abrir' : 'Abrir enlace'));
         fila.addEventListener('click', async () => {
           fila.disabled = true;
@@ -421,13 +446,7 @@ function vistaCualificacionesDc() {
         });
         lista.append(fila);
       }
-      if (p.bloqueadas) {
-        const candado = el('div', 'dc-cq-candado');
-        const icono = el('span', 'dc-cq-candado-icono');
-        icono.innerHTML = ICONOS_DC.candado;
-        candado.append(icono, el('span', null, p.bloqueadas === 1 ? '1 documento más al avanzar' : `${p.bloqueadas} documentos más al avanzar`));
-        lista.append(candado);
-      }
+      if (p.bloqueadas) lista.append(candadoDc(p.bloqueadas === 1 ? '1 documento más al avanzar' : `${p.bloqueadas} documentos más al avanzar`));
       sec.append(lista);
     }
     caja.append(sec);

@@ -104,3 +104,14 @@
 .dc-cq-abrir { font-family: var(--fuente-titulos); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--acento); }
 .dc-cq-candado { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; border: 1px dashed rgba(100, 116, 139, 0.55); color: #94a3b8; font-size: 12.5px; }
 .dc-cq-candado-icono svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+/* Bloqueado desde la web, o cualificación que aún no le toca: se ve, apagado y con candado. */
+.dc-ficha.bloqueado .dc-portada { filter: grayscale(1) brightness(0.55); }
+.dc-ficha.bloqueado:hover { transform: none; border-color: var(--borde); }
+.dc-ficha.bloqueado h3 { color: var(--texto-suave); }
+.dc-ficha.bloqueado .dc-cq-candado { width: 100%; }
+.dc-sello-candado { display: inline-flex; align-items: center; gap: 6px; color: #cbd5e1; border-color: rgba(148, 163, 184, 0.5); }
+.dc-sello-candado svg, .dc-cq-cerrado svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dc-cq-doc.bloqueado { opacity: 0.6; border-style: dashed; cursor: not-allowed; }
+.dc-cq-doc.bloqueado .dc-cq-textos strong { color: var(--texto-suave); }
+.dc-cq-cerrado { display: inline-flex; align-items: center; gap: 6px; color: #94a3b8; }

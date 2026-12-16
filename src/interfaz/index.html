@@ -295,6 +295,11 @@
       </label>
 
       <label class="check">
+        <input id="aj-copias" type="checkbox">
+        <span><strong>Guardar copia de mis versiones antiguas</strong> <small>Al cambiar una skin o un mod tuyo por el del escuadrón, el tuyo se guarda en Saved Games\DCS\Bandits Launcher - versiones anteriores. Desactivado, se borra. Siempre te lo pregunta antes y te avisa después. Las actualizaciones del escuadrón no guardan copia.</small></span>
+      </label>
+
+      <label class="check">
         <input id="aj-saltar" type="checkbox">
         <span><strong>Entrar directo al juego</strong></span>
       </label>
@@ -333,6 +338,7 @@
 
       <div class="fila-botones">
         <button type="button" id="aj-abrir-saved" class="btn-contorno">Abrir Saved Games</button>
+        <button type="button" id="aj-abrir-copias" class="btn-contorno">Abrir copias guardadas</button>
         <button type="button" id="aj-reparar" class="btn-contorno">Reparar DCS</button>
         <button type="button" id="aj-desactivar" class="btn-contorno">Quitar todos los mods ahora</button>
         <button type="button" id="aj-desinstalar" class="btn-peligro">Desinstalar launcher</button>
@@ -381,11 +387,7 @@
       </div>
       <div class="dialogo-contenido">
         <p id="cf-texto"></p>
-        <div class="fila-botones">
-          <span class="espaciador"></span>
-          <button value="no" id="cf-no" class="btn-contorno">Cancelar</button>
-          <button value="si" id="cf-si" class="btn-primario">Aceptar</button>
-        </div>
+        <div id="cf-botones" class="fila-botones"></div>
       </div>
     </form>
   </dialog>

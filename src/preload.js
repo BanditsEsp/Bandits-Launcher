@@ -26,7 +26,7 @@ contextBridge.exposeInMainWorld('launcher', {
   repararDcs: () => ipcRenderer.invoke('reparar-dcs'),
   abrirCarpeta: (cual) => ipcRenderer.invoke('abrir-carpeta', cual),
   abrirUbicacion: (id) => ipcRenderer.invoke('abrir-ubicacion', id),
-  usarVersionEscuadron: (id) => ipcRenderer.invoke('usar-version-escuadron', id),
+  usarVersionEscuadron: (id, guardar) => ipcRenderer.invoke('usar-version-escuadron', id, guardar),
   indicarDependencia: (id, olvidar = false) => ipcRenderer.invoke('indicar-dependencia', id, olvidar),
   alProgreso: (fn) => ipcRenderer.on('progreso', (_e, d) => fn(d)),
   actualizar: () => ipcRenderer.invoke('actualizar'),

@@ -1,0 +1,22 @@
+{
+  "launcher": [
+    {
+      "version": "2.0.0",
+      "titulo": "Llega la 2.0: Mods nuevo y Docs más claros",
+      "fecha": "16 dic 2026 · v2.0",
+      "texto": "La pestaña Mods estrena diseño: cada tarjeta te dice de un vistazo si está activa, si tiene actualización o si es nueva.\n\nSi cambias un mod o una skin tuya por la del escuadrón, ahora eliges si guardar una copia de la tuya o borrarla (también puedes dejarlo decidido en Ajustes), y el launcher te avisa de lo que ha hecho.\n\nEn Docs, lo que aún no te toca se ve con un candado hasta que llegues a ello. Y aquí arriba tendrás siempre las novedades de cada versión."
+    },
+    {
+      "version": "1.10.5",
+      "titulo": "AITrack y OpenTrack se abren solos",
+      "fecha": "16 dic 2026 · v1.10.5",
+      "texto": "Si vuelas con seguimiento de cabeza por webcam, indica en Ajustes dónde tienes AITrack y OpenTrack, y se abrirán solos al pulsar «Lanzar DCS».\n\nViene apagado: actívalo solo si lo usas."
+    },
+    {
+      "version": "1.10.4",
+      "titulo": "Docs, piernógrafo y cualificaciones",
+      "fecha": "16 dic 2026 · v1.10.0 a v1.10.4",
+      "texto": "Nueva pestaña Docs con los manuales, guías y briefings del escuadrón, y tu propio piernógrafo para llevar tus hojas en la cabina.\n\nLas cualificaciones se ven mejor, ordenadas en columnas y aprovechando toda la pantalla."
+    }
+  ]
+}

@@ -81,6 +81,18 @@ function publicar(version, extra = []) {
   paso('publicar.js crea zip, sha256 y entrada en manifest');
   assert.strictEqual((await obtenerNoticias(config)).escuadron[0].titulo, 'Misión del viernes');
   paso('noticias leídas');
+  {
+    // Cada versión publica su novedad: si package.json sube de versión sin escribirla en
+    // news.json, este test falla y la Action «Compilar launcher» no publica.
+    const { version } = require('../package.json');
+    const { launcher } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'news.json'), 'utf8'));
+    assert.strictEqual(launcher.length, 3, 'news.json lleva exactamente 3 novedades del launcher (borra la más vieja)');
+    assert.strictEqual(launcher[0].version, version, `falta la novedad de la ${version} arriba del todo en news.json`);
+    for (const n of launcher) assert.ok(n.titulo && n.fecha && n.texto, 'cada novedad lleva título, fecha y texto');
+    fs.writeFileSync(path.join(repo, 'news.json'), JSON.stringify({ launcher: [1, 2, 3, 4, 5].map((i) => ({ titulo: `N${i}`, fecha: 'x', texto: 'y' })) }));
+    assert.deepStrictEqual((await obtenerNoticias(config)).launcher.map((n) => n.titulo), ['N1', 'N2', 'N3'], 'el launcher enseña solo 3');
+  }
+  paso('novedades del launcher: la de esta versión, y solo 3');
   const issues = convertirIssues([
     { title: 'Operación viernes', body: '## Briefing\r\nA las **20:00** en [Discord](https://x)', created_at: '2026-12-14T10:00:00Z', author_association: 'OWNER' },
     { title: 'Spam', body: 'compra ya', created_at: '2026-12-14T10:00:00Z', author_association: 'NONE' },
@@ -417,15 +429,30 @@ function publicar(version, extra = []) {
     const r = await ga.sincronizar([ah6], { savedGames: sg, obtenerLista });
     await ga.aplicarSeleccion(sg);
     const guardada = path.join(sg, 'Bandits Launcher - versiones anteriores', 'Mods', 'aircraft', 'AH-6');
-    assert.deepStrictEqual(r.apartados, [{ nombre: 'AH-6', donde: guardada }]);
+    assert.deepStrictEqual(r.apartados, [{ nombre: 'AH-6', donde: guardada, borrada: false }]);
     assert.ok(/v0\.2/.test(fs.readFileSync(path.join(guardada, 'entry.lua'), 'utf8')), 'la suya, guardada entera');
     assert.ok(/v0\.3/.test(fs.readFileSync(suyo, 'utf8')), 'en DCS, la del escuadrón');
     assert.ok(!ga.entrada('ah6').propio && ga.entrada('ah6').activo && ga.entrada('ah6').version === '0.3');
     await ga.detectar([ah6], { savedGames: sg, obtenerLista });
     assert.ok(!ga.entrada('ah6').propio, 'no vuelve a tomarla por suya');
     assert.strictEqual(await ga.pedirReemplazo('ah6'), false, 'ya no hay nada que cambiar');
+
+    // Sin copia: el piloto elige no guardarla y la suya se borra (no va a «versiones anteriores»).
+    const sg4 = path.join(raiz, 'SG4', 'DCS');
+    const suyo4 = path.join(sg4, 'Mods', 'aircraft', 'AH-6', 'entry.lua');
+    fs.mkdirSync(path.dirname(suyo4), { recursive: true });
+    fs.writeFileSync(suyo4, 'declare_plugin("AH-6") -- la mía, v0.2');
+    const gb = new GestorMods({ dirDatos: path.join(raiz, 'datos-ah6-borrar') });
+    await gb.cargar();
+    await gb.sincronizar([ah6], { savedGames: sg4, obtenerLista });
+    assert.strictEqual(await gb.pedirReemplazo('ah6', false), true);
+    const rb = await gb.sincronizar([ah6], { savedGames: sg4, obtenerLista });
+    await gb.aplicarSeleccion(sg4);
+    assert.deepStrictEqual(rb.apartados, [{ nombre: 'AH-6', donde: null, borrada: true }]);
+    assert.ok(!existe(path.join(sg4, 'Bandits Launcher - versiones anteriores')), 'sin copia');
+    assert.ok(/v0\.3/.test(fs.readFileSync(suyo4, 'utf8')), 'en DCS, la del escuadrón');
   }
-  paso('otra versión del piloto (AH-6): se cambia por la del escuadrón y la suya se guarda');
+  paso('otra versión del piloto (AH-6): se cambia por la del escuadrón y la suya se guarda o se borra, según elija');
 
   {
     // En la carpeta de DCS (CoreMods, Bazar, Mods): se reconocen pero el launcher no las toca.
@@ -590,9 +617,10 @@ function publicar(version, extra = []) {
             { id: 1, titulo: 'SOP F-16C', descripcion: 'Procedimientos', avion: 'F-16C Viper', carpetasDcs: ['F-16C_50'], portada: null, enlace: null, actualizado: '2026-12-16T10:00:00Z', archivos: [archivo(11, 'sop.pdf', '%PDF sop')] },
             { id: 2, titulo: 'Malo', archivos: [{ id: 12, nombre: 'x.pdf', tipo: 'application/pdf', tamano: 1, sha256: 'z', url: 'http://otro.com/x.pdf' }], carpetasDcs: ['..\\System32'] },
             { titulo: 'Sin id' },
+            { id: 3, titulo: 'Cerrado', bloqueado: true, motivo: 'Al pasar el BCR 2', enlace: 'https://example.test/x', archivos: [archivo(13, 'c.pdf', '%PDF c')] },
           ],
           guias: [], piernografos: [], briefings: [{ id: 5, titulo: 'Op', inicio: '2026-12-20T19:00:00Z', pasada: false, apuntado: true, briefing: 'Hola', documentos: [{ titulo: 'Carta', url: 'javascript:alert(1)', tipo: 'link' }, { titulo: 'Bien', url: 'https://example.test/a.pdf', tipo: 'link' }], url: `${urlWebDocs()}/mission/5` }],
-          cualificaciones: [{ plan: 'AQP', avion: 'F-16C', icono: null, programas: [{ nombre: 'BCR', documentos: [{ cualificacion: 1, nombre: 'BCR 1', estado: 'apto', titulo: 'BCR 1', url: 'https://docs.example.test/b1', privado: false }], bloqueadas: 2 }] }] });
+          cualificaciones: [{ plan: 'AQP', avion: 'F-16C', icono: null, programas: [{ nombre: 'BCR', documentos: [{ cualificacion: 1, nombre: 'BCR 1', estado: 'apto', titulo: 'BCR 1', url: 'https://docs.example.test/b1', privado: false }, { cualificacion: 2, nombre: 'BCR 2', estado: 'bloqueada', titulo: 'BCR 2', url: `${urlWebDocs()}/api/launcher/cualificacion/2`, privado: true }], bloqueadas: 2 }] }] });
       }
       if (u.pathname === '/api/launcher/documentacion/archivo/11') { res.writeHead(200); return res.end('%PDF sop'); }
       if (u.pathname === '/api/launcher/perfil') return json(200, { version: 1, piloto: { apodo: 'Dreig', avatar: 'https://cdn.discordapp.com/a.png' }, modulos: [{ nombre: 'F-16C', icono: 'https://banditsesp.com/i.png' }] });
@@ -690,7 +718,14 @@ function publicar(version, extra = []) {
     {
       const { validarDocumentacion, CacheDocumentos } = require('../src/core/documentacion');
       const datos = validarDocumentacion(await otraVez.documentacion(), urlWeb);
-      assert.deepStrictEqual(datos.manuales.map((d) => d.titulo), ['SOP F-16C', 'Malo'], 'sin id: fuera');
+      assert.deepStrictEqual(datos.manuales.map((d) => d.titulo), ['SOP F-16C', 'Malo', 'Cerrado'], 'sin id: fuera');
+      // Bloqueado desde la web: se ve, pero sin nada que abrir, descargar ni añadir.
+      const cerrado = datos.manuales[2];
+      assert.ok(cerrado.bloqueado && cerrado.motivo === 'Al pasar el BCR 2' && !cerrado.archivos.length && !cerrado.enlace);
+      assert.ok(!datos.manuales[0].bloqueado && datos.manuales[0].motivo === null);
+      const [bcr1, bcr2] = datos.cualificaciones[0].programas[0].documentos;
+      assert.ok(!bcr1.bloqueado && bcr1.url, 'la aprobada se abre');
+      assert.ok(bcr2.bloqueado && bcr2.url === null && bcr2.nombre === 'BCR 2', 'la siguiente bloqueada se ve, sin enlace');
       assert.deepStrictEqual(datos.manuales[1].archivos, [], 'un archivo de otro sitio se descarta');
       assert.deepStrictEqual(datos.manuales[1].carpetasDcs, [], 'una carpeta que sale de Kneeboard se descarta');
       assert.deepStrictEqual(datos.briefings[0].documentos.map((d) => d.titulo), ['Bien'], 'solo enlaces https');

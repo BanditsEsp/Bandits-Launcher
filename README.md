@@ -35,7 +35,7 @@ La Action «Compilar launcher» lo sustituye por el de cada versión nueva al pu
 
 ## Noticias y operaciones
 
-Las novedades del launcher (arriba en Inicio) son Issues con la etiqueta `launcher`. Abajo salen las próximas operaciones de la web (`/api/launcher/operaciones`), y el carrusel de fondo usa las últimas fotos de su galería (`/api/launcher/galeria`).
+Las novedades del launcher (arriba en Inicio) salen de `news.json` (`launcher`) y de los Issues con la etiqueta `launcher`; se enseñan solo las 3 últimas. Cada versión lleva la suya: al subir `version` en `package.json`, escribe arriba en `news.json` su novedad (para pilotos, sin lenguaje técnico, con `"version"` igual a la nueva) y borra la más vieja para que queden 3. Si no, `npm test` falla y la Action no publica. Abajo salen las próximas operaciones de la web (`/api/launcher/operaciones`), y el carrusel de fondo usa las últimas fotos de su galería (`/api/launcher/galeria`).
 
 ## Cuenta del escuadrón
 

@@ -30,8 +30,11 @@ function urlDeLaWeb(u, origenWeb) {
   try { return new URL(u).origin === origenWeb ? new URL(u).href : null; } catch { return null; }
 }
 
+// Bloqueado desde la web (Admin › Documentación): se ve en la lista, pero se queda sin
+// archivos ni enlace, así que no hay nada que abrir, descargar ni añadir al piernógrafo.
 function documento(d, origenWeb) {
   if (!d || !Number.isInteger(d.id) || !texto(d.titulo, 150)) return null;
+  const bloqueado = Boolean(d.bloqueado);
   return {
     id: d.id,
     titulo: texto(d.titulo, 150),
@@ -40,9 +43,11 @@ function documento(d, origenWeb) {
     icono: d.icono ? urlValida(d.icono, origenWeb) : null,
     carpetasDcs: (Array.isArray(d.carpetasDcs) ? d.carpetasDcs : []).filter(carpetaValida),
     portada: d.portada ? urlDeLaWeb(d.portada, origenWeb) : null,
-    enlace: d.enlace ? urlValida(d.enlace, origenWeb) : null,
+    enlace: d.enlace && !bloqueado ? urlValida(d.enlace, origenWeb) : null,
     actualizado: texto(d.actualizado, 40),
-    archivos: (Array.isArray(d.archivos) ? d.archivos : []).map((a) => ({
+    bloqueado,
+    motivo: bloqueado ? texto(d.motivo, 200) : null,
+    archivos: (Array.isArray(d.archivos) && !bloqueado ? d.archivos : []).map((a) => ({
       id: Number.isInteger(a?.id) ? a.id : null,
       nombre: texto(a?.nombre, 150) || 'archivo',
       tipo: texto(a?.tipo, 100) || 'application/octet-stream',
@@ -83,9 +88,11 @@ function validarDocumentacion(datos, origenWeb) {
         nombre: texto(p?.nombre, 120) || '',
         codigo: texto(p?.codigo, 40),
         bloqueadas: Number.isInteger(p?.bloqueadas) && p.bloqueadas > 0 ? p.bloqueadas : 0,
+        // La de una cualificación que aún no le toca («bloqueada»): se ve, sin enlace.
         documentos: lista(p?.documentos, (d) => {
-          const url = d?.privado ? urlDeLaWeb(d.url, origenWeb) : urlValida(d?.url, origenWeb);
-          return Number.isInteger(d?.cualificacion) && url ? {
+          const bloqueado = d?.estado === 'bloqueada' || Boolean(d?.bloqueado);
+          const url = bloqueado ? null : d?.privado ? urlDeLaWeb(d.url, origenWeb) : urlValida(d?.url, origenWeb);
+          return Number.isInteger(d?.cualificacion) && (url || bloqueado) ? {
             cualificacion: d.cualificacion,
             nombre: texto(d.nombre, 150) || '',
             checkride: Boolean(d.checkride),
@@ -93,6 +100,8 @@ function validarDocumentacion(datos, origenWeb) {
             titulo: texto(d.titulo, 150) || texto(d.nombre, 150) || 'Documento',
             url,
             privado: Boolean(d.privado),
+            bloqueado,
+            motivo: bloqueado ? texto(d.motivo, 200) : null,
           } : null;
         }),
       })),

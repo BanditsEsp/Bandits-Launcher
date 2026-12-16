@@ -340,3 +340,51 @@ button.pf-medalla:hover { background: var(--acento-suave); border-color: var(--b
   .saludo { margin-bottom: 14px; min-height: 0; }
   .saludo-nombre { font-size: 34px; }
 }
+
+/* ── Mods y programas: la tarjeta (fichaMod en hangar-web.js) ───────────────── */
+.mod.tarjeta-mod { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; border-left: 1px solid var(--borde); }
+.mod.tarjeta-mod.activo, .mod.tarjeta-mod.cat-dependencia { border-left-color: var(--borde); }
+/* Una línea arriba con el color del estado: verde activo, ámbar pendiente, azul nuevo. */
+.tarjeta-mod::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: transparent; }
+.tarjeta-mod:has(.tm-estado .etiqueta.activo)::before { background: linear-gradient(90deg, var(--ok), transparent 75%); }
+.tarjeta-mod:has(.tm-estado .etiqueta.pendiente)::before { background: linear-gradient(90deg, var(--aviso), transparent 75%); }
+.tarjeta-mod:has(.tm-estado .etiqueta.error)::before { background: linear-gradient(90deg, var(--error), transparent 75%); }
+.tarjeta-mod.nuevo::before { background: linear-gradient(90deg, var(--acento), transparent 75%); }
+
+.tm-cab { display: flex; align-items: center; gap: 14px; padding: 16px 16px 12px; }
+.tarjeta-mod .tm-icono { flex: none; width: 54px; height: 54px; border-radius: 13px; }
+.tarjeta-mod .hg-mini.icono.tm-icono { padding: 7px; }
+.tm-iniciales { display: grid; place-items: center; font-family: var(--fuente-titulos); font-size: 17px; letter-spacing: 0.04em; color: #fff;
+  background: linear-gradient(145deg, hsl(var(--tono) 58% 46%), hsl(calc(var(--tono) + 35) 62% 22%));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 16px rgba(0, 0, 0, 0.35); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); }
+.tm-titulo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.tm-titulo .mod-nombre { font-size: 13.5px; }
+.tm-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.tm-tamano { font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--texto-suave); }
+.tm-cab > .interruptor { flex: none; align-self: flex-start; margin-top: 4px; }
+
+.tm-cuerpo { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 14px; }
+.tm-cuerpo > * { margin: 0; }
+.tm-cuerpo .mod-desc { font-size: 13px; line-height: 1.5; color: var(--texto); }
+
+.tm-pie { margin-top: auto; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 9px 10px 9px 16px; border-top: 1px solid var(--borde); background: rgba(8, 13, 28, 0.38); }
+.tm-estado { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tm-estado .etiqueta { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; border-radius: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto); }
+.tm-estado .etiqueta::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--texto-suave); box-shadow: 0 0 0 3px rgba(130, 150, 184, 0.14); }
+.tm-estado .etiqueta.activo { color: var(--ok); }
+.tm-estado .etiqueta.activo::before { background: var(--ok); box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.16), 0 0 10px rgba(74, 222, 128, 0.6); }
+.tm-estado .etiqueta.listo, .tm-estado .etiqueta.nuevo { color: var(--acento-claro); }
+.tm-estado .etiqueta.listo::before, .tm-estado .etiqueta.nuevo::before { background: var(--acento); box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.16); }
+.tm-estado .etiqueta.pendiente { color: var(--aviso); }
+.tm-estado .etiqueta.pendiente::before { background: var(--aviso); animation: tm-pulso 1.6s ease-in-out infinite; }
+.tm-estado .etiqueta.error { color: var(--error); }
+.tm-estado .etiqueta.error::before { background: var(--error); }
+@keyframes tm-pulso { 50% { box-shadow: 0 0 0 5px rgba(251, 191, 36, 0.12); } }
+.tm-estado .hg-versiones { margin: 0 0 0 16px; font-size: 11px; gap: 2px 10px; }
+.tm-acciones { flex: none; display: flex; align-items: center; gap: 4px; }
+.tm-acciones .btn-primario { padding: 8px 16px; }
+.tarjeta-mod > .hg-galeria { margin: 0 16px 16px; }
+
+.titulo-seccion { display: flex; align-items: center; gap: 10px; }
+.titulo-seccion-n { padding: 1px 8px; border-radius: 99px; font-size: 10.5px; letter-spacing: 0.06em; color: var(--acento-claro); background: var(--acento-suave); border: 1px solid var(--borde); }
+.titulo-seccion-nota { margin-left: auto; font-family: var(--fuente); font-size: 11px; letter-spacing: 0.06em; text-transform: none; color: var(--texto-suave); }

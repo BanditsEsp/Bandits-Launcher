@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu } = require('elec
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
-const { GestorMods } = require('./core/gestor-mods');
+const { GestorMods, CARPETA_ANTERIORES } = require('./core/gestor-mods');
 const { obtenerNoticias, obtenerMedia, obtenerLista, validarManifest } = require('./core/repositorio');
 const { leerHangar, fotosGaleria, podarRecursos, versionesInstaladas } = require('./core/hangar');
 const { Recursos } = require('./core/recursos');
@@ -77,6 +77,7 @@ async function cargarAjustes() {
     ajustes.modoVr = valores.vrEnable ? 'vr' : 'monitor';
   }
   ajustes.discord ??= true;
+  ajustes.guardarCopias ??= true; // al cambiar la versión del piloto por la del escuadrón, guardar la suya
   ajustes.headTracking ??= false; // abrir AITrack y OpenTrack al lanzar DCS
   ajustes.aitrackExe ??= '';
   ajustes.opentrackExe ??= '';
@@ -417,11 +418,12 @@ function registrarIpc() {
   }));
 
   // «Usar la del escuadrón»: el piloto tiene otra versión puesta por su cuenta (p. ej. otro AH-6).
-  // Se descarga la nuestra y, ya descargada, la suya se guarda en «versiones anteriores».
-  ipcMain.handle('usar-version-escuadron', (_e, id) => enCola(async () => {
+  // Se descarga la nuestra y, ya descargada, la suya se guarda en «versiones anteriores»
+  // o, si el piloto eligió no guardar copia (guardar === false), se borra.
+  ipcMain.handle('usar-version-escuadron', (_e, id, guardar = true) => enCola(async () => {
     if (dcsAbierto) throw new Error('Cierra DCS antes de cambiar de versión.');
     if (!manifest.listo || !manifest.mods.some((m) => m.id === id)) return estadoParaInterfaz();
-    if (!(await gestor.pedirReemplazo(id))) return estadoParaInterfaz();
+    if (!(await gestor.pedirReemplazo(id, guardar !== false))) return estadoParaInterfaz();
     return estadoParaInterfaz(await sincronizar());
   }));
 
@@ -505,6 +507,7 @@ function registrarIpc() {
       autoActualizar: Boolean(nuevos.autoActualizar),
       saltarLauncherDcs: Boolean(nuevos.saltarLauncherDcs),
       discord: Boolean(nuevos.discord),
+      guardarCopias: Boolean(nuevos.guardarCopias),
       headTracking: Boolean(nuevos.headTracking),
       aitrackExe: String(nuevos.aitrackExe ?? ajustes.aitrackExe),
       opentrackExe: String(nuevos.opentrackExe ?? ajustes.opentrackExe),
@@ -612,8 +615,9 @@ function registrarIpc() {
   }));
 
   ipcMain.handle('abrir-carpeta', async (_e, cual) => {
-    const sub = { liveries: 'Liveries', mods: 'Mods' }[cual];
+    const sub = { liveries: 'Liveries', mods: 'Mods', anteriores: CARPETA_ANTERIORES }[cual];
     const destino = cual === 'almacen' ? gestor.almacen : path.join(ajustes.savedGames, sub || '');
+    if (cual === 'anteriores' && !fs.existsSync(destino)) return 'sin-copias';
     if (sub) await fsp.mkdir(destino, { recursive: true });
     return shell.openPath(destino);
   });

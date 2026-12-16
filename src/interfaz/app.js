@@ -28,20 +28,44 @@ function avisar(texto, tipo = 'error') {
   setTimeout(() => a.remove(), tipo === 'error' ? 9000 : 4000);
 }
 
-// Confirmación con el estilo del launcher (en lugar del cuadro de Windows). Devuelve true si acepta.
-function confirmar({ titulo, texto = '', aceptar = 'Aceptar', peligro = false, kicker = 'Bandits Launcher' }) {
+// Diálogo con el estilo del launcher (en lugar del cuadro de Windows). botones: [valor, texto, clase],
+// de izquierda a derecha. Devuelve el valor del botón pulsado ('' si se cierra sin elegir).
+function elegir({ titulo, texto = '', botones, foco = botones.length - 1, kicker = 'Bandits Launcher' }) {
   const d = $('dialogo-confirmar');
   $('cf-kicker').textContent = kicker;
   $('cf-titulo').textContent = titulo;
   $('cf-texto').textContent = texto;
-  $('cf-si').textContent = aceptar;
-  $('cf-si').className = peligro ? 'btn-peligro' : 'btn-primario';
+  const bs = botones.map(([valor, t, clase]) => Object.assign(el('button', clase, t), { value: valor }));
+  $('cf-botones').replaceChildren(el('span', 'espaciador'), ...bs);
   d.returnValue = '';
   d.showModal();
-  (peligro ? $('cf-no') : $('cf-si')).focus();
-  return new Promise((resolve) => d.addEventListener('close', () => resolve(d.returnValue === 'si'), { once: true }));
+  bs[foco]?.focus();
+  return new Promise((resolve) => d.addEventListener('close', () => resolve(d.returnValue), { once: true }));
+}
+
+// Devuelve true si acepta.
+async function confirmar({ titulo, texto, aceptar = 'Aceptar', peligro = false, kicker }) {
+  const botones = [['no', 'Cancelar', 'btn-contorno'], ['si', aceptar, peligro ? 'btn-peligro' : 'btn-primario']];
+  return (await elegir({ titulo, texto, kicker, botones, foco: peligro ? 0 : 1 })) === 'si';
 }
 $('dialogo-confirmar').addEventListener('click', (e) => { if (e.target.id === 'dialogo-confirmar') e.target.close(); });
+
+// Tras «Usar la del escuadrón»: qué ha pasado con la versión del piloto. No se cierra solo.
+function avisarApartado({ nombre, donde, borrada }) {
+  const a = el('div', 'aviso info fijo');
+  const texto = borrada ? `${nombre}: ya tienes la del escuadrón. La tuya se ha borrado, como elegiste.`
+    : `${nombre}: ya tienes la del escuadrón. La tuya está guardada en ${donde || 'Bandits Launcher - versiones anteriores'}.`;
+  a.append(el('span', null, texto));
+  if (!borrada) {
+    const abrir = el('button', 'btn-texto', 'Abrir carpeta');
+    abrir.addEventListener('click', () => launcher.abrirCarpeta('anteriores'));
+    a.append(abrir);
+  }
+  const cerrar = el('button', 'btn-texto', 'Cerrar');
+  cerrar.addEventListener('click', () => a.remove());
+  a.append(cerrar);
+  $('avisos').appendChild(a);
+}
 
 function avisarDetectados(r) {
   const n = r?.detectados || [];
@@ -177,7 +201,8 @@ function etiquetaMod(m) {
 
 function detalleMod(m) {
   const fecha = m.actualizado ? new Date(m.actualizado) : null;
-  const cuando = fecha && !isNaN(fecha) ? `actualizada el ${fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : `v${m.version}`;
+  const cuando = fecha && !isNaN(fecha) ? `actualizada el ${fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`
+    : typeof textoVersion === 'function' ? textoVersion(m.version) : `v${m.version}`;
   return [cuando, tamano(m.tamano)].filter(Boolean).join(' · '); // «Obligatorio» va en su etiqueta (hangar-web.js)
 }
 
@@ -269,7 +294,19 @@ function crearTarjeta(m) {
   return fila;
 }
 
-const ordenarNuevasPrimero = (mods) => [...mods.filter((m) => m.pendiente), ...mods.filter((m) => !m.pendiente)];
+function tarjetaMod(m) {
+  const t = crearTarjeta(m);
+  if (typeof fichaMod === 'function') fichaMod(m, t);
+  return t;
+}
+
+function tituloSeccion(titulo, nota, n) {
+  const h = el('h2', 'titulo-seccion', titulo);
+  h.append(el('span', 'titulo-seccion-n', String(n)), el('span', 'titulo-seccion-nota', nota));
+  return h;
+}
+
+const ordenarNuevasPrimero =(mods) => [...mods.filter((m) => m.pendiente), ...mods.filter((m) => !m.pendiente)];
 
 function pintarLista(contenedor, mods, vacio) {
   contenedor.replaceChildren();
@@ -278,7 +315,7 @@ function pintarLista(contenedor, mods, vacio) {
     return;
   }
   ordenarNuevasPrimero(mods).forEach((m, i) => {
-    const t = crearTarjeta(m);
+    const t = tarjetaMod(m);
     t.style.setProperty('--i', i);
     contenedor.appendChild(t);
   });
@@ -482,7 +519,7 @@ function pintarMods() {
   if (deps.length) {
     // Dependencias (SRS, Tacview…) arriba, con su título; los mods debajo con el suyo.
     const lista = $('lista-mods');
-    lista.prepend(el('h2', 'titulo-seccion', 'Dependencias'), ...deps.map(crearTarjeta), el('h2', 'titulo-seccion', 'Mods'));
+    lista.prepend(tituloSeccion('Programas', 'Se instalan en Windows', deps.length), ...deps.map(tarjetaMod), tituloSeccion('Mods', 'Van a Saved Games\\DCS', mods.length - deps.length));
   }
 
   const nSkins = skins.filter((m) => m.pendiente).length;
@@ -575,9 +612,7 @@ async function accion(fn, textoInicio) {
     if (nuevo) estado = nuevo;
     for (const e of nuevo?.errores || []) avisar(e);
     if (nuevo?.cancelado) avisar('Descarga cancelada', 'info');
-    for (const a of nuevo?.apartados || []) {
-      avisar(`${a.nombre}: ya tienes la del escuadrón.${a.donde ? ` La tuya está guardada en ${a.donde}` : ''}`, 'info');
-    }
+    for (const a of nuevo?.apartados || []) avisarApartado(a);
     for (const i of nuevo?.instalados || []) {
       avisar(`${i.nombre} instalada en ${i.donde}${i.alLanzar ? ' (se pone en DCS al lanzarlo desde el launcher)' : ''}`, 'info');
     }
@@ -639,6 +674,7 @@ function rellenarAjustes() {
   $('aj-aitrack').value = a.aitrackExe || '';
   $('aj-opentrack').value = a.opentrackExe || '';
   $('aj-headtracking').checked = a.headTracking === true;
+  $('aj-copias').checked = a.guardarCopias !== false;
   for (const id of Object.keys(RUTAS)) validarRuta(id);
   $('aj-args').value = a.argumentos || '';
   $('aj-sesion').checked = a.modoSesion;
@@ -677,6 +713,9 @@ for (const [id, clave, nombre] of [['aj-saved', 'savedGames', 'la carpeta Saved 
   });
 }
 $('aj-abrir-saved').addEventListener('click', () => launcher.abrirCarpeta('savedGames'));
+$('aj-abrir-copias').addEventListener('click', async () => {
+  if ((await launcher.abrirCarpeta('anteriores')) === 'sin-copias') avisar('Todavía no hay ninguna copia guardada.', 'info');
+});
 $('aj-reparar').addEventListener('click', async () => {
   if (estado.dcsAbierto) return avisar('Cierra DCS antes de repararlo.');
   if (!(await confirmar({
@@ -721,6 +760,7 @@ $('form-ajustes').addEventListener('submit', (e) => {
       autoActualizar: $('aj-auto').checked,
       saltarLauncherDcs: $('aj-saltar').checked,
       discord: $('aj-discord').checked,
+      guardarCopias: $('aj-copias').checked,
       headTracking: $('aj-headtracking').checked,
       aitrackExe: $('aj-aitrack').value.trim(),
       opentrackExe: $('aj-opentrack').value.trim(),

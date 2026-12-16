@@ -81,8 +81,8 @@ function registrarDocs({ cuenta, dirDatos, ajustes, guardar, ventana }) {
   // El documento de una cualificación: el privado se descarga con el token (la web
   // comprueba que le toca); un enlace externo (Drive...) se abre en el navegador.
   ipcMain.handle('docs-cualificacion', conError(async (_e, url) => {
-    const doc = (ultima?.cualificaciones || []).flatMap((c) => c.programas.flatMap((p) => p.documentos)).find((d) => d.url === url);
-    if (!doc) throw new Error('Ese documento ya no está en la lista.');
+    const doc = url && (ultima?.cualificaciones || []).flatMap((c) => c.programas.flatMap((p) => p.documentos)).find((d) => d.url === url);
+    if (!doc || doc.bloqueado) throw new Error('Ese documento está bloqueado o ya no está en la lista.');
     if (!doc.privado) return shell.openExternal(doc.url).then(() => ({ abierto: true }));
     const datos = await descargar(doc.url);
     const pdf = datos.subarray(0, 4).toString() === '%PDF';
@@ -109,6 +109,7 @@ function registrarDocs({ cuenta, dirDatos, ajustes, guardar, ventana }) {
   ipcMain.handle('kb-añadir-escuadron', conError(async (_e, docId) => {
     const doc = (ultima?.piernografos || []).find((d) => d.id === docId);
     if (!doc) throw new Error('Ese piernógrafo ya no está publicado.');
+    if (doc.bloqueado) throw new Error('Ese piernógrafo está bloqueado por el mando.');
     await instalar(doc);
     return { añadidos: Object.keys(añadidos()).map(Number) };
   }));
@@ -160,19 +161,20 @@ function registrarDocs({ cuenta, dirDatos, ajustes, guardar, ventana }) {
   /**
    * Al refrescar (al abrir el launcher y con «Actualizar»): pone al día los
    * piernógrafos del escuadrón que el piloto tiene añadidos y quita los que el
-   * mando ya no publica. Sin sesión o sin conexión no toca nada.
+   * mando ya no publica o ha bloqueado. Sin sesión o sin conexión no toca nada.
    */
   async function sincronizarPiernografo() {
     if (!cuenta.token || !ajustes().savedGames) return;
     let datos;
     try { datos = await leerLista(); } catch { return; }
     if (datos.sinConexion) return;
-    const publicados = new Set(datos.piernografos.map((d) => d.id));
+    const abiertos = datos.piernografos.filter((d) => !d.bloqueado);
+    const publicados = new Set(abiertos.map((d) => d.id));
     const p = piernografo();
     await p.sincronizar(publicados).catch(() => []);
     const lista = añadidos();
     for (const id of Object.keys(lista).map(Number)) {
-      const doc = datos.piernografos.find((d) => d.id === id);
+      const doc = abiertos.find((d) => d.id === id);
       if (!doc) delete lista[id];
       else if (lista[id] !== (doc.actualizado || '')) await instalar(doc).catch((err) => console.warn('[piernografo]', err.message));
     }

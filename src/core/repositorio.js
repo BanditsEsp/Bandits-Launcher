@@ -153,7 +153,7 @@ async function obtenerNoticias(config) {
     resultado.launcher.push(...limpiarNoticias(datos?.launcher));
     resultado.escuadron.push(...limpiarNoticias(datos?.noticias));
   } catch { /* no hay news.json */ }
-  resultado.launcher = resultado.launcher.slice(0, 30);
+  resultado.launcher = resultado.launcher.slice(0, 3); // solo las 3 últimas: las viejas desaparecen solas
   resultado.escuadron = resultado.escuadron.slice(0, 30);
   return resultado;
 }

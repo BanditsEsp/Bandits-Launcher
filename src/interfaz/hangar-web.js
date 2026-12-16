@@ -177,6 +177,65 @@ function fichaSkin(m, fila) {
   fila.prepend(foto);
 }
 
+// Mods y dependencias: la tarjeta de crearTarjeta se ordena en tres partes iguales para todas.
+//   cabecera: icono (su foto o sus iniciales), nombre, etiquetas y tamaño, e interruptor
+//   cuerpo:   descripción y avisos (otra versión, ruta del programa, versión nueva del autor)
+//   pie:      un solo estado («● Activo en DCS», con sus versiones debajo) y los botones
+function fichaMod(m, fila) {
+  const texto = fila.querySelector('.hg-texto') || fila.querySelector(':scope > div:not(.mod-derecha):not(.mod-acciones)');
+  if (!texto) return;
+  const inter = fila.querySelector(':scope > .interruptor');
+  const derecha = fila.querySelector(':scope > .mod-derecha, :scope > .mod-acciones');
+  const galeriaAbierta = fila.querySelector(':scope > .hg-galeria');
+
+  const icono = fila.querySelector('.hg-mini') || iniciales(m);
+  icono.classList.add('tm-icono');
+  const titulo = el('div', 'tm-titulo');
+  const nombre = texto.querySelector('.mod-nombre');
+  const meta = el('div', 'tm-meta');
+  meta.append(...(texto.querySelector('.hg-etiquetas')?.children || []));
+  const detalle = texto.querySelector('.mod-detalle');
+  if (detalle?.textContent) meta.append(el('span', 'tm-tamano', detalle.textContent));
+  titulo.append(nombre, meta);
+  const cab = el('div', 'tm-cab');
+  cab.append(icono, titulo);
+  if (inter) cab.append(inter);
+
+  const cuerpo = el('div', 'tm-cuerpo');
+  for (const n of texto.querySelectorAll('.mod-desc, .hg-otra-version, .hg-ruta-dep, .hg-autor')) cuerpo.append(n);
+
+  // El estado: la misma .etiqueta (actualizarEtiqueta la cambia durante la descarga), con un
+  // punto de su color; las versiones, debajo y en pequeño.
+  const etiqueta = derecha?.querySelector('.etiqueta')
+    || el('span', `etiqueta ${m.pendiente ? 'nuevo' : 'listo'}`, m.pendiente ? 'Nuevo · sin instalar' : 'Instalador descargado');
+  const estadoMod = el('div', 'tm-estado');
+  estadoMod.append(etiqueta);
+  const versiones = texto.querySelector('.hg-versiones');
+  if (versiones) estadoMod.append(versiones);
+  const pie = el('div', 'tm-pie');
+  pie.append(estadoMod);
+  if (derecha) {
+    derecha.className = 'tm-acciones';
+    pie.append(derecha);
+  }
+
+  fila.replaceChildren(cab);
+  if (cuerpo.children.length) fila.append(cuerpo);
+  fila.append(pie);
+  if (galeriaAbierta) fila.append(galeriaAbierta);
+  fila.classList.add('tarjeta-mod');
+}
+
+// Sin foto: sus iniciales sobre un color propio (siempre el mismo para el mismo mod).
+function iniciales(m) {
+  const palabras = String(m.nombre).replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+  const letras = (palabras.length > 1 ? palabras[0][0] + palabras[1][0] : (palabras[0] || '?').slice(0, 2)).toUpperCase();
+  const tono = [...String(m.id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  const caja = el('div', 'tm-iniciales', letras);
+  caja.style.setProperty('--tono', tono);
+  return caja;
+}
+
 // Tarjetas abiertas: sobreviven a los repintados de la lista.
 const expandidas = new Set();
 
@@ -272,18 +331,25 @@ function decorarTarjeta(m, fila, info) {
   info.append(etiquetas, lineaVersiones(m));
 
   // Tiene otra versión puesta por su cuenta (p. ej. otro AH-6): puede cambiarla por la del
-  // escuadrón. La suya no se borra: se guarda en «versiones anteriores» (gestor-mods.js).
+  // escuadrón. La suya se guarda en «versiones anteriores» o se borra (gestor-mods.js): el ajuste
+  // «Guardar copia de mis versiones antiguas» decide cuál sale como botón principal.
   if (m.propio && !m.propio.igual && !progresoPorMod[m.id]) {
     const aviso = el('div', 'hg-otra-version'); // la línea de versiones ya dice cuál es la del escuadrón
     const cambiar = el('button', 'btn-primario', 'Usar la del escuadrón');
     cambiar.disabled = ocupado || estado.dcsAbierto;
     cambiar.addEventListener('click', async () => {
-      const ok = await confirmar({
+      const copia = estado.ajustes?.guardarCopias !== false;
+      const guardar = ['guardar', 'Cambiar y guardar copia'];
+      const borrar = ['borrar', 'Cambiar sin copia'];
+      const r = await elegir({
         titulo: `¿Cambiar tu «${m.nombre}» por la del escuadrón?`,
-        texto: 'Se descarga la versión del escuadrón y, cuando esté lista, la tuya se guarda en Saved Games\\DCS\\Bandits Launcher - versiones anteriores. No se borra nada: si quieres volver a la tuya, cópiala otra vez a su carpeta.',
-        aceptar: 'Cambiar',
+        texto: 'Se descarga la versión del escuadrón y, cuando esté lista, se quita la tuya.\n\n'
+          + '· Guardar copia: la tuya pasa a Saved Games\\DCS\\Bandits Launcher - versiones anteriores (DCS no la carga). Para volver a ella, cópiala otra vez a su carpeta.\n'
+          + '· Sin copia: la tuya se borra del PC y no se puede recuperar.\n\n'
+          + `Tienes puesto en Ajustes ${copia ? 'guardar copia' : 'no guardar copia'}; puedes cambiarlo allí.`,
+        botones: [['no', 'Cancelar', 'btn-texto'], [...(copia ? borrar : guardar), 'btn-contorno'], [...(copia ? guardar : borrar), 'btn-primario']],
       });
-      if (ok) accion(() => launcher.usarVersionEscuadron(m.id), `Descargando ${m.nombre}…`);
+      if (r === 'guardar' || r === 'borrar') accion(() => launcher.usarVersionEscuadron(m.id, r === 'guardar'), `Descargando ${m.nombre}…`);
     });
     aviso.append(cambiar);
     info.append(aviso);

@@ -488,24 +488,31 @@ class GestorMods {
   }
 
   // El piloto tiene otra versión puesta por su cuenta y quiere la del escuadrón: se descarga en la
-  // próxima sincronización y, ya descargada, la suya se aparta (apartarPropio).
-  async pedirReemplazo(id) {
+  // próxima sincronización y, ya descargada, la suya se aparta (apartarPropio). Con guardar = false
+  // el piloto ha elegido no guardar copia: la suya se borra.
+  async pedirReemplazo(id, guardar = true) {
     const e = this.entrada(id);
     if (!e?.propio) return false;
-    Object.assign(e, { reemplazar: true, seleccionado: true, decidido: true });
+    Object.assign(e, { reemplazar: guardar ? true : 'borrar', seleccionado: true, decidido: true });
     await this.guardar();
     return true;
   }
 
   // Mueve la versión del piloto (esté activa o desactivada) a Saved Games\DCS\Bandits Launcher -
-  // versiones anteriores, con las mismas carpetas. Nunca borra nada: si ya hay una copia, numera.
+  // versiones anteriores, con las mismas carpetas. Si ya hay una copia, numera. Solo borra si el
+  // piloto lo eligió al pulsar «Usar la del escuadrón» (reemplazar === 'borrar').
   async apartarPropio(mod, savedGames) {
     const e = this.entrada(mod.id);
+    const borrar = e.reemplazar === 'borrar';
     let donde = null;
     for (const rel of e.propio.piezas) {
       const desde = [path.join(savedGames, rel), path.join(savedGames, CARPETA_DESACTIVADOS, rel)];
       const origen = (await existe(desde[0])) ? desde[0] : (await existe(desde[1])) ? desde[1] : null;
       if (!origen) continue;
+      if (borrar) {
+        await fsp.rm(origen, { recursive: true, force: true });
+        continue;
+      }
       let hasta = path.join(savedGames, CARPETA_ANTERIORES, rel);
       for (let n = 2; await existe(hasta); n++) hasta = path.join(savedGames, CARPETA_ANTERIORES, `${rel} (${n})`);
       await fsp.mkdir(path.dirname(hasta), { recursive: true });
@@ -514,8 +521,8 @@ class GestorMods {
     }
     delete e.propio;
     delete e.reemplazar;
-    this.log(`${mod.id}: la versión del piloto pasa a ${donde || '(no estaba)'}`);
-    return { nombre: mod.nombre, donde };
+    this.log(`${mod.id}: la versión del piloto ${borrar ? 'se ha borrado' : `pasa a ${donde || '(no estaba)'}`}`);
+    return { nombre: mod.nombre, donde, borrada: borrar };
   }
 
   async seleccionar(id, valor) {
