@@ -1,6 +1,6 @@
 /* Vista «Docs» (1.10.0): biblioteca del escuadrón y piernógrafo de DCS. */
 
-.dc { overflow-y: auto; min-height: 0; padding-right: 8px; display: flex; flex-direction: column; gap: 16px; max-width: 1100px; } /* como Ajustes: no a todo el ancho */
+.dc { overflow-y: auto; min-height: 0; padding-right: 8px; display: flex; flex-direction: column; gap: 16px; }
 .dc-titulo { font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--acento-claro); margin: 6px 0 2px; font-weight: 400; }
 .dc-nota { margin: 0; color: var(--texto-suave); font-size: 13px; line-height: 1.45; }
 
@@ -62,7 +62,8 @@
 .dc-visor-pie .btn-contorno:disabled { opacity: 0.35; }
 
 /* Briefings */
-.dc-briefings { display: flex; flex-direction: column; gap: 10px; }
+/* Todo el ancho, pero en columnas: ni filas larguísimas ni media pantalla vacía. */
+.dc-briefings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 10px; align-items: start; }
 .dc-briefing { border-radius: var(--radio); border: 1px solid var(--borde); background: var(--panel); overflow: hidden; }
 .dc-briefing.apuntado { border-color: rgba(74, 222, 128, 0.4); }
 .dc-briefing-cab { width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: none; border: 0; color: inherit; text-align: left; }
@@ -82,13 +83,17 @@
 .dc-briefing-cuerpo .dc-botones { margin: 0; }
 
 /* Cualificaciones */
-.dc-cq { display: flex; flex-direction: column; gap: 14px; }
+/* Los aviones se reparten todo el ancho y, dentro de cada uno, los documentos van en columnas. */
+.dc-cq { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.dc-cq > * { flex: 1 1 520px; min-width: 0; }
+.dc-cq > :is(.dc-nota, .pf-vacio) { flex-basis: 100%; }
+.dc-briefings > .dc-titulo { grid-column: 1 / -1; } /* títulos a lo ancho */
 .dc-cq-avion { padding: 14px 16px; border-radius: var(--radio); border: 1px solid var(--borde); background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
 .dc-cq-cab { display: flex; align-items: center; gap: 10px; }
 .dc-cq-cab strong { font-family: var(--fuente-titulos); font-weight: 400; letter-spacing: 0.06em; color: var(--texto-fuerte); font-size: 15px; }
 .dc-cq-cab span { color: var(--texto-suave); font-size: 12px; }
 .dc-cq-programa { margin: 6px 0 0; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--acento-claro); font-weight: 400; }
-.dc-cq-lista { display: flex; flex-direction: column; gap: 6px; }
+.dc-cq-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 6px; }
 .dc-cq-doc { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borde); background: rgba(8, 13, 28, 0.4); color: inherit; }
 .dc-cq-doc:hover:not(:disabled) { border-color: var(--borde-fuerte); }
 .dc-cq-doc:disabled { opacity: 0.6; }

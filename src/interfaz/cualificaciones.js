@@ -174,12 +174,18 @@ function seccionPrograma(prog, ladder, contador) {
   cab.append(progreso);
   sec.append(cab);
 
+  // Cada bloque es una columna; el programa pide tanto ancho como bloques tiene (CSS: --bloques).
+  const bloques = el('div', 'cq-bloques');
+  sec.style.setProperty('--bloques', Math.max(1, (prog.bloques || []).length));
   for (const bloque of prog.bloques || []) {
-    if (bloque.nombre) sec.append(el('div', 'cq-bloque', `Bloque ${bloque.nombre}`));
+    const col = el('div', 'cq-bloque-col');
+    if (bloque.nombre) col.append(el('div', 'cq-bloque', `Bloque ${bloque.nombre}`));
     const lista = el('ol', 'cq-pasos');
     for (const item of bloque.items || []) lista.append(paso(item, prog, bloque, ladder, contador()));
-    sec.append(lista);
+    col.append(lista);
+    bloques.append(col);
   }
+  sec.append(bloques);
   return sec;
 }
 
