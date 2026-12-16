@@ -294,8 +294,8 @@ function publicar(version, extra = []) {
     const r = await gd.sincronizar([viper, vfa, sap, civil], { savedGames: sg, obtenerLista });
     assert.strictEqual(r.detectados.length, 3, r.detectados.join(' | '));
     assert.deepStrictEqual(r.errores, [], 'no intenta descargar las que ya tiene');
-    assert.deepStrictEqual(gd.entrada('viper').propio, { piezas: ['Liveries/F-16C_50/Viper Bandits'], igual: true });
-    assert.deepStrictEqual(gd.entrada('vfa').propio, { piezas: ['Liveries/FA-18C_hornet/VFA 88 Angry-Badgers CAG'], igual: false }, 'otra versión y otro nombre');
+    assert.deepStrictEqual(gd.entrada('viper').propio, { piezas: ['Liveries/F-16C_50/Viper Bandits'], igual: true, version: '1' });
+    assert.deepStrictEqual(gd.entrada('vfa').propio, { piezas: ['Liveries/FA-18C_hornet/VFA 88 Angry-Badgers CAG'], igual: false, version: '1' }, 'otra versión y otro nombre');
     assert.deepStrictEqual(gd.entrada('sap').propio.piezas, ['Mods/tech/SAM Sites Asset Pack'], 'por el id de su entry.lua');
     assert.strictEqual(gd.entrada('civil').propio, undefined, 'la que no tiene sigue pendiente');
     assert.ok(!existe(path.join(raiz, 'datos-det', 'almacen', 'viper')), 'no copia nada al almacén');
@@ -326,6 +326,42 @@ function publicar(version, extra = []) {
     assert.ok(!existe(path.join(raiz, 'datos-det', 'almacen', 'vieja')) && existe(path.join(sg, 'Liveries/UH-1H/Vieja/piel.dds')), 'se borra el enlace, no la skin');
   }
   paso('skins y mods que el piloto ya tiene: se reconocen, no se descargan y se pueden desactivar');
+
+  {
+    // Tiene otro AH-6 puesto por su cuenta y elige el del escuadrón: se descarga el nuestro y,
+    // solo cuando está descargado, el suyo se aparta a «versiones anteriores» (nunca se borra).
+    const sg = path.join(raiz, 'SG3', 'DCS');
+    const suyo = path.join(sg, 'Mods', 'aircraft', 'AH-6', 'entry.lua');
+    fs.mkdirSync(path.dirname(suyo), { recursive: true });
+    fs.writeFileSync(suyo, 'declare_plugin("AH-6") -- la mía, v0.2');
+    fs.mkdirSync(path.join(repo, '_zips'), { recursive: true });
+    zipMinimo(path.join(repo, '_zips', 'ah6.zip'), 'Mods/aircraft/AH-6/entry.lua', 'declare_plugin("AH-6") -- la del escuadrón, v0.3');
+    const ah6 = { id: 'ah6', nombre: 'AH-6', tipo: 'mod', destino: '.', version: '0.3', url: `${base}/releases/ah6.zip`, sha256: null, muestra: { ruta: 'Mods/aircraft/AH-6/entry.lua', tamano: 48 } };
+    const obtenerLista = async () => ({ version: '0.3', archivos: [['Mods/aircraft/AH-6/entry.lua', 48, 'a'.repeat(20)]] });
+    const ga = new GestorMods({ dirDatos: path.join(raiz, 'datos-ah6') });
+    await ga.cargar();
+    await ga.sincronizar([ah6], { savedGames: sg, obtenerLista });
+    assert.deepStrictEqual(ga.entrada('ah6').propio, { piezas: ['Mods/aircraft/AH-6'], igual: false, version: '0.3' }, 'la reconoce como otra versión');
+
+    // Si la descarga falla, se queda con la suya y no se reintenta sola.
+    await ga.pedirReemplazo('ah6');
+    const fallo = await ga.sincronizar([{ ...ah6, url: `${base}/releases/no-existe.zip` }], { savedGames: sg, obtenerLista });
+    assert.strictEqual(fallo.errores.length, 1);
+    assert.ok(ga.entrada('ah6').propio && !ga.entrada('ah6').reemplazar && existe(suyo), 'con error, sigue la suya');
+
+    assert.strictEqual(await ga.pedirReemplazo('ah6'), true);
+    const r = await ga.sincronizar([ah6], { savedGames: sg, obtenerLista });
+    await ga.aplicarSeleccion(sg);
+    const guardada = path.join(sg, 'Bandits Launcher - versiones anteriores', 'Mods', 'aircraft', 'AH-6');
+    assert.deepStrictEqual(r.apartados, [{ nombre: 'AH-6', donde: guardada }]);
+    assert.ok(/v0\.2/.test(fs.readFileSync(path.join(guardada, 'entry.lua'), 'utf8')), 'la suya, guardada entera');
+    assert.ok(/v0\.3/.test(fs.readFileSync(suyo, 'utf8')), 'en DCS, la del escuadrón');
+    assert.ok(!ga.entrada('ah6').propio && ga.entrada('ah6').activo && ga.entrada('ah6').version === '0.3');
+    await ga.detectar([ah6], { savedGames: sg, obtenerLista });
+    assert.ok(!ga.entrada('ah6').propio, 'no vuelve a tomarla por suya');
+    assert.strictEqual(await ga.pedirReemplazo('ah6'), false, 'ya no hay nada que cambiar');
+  }
+  paso('otra versión del piloto (AH-6): se cambia por la del escuadrón y la suya se guarda');
 
   {
     // En la carpeta de DCS (CoreMods, Bazar, Mods): se reconocen pero el launcher no las toca.

@@ -574,6 +574,9 @@ async function accion(fn, textoInicio) {
     if (nuevo) estado = nuevo;
     for (const e of nuevo?.errores || []) avisar(e);
     if (nuevo?.cancelado) avisar('Descarga cancelada', 'info');
+    for (const a of nuevo?.apartados || []) {
+      avisar(`${a.nombre}: ya tienes la del escuadrón.${a.donde ? ` La tuya está guardada en ${a.donde}` : ''}`, 'info');
+    }
     for (const i of nuevo?.instalados || []) {
       avisar(`${i.nombre} instalada en ${i.donde}${i.alLanzar ? ' (se pone en DCS al lanzarlo desde el launcher)' : ''}`, 'info');
     }

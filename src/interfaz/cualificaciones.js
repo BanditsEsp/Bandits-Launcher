@@ -294,45 +294,77 @@ function buscarItemCq(ladder, id) {
 
 function abrirPasoCq(item, prog, bloque, ladder) {
   const e = ESTADOS_CQ[item.estado] || ESTADOS_CQ.bloqueada;
-  const caja = el('div', 'cq-detalle');
-  const cab = el('div', 'cq-detalle-cab');
-  if (ladder.icono) cab.append(imagen('pf-eval-icono', ladder.icono));
-  cab.append(el('span', `cq-estado ${e.clase}`, e.texto));
-  if (item.checkride) cab.append(el('span', 'cq-insignia-cr', 'Checkride'));
-  caja.append(cab);
-  if (item.descripcion) caja.append(el('p', 'cq-detalle-desc', item.descripcion));
-  caja.append(el('p', `cq-que-hacer ${e.clase}`, QUE_HACER_CQ[item.estado]));
+  const caja = el('div', `cq-detalle estado-${e.clase}`);
 
+  // Cabecera: el avión en grande, el estado y, si ya se voló, la nota media.
+  const hero = el('div', 'cq-hero');
+  const avion = el('div', 'cq-hero-avion');
+  if (ladder.icono) avion.append(imagen('cq-hero-icono', ladder.icono));
+  else avion.append(el('span', 'cq-avion-sin-icono', (ladder.nombre || prog.codigo || '?').slice(0, 3)));
+  const t = el('div', 'cq-hero-texto');
+  const chips = el('div', 'cq-hero-chips');
+  const estadoChip = el('span', `cq-estado ${e.clase}`);
+  estadoChip.innerHTML = item.checkride && item.estado !== 'apto' ? ICONO_ESTRELLA_CQ : ICONOS_CQ[item.estado] || ICONOS_CQ.bloqueada;
+  estadoChip.append(e.texto);
+  chips.append(estadoChip);
+  if (item.checkride) chips.append(el('span', 'cq-insignia-cr', 'Checkride'));
+  t.append(chips, el('span', 'cq-hero-ruta', [prog.nombre || prog.codigo, bloque.nombre && `Bloque ${bloque.nombre}`, ladder.nombre].filter(Boolean).join(' · ')));
+  hero.append(avion, t);
+  const nota = redondearNota(item.ultima?.nota);
+  if (nota) {
+    const media = el('div', `cq-hero-nota nota-${nota}`);
+    media.append(el('strong', null, numero(item.ultima.nota, 1)), el('span', null, textoNota(nota)));
+    media.title = 'Nota media de la última evaluación';
+    hero.append(media);
+  }
+  caja.append(hero);
+
+  if (item.descripcion) caja.append(el('p', 'cq-detalle-desc', item.descripcion));
+  const queHacer = el('div', `cq-que-hacer ${e.clase}`);
+  const icono = el('span', 'cq-que-hacer-icono');
+  icono.innerHTML = ICONOS_CQ[item.estado] || ICONOS_CQ.bloqueada;
+  queHacer.append(icono, el('p', null, QUE_HACER_CQ[item.estado]));
+  caja.append(queHacer);
+
+  // Última evaluación: sus datos y la nota de cada tarea («3 · Proficient», con su color).
+  const completa = (typeof perfilActual !== 'undefined' ? perfilActual?.cualificaciones?.evaluaciones : null)?.find((x) => x.id === item.ultima?.evaluacion);
+  const rubrica = item.ultima?.rubrica?.length ? item.ultima.rubrica : completa?.rubrica || [];
   if (item.ultima) {
     caja.append(el('div', 'pf-grupo', 'Última evaluación'));
-    const datos = el('dl', 'pf-eval-datos');
     const textos = { apto: 'Apto', repetir: 'Repetir', no_apto: 'No apto' };
-    for (const [k, v] of [
-      ['Fecha', item.ultima.fecha ? fechaLarga(item.ultima.fecha) : null],
-      ['Resultado', textos[item.ultima.resultado] || item.ultima.resultado],
-      ['Nota media', item.ultima.nota == null ? null : `${numero(item.ultima.nota, 1)} de 4`],
-      ['Intentos', item.intentos ? String(item.intentos) : null],
-    ]) {
-      if (v) datos.append(el('dt', null, k), el('dd', null, v));
-    }
+    const datos = el('div', 'cq-datos');
+    const dato = (etiqueta, valor, clase = '') => {
+      if (!valor) return;
+      const d = el('div', `cq-dato ${clase}`);
+      d.append(el('span', null, etiqueta), el('strong', null, valor));
+      datos.append(d);
+    };
+    dato('Fecha', item.ultima.fecha ? fechaCorta(item.ultima.fecha) : null);
+    dato('Resultado', textos[item.ultima.resultado] || item.ultima.resultado, `resultado ${String(item.ultima.resultado || '').replace('_', '-')}`);
+    dato('Evaluador', completa?.evaluador);
+    dato('Intentos', item.intentos ? String(item.intentos) : null);
     caja.append(datos);
-    // La rúbrica completa viene en el perfil (mismo id de evaluación).
-    const completa = (typeof perfilActual !== 'undefined' ? perfilActual?.cualificaciones?.evaluaciones : null)?.find((x) => x.id === item.ultima.evaluacion);
-    if (completa) {
-      const ver = el('button', 'btn-contorno', 'Ver la rúbrica de esa evaluación');
-      ver.addEventListener('click', () => abrirEvaluacion(completa));
-      caja.append(ver);
-    }
   }
-
-  if (item.tareas?.length) {
+  if (rubrica.length) {
+    const cab = el('div', 'cq-grupo-fila');
+    cab.append(el('div', 'pf-grupo', `Cómo te fue en cada tarea (${rubrica.length})`), repartoNotas(rubrica));
+    caja.append(cab, listaRubrica(rubrica));
+  } else if (item.tareas?.length) {
+    // Aún sin evaluar: qué se le va a evaluar, en dos columnas.
     caja.append(el('div', 'pf-grupo', `Qué se evalúa (${item.tareas.length})`));
     const ol = el('ol', 'cq-tareas');
-    for (const tarea of item.tareas) ol.append(el('li', null, tarea));
+    item.tareas.forEach((tarea, i) => {
+      const li = el('li', 'cq-tarea');
+      li.append(el('span', 'cq-tarea-num', String(i + 1)), el('span', null, tarea));
+      ol.append(li);
+    });
     caja.append(ol);
+  }
+  if (rubrica.length || item.tareas?.length) {
     const escala = el('div', 'cq-escala');
-    for (const s of datosCq?.escala || []) escala.append(el('span', null, `${s.valor} · ${s.texto}`));
-    caja.append(el('p', 'nota', 'Cada tarea se puntúa de 1 a 4 (o N/A si no aplica):'), escala);
+    escala.append(el('span', 'cq-escala-texto', 'Cada tarea se puntúa de 1 a 4 (o N/A si no aplica):'));
+    for (const n of [1, 2, 3, 4]) escala.append(chipNota(n));
+    caja.append(escala);
   }
   const ruta = [prog.codigo, bloque.nombre, ladder.nombre].filter(Boolean).join(' › ');
   abrirDetalle(ruta || 'Cualificación', item.nombre, caja);

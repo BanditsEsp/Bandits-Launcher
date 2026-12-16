@@ -9,6 +9,8 @@ const extract = require('extract-zip');
 const SUFIJO_RESPALDO = '.respaldo-launcher';
 // Aquí van las skins y mods propios del piloto mientras están desactivados (DCS no mira esta carpeta).
 const CARPETA_DESACTIVADOS = 'Bandits Launcher - desactivados';
+// Y aquí, su versión cuando elige cambiarla por la del escuadrón (tampoco la mira DCS).
+const CARPETA_ANTERIORES = 'Bandits Launcher - versiones anteriores';
 
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -356,7 +358,8 @@ class GestorMods {
       if (absolutas.some((a) => usadas.has(a))) continue;
       absolutas.forEach((a) => usadas.add(a));
 
-      if (base === savedGames) e.propio = hallado;
+      // La versión del escuadrón con la que se comparó: si publica otra, la del piloto ya no es igual.
+      if (base === savedGames) e.propio = { ...hallado, version: mod.version };
       else e.externo = absolutas;
       e.seleccionado = true;
       e.decidido = true;
@@ -420,6 +423,7 @@ class GestorMods {
     const ids = new Set(mods.map((m) => m.id));
     const errores = [];
     let cancelado = false;
+    const apartados = [];
     this.abortador = new AbortController();
     const { signal } = this.abortador;
     const detectados = obtenerLista ? await this.detectar(mods, { savedGames, sitiosDcs, obtenerLista, onProgreso }) : [];
@@ -442,7 +446,8 @@ class GestorMods {
       const e = (this.estado.mods[mod.id] ||= { seleccionado: false, decidido: false, activo: false, version: null });
       e.destino = mod.destino;
       e.tipo = mod.tipo;
-      if (e.propio || e.externo) continue; // ya la tiene el piloto: no se descarga
+      // Ya la tiene el piloto: no se descarga, salvo que haya pedido cambiar la suya por la nuestra.
+      if (e.externo || (e.propio && !e.reemplazar)) continue;
       const enAlmacen = e.version && (await existe(this.carpetaAlmacen(mod.id, e.version)));
       if (!e.seleccionado || (enAlmacen && e.version === mod.version)) continue;
       if (signal.aborted) { cancelado = true; break; }
@@ -451,12 +456,15 @@ class GestorMods {
         await this.descargar(mod, onProgreso, signal);
         const estabaActivo = e.activo;
         if (estabaActivo) await this.desactivar(mod.id);
+        // Solo con la nuestra ya descargada se aparta la suya: si falla, se queda como estaba.
+        if (e.propio) apartados.push(await this.apartarPropio(mod, savedGames));
         e.version = mod.version;
         await this.guardar();
         await this.borrarVersionesViejas(mod.id, mod.version);
         if (estabaActivo && savedGames) await this.activar(mod.id, savedGames);
         onProgreso({ id: mod.id, fase: 'listo' });
       } catch (err) {
+        delete e.reemplazar; // cancelado o con error: sigue con la suya y no se reintenta solo
         if (signal.aborted) {
           cancelado = true;
           onProgreso({ id: mod.id, fase: 'nada' });
@@ -468,7 +476,7 @@ class GestorMods {
     }
     this.abortador = null;
     await this.guardar();
-    return { errores, detectados, cancelado };
+    return { errores, detectados, cancelado, apartados };
   }
 
   async aplicarSeleccion(savedGames) {
@@ -477,6 +485,37 @@ class GestorMods {
       else if (e.seleccionado && e.version) await this.activar(id, savedGames);
       else await this.desactivar(id);
     }
+  }
+
+  // El piloto tiene otra versión puesta por su cuenta y quiere la del escuadrón: se descarga en la
+  // próxima sincronización y, ya descargada, la suya se aparta (apartarPropio).
+  async pedirReemplazo(id) {
+    const e = this.entrada(id);
+    if (!e?.propio) return false;
+    Object.assign(e, { reemplazar: true, seleccionado: true, decidido: true });
+    await this.guardar();
+    return true;
+  }
+
+  // Mueve la versión del piloto (esté activa o desactivada) a Saved Games\DCS\Bandits Launcher -
+  // versiones anteriores, con las mismas carpetas. Nunca borra nada: si ya hay una copia, numera.
+  async apartarPropio(mod, savedGames) {
+    const e = this.entrada(mod.id);
+    let donde = null;
+    for (const rel of e.propio.piezas) {
+      const desde = [path.join(savedGames, rel), path.join(savedGames, CARPETA_DESACTIVADOS, rel)];
+      const origen = (await existe(desde[0])) ? desde[0] : (await existe(desde[1])) ? desde[1] : null;
+      if (!origen) continue;
+      let hasta = path.join(savedGames, CARPETA_ANTERIORES, rel);
+      for (let n = 2; await existe(hasta); n++) hasta = path.join(savedGames, CARPETA_ANTERIORES, `${rel} (${n})`);
+      await fsp.mkdir(path.dirname(hasta), { recursive: true });
+      await fsp.rename(origen, hasta);
+      donde ||= hasta;
+    }
+    delete e.propio;
+    delete e.reemplazar;
+    this.log(`${mod.id}: la versión del piloto pasa a ${donde || '(no estaba)'}`);
+    return { nombre: mod.nombre, donde };
   }
 
   async seleccionar(id, valor) {
@@ -500,4 +539,4 @@ class GestorMods {
   }
 }
 
-module.exports = { GestorMods, listarArchivos, hashArchivo, piezasDe, CARPETA_DESACTIVADOS };
+module.exports = { GestorMods, listarArchivos, hashArchivo, piezasDe, CARPETA_DESACTIVADOS, CARPETA_ANTERIORES };

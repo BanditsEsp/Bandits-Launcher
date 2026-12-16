@@ -112,7 +112,8 @@ function estadoParaInterfaz(extra = {}) {
       seleccionado: decidido && e.seleccionado !== false,
       activo: Boolean(e.activo),
       externo: Boolean(e.externo),
-      propio: e.propio ? { igual: Boolean(e.propio.igual) } : null,
+      // «Igual» solo frente a la versión con la que se comparó (las detectadas antes de la 1.9.2 no la guardan).
+      propio: e.propio ? { igual: Boolean(e.propio.igual) && (!e.propio.version || e.propio.version === m.version) } : null,
       versionLocal: e.version || null,
       alDia: Boolean(e.propio || e.externo) || e.version === m.version,
       versionPc: versionesPc[m.id] || null,
@@ -164,7 +165,7 @@ async function sincronizar() {
   });
   detectados.push(...r.detectados);
   if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
-  return { errores: r.errores, cancelado: r.cancelado };
+  return { errores: r.errores, cancelado: r.cancelado, apartados: r.apartados };
 }
 
 // Skins y mods que el piloto ya tiene puestos por su cuenta: se dan por instalados y no se descargan.
@@ -393,6 +394,15 @@ function registrarIpc() {
       if (donde) instalados.push({ nombre: mod.nombre, donde, alLanzar: Boolean(pieza && ajustes.modoSesion) });
     }
     return estadoParaInterfaz({ ...r, instalados });
+  }));
+
+  // «Usar la del escuadrón»: el piloto tiene otra versión puesta por su cuenta (p. ej. otro AH-6).
+  // Se descarga la nuestra y, ya descargada, la suya se guarda en «versiones anteriores».
+  ipcMain.handle('usar-version-escuadron', (_e, id) => enCola(async () => {
+    if (dcsAbierto) throw new Error('Cierra DCS antes de cambiar de versión.');
+    if (!manifest.listo || !manifest.mods.some((m) => m.id === id)) return estadoParaInterfaz();
+    if (!(await gestor.pedirReemplazo(id))) return estadoParaInterfaz();
+    return estadoParaInterfaz(await sincronizar());
   }));
 
   ipcMain.handle('abrir-ubicacion', async (_e, id) => {

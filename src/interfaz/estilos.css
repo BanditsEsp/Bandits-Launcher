@@ -153,6 +153,10 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .dialogo-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 22px 24px 16px; border-bottom: 2px solid rgba(96, 165, 250, 0.35); }
 .dialogo-cabecera h2 { font-size: 17px; letter-spacing: 0.05em; margin-top: 6px; line-height: 1.35; }
 .dialogo-contenido { padding: 6px 24px 22px; overflow-y: auto; max-height: calc(80vh - 100px); user-select: text; }
+.dialogo-contenido::-webkit-scrollbar { width: 6px; }
+.dialogo-contenido::-webkit-scrollbar-track { background: transparent; }
+.dialogo-contenido::-webkit-scrollbar-thumb { background: var(--borde-fuerte); border-radius: 3px; }
+.dialogo-contenido::-webkit-scrollbar-thumb:hover { background: var(--acento); }
 .dialogo-contenido article { padding: 14px 0; border-bottom: 1px solid var(--borde); }
 .dialogo-contenido article:last-child { border-bottom: 0; }
 .dialogo-contenido time { color: var(--acento); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }

@@ -122,15 +122,49 @@
 .cq-leyenda-fila.checkride .cq-nodo svg { fill: currentColor; stroke-width: 1; }
 .cq-lado .pf-docs { margin-top: 0; }
 
-/* ── Detalle de un escalón (dentro del diálogo de detalle) ── */
-.cq-detalle { display: flex; flex-direction: column; gap: 10px; }
-.cq-detalle-cab { display: flex; align-items: center; gap: 10px; }
+/* ── Detalle de un escalón (dentro del diálogo de detalle) ──
+   Cabecera con el avión en grande y el color del estado (--c), qué hacer, la última
+   evaluación en cifras y, si ya se voló, la nota de cada tarea (.nota-*, perfil.css). */
+.cq-detalle { display: flex; flex-direction: column; gap: 12px; }
+.cq-hero { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c) 35%, var(--borde)); background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--c) 20%, transparent), transparent 60%), rgba(8, 13, 28, 0.45); }
+.cq-hero-avion { flex: none; width: 92px; height: 64px; display: grid; place-items: center; border-radius: 12px; background: rgba(8, 13, 28, 0.55); border: 1px solid var(--borde); }
+.cq-hero-icono { max-width: 80px; max-height: 54px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45)); }
+.cq-hero-texto { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+.cq-hero-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cq-hero-chips .cq-estado { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; padding: 4px 12px 4px 9px; }
+.cq-hero-chips .cq-estado svg { width: 14px; height: 14px; stroke-width: 2.2; }
+.cq-hero-ruta { font-size: 13px; color: var(--texto-suave); }
+.cq-hero-nota { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 92px; height: 72px; border-radius: 12px; color: var(--n); border: 1px solid color-mix(in srgb, var(--n) 45%, transparent); background: color-mix(in srgb, var(--n) 12%, transparent); }
+.cq-hero-nota strong { font-family: var(--fuente-titulos); font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
+.cq-hero-nota span { margin-top: 5px; font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; }
 .cq-detalle-desc { margin: 0; color: var(--texto); line-height: 1.5; }
-.cq-que-hacer { margin: 0; padding: 10px 12px; border-radius: 10px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 9%, transparent); font-size: 13px; line-height: 1.45; }
-.cq-tareas { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.cq-tareas li::marker { color: var(--acento); }
-.cq-escala { display: flex; flex-wrap: wrap; gap: 6px; }
-.cq-escala span { font-size: 11.5px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--borde); color: var(--texto-suave); }
+.cq-que-hacer { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 11px 14px; border-radius: 10px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 9%, transparent); font-size: 13px; line-height: 1.45; }
+.cq-que-hacer p { margin: 0; }
+.cq-que-hacer-icono { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
+.cq-que-hacer-icono svg { width: 14px; height: 14px; stroke-width: 2.2; }
+.cq-detalle .pf-grupo { margin: 4px 0 0; }
+
+.cq-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; }
+.cq-dato { display: flex; flex-direction: column; gap: 4px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--borde); background: rgba(8, 13, 28, 0.35); }
+.cq-dato span { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--texto-suave); }
+.cq-dato strong { color: var(--texto-fuerte); font-weight: 500; font-size: 14px; }
+.cq-dato.resultado { --c: #64748b; border-color: color-mix(in srgb, var(--c) 40%, transparent); background: color-mix(in srgb, var(--c) 10%, transparent); }
+.cq-dato.resultado strong { color: var(--c); }
+.cq-dato.apto { --c: var(--ok); }
+.cq-dato.repetir { --c: var(--aviso); }
+.cq-dato.no-apto { --c: var(--error); }
+
+.cq-grupo-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.cq-grupo-fila .pf-grupo { margin: 0; }
+
+/* Sin evaluar: las tareas en dos columnas, cada una con su número. */
+.cq-tareas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; font-size: 13px; counter-reset: none; }
+.cq-tarea { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--borde); background: rgba(8, 13, 28, 0.3); color: var(--texto-fuerte); transition: border-color 0.15s, background 0.15s; }
+.cq-tarea:hover { border-color: color-mix(in srgb, var(--acento) 45%, var(--borde)); background: color-mix(in srgb, var(--acento) 8%, transparent); }
+.cq-tarea-num { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--acento-claro); background: var(--acento-suave); border: 1px solid color-mix(in srgb, var(--acento) 40%, transparent); }
+
+.cq-escala { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--borde); }
+.cq-escala-texto { flex-basis: 100%; font-size: 12px; color: var(--texto-suave); margin-bottom: 2px; }
 
 /* ── «¿Cómo funciona?» ── */
 .cq-como { display: flex; flex-direction: column; gap: 10px; }

@@ -311,6 +311,51 @@ function pintarCondecoraciones(grupos) {
 
 const RESULTADOS = { apto: 'apto', repetir: 'repetir', no_apto: 'no-apto' };
 
+// ── Notas de la rúbrica (1-4) ──
+// Cada tarea se puntúa de 1 a 4 con los mismos colores que la web: 1 rojo, 2 ámbar, 3 azul,
+// 4 verde y N/A gris. Se usan aquí (rúbrica del perfil) y en el detalle de Cualificaciones.
+const ESCALA_NOTAS = { 1: 'Unsatisfactory', 2: 'Accepted', 3: 'Proficient', 4: 'Above Standard' };
+
+function textoNota(n) {
+  const web = typeof datosCq !== 'undefined' ? datosCq?.escala?.find((s) => Number(s.valor) === n) : null;
+  return web?.texto || ESCALA_NOTAS[n] || '';
+}
+
+const redondearNota = (nota) => (nota == null || isNaN(nota) ? null : Math.min(4, Math.max(1, Math.round(Number(nota)))));
+
+// «3 · Proficient»: el número en un círculo de color y el nombre de la nota.
+function chipNota(nota) {
+  const n = redondearNota(nota);
+  const chip = el('span', `nota nota-${n ?? 'na'}`);
+  chip.append(el('span', 'nota-n', n == null ? '–' : String(n)), el('span', 'nota-t', n == null ? 'N/A' : textoNota(n)));
+  return chip;
+}
+
+// Cuántas tareas sacaron cada nota: «4 ×12 · 3 ×10 · 2 ×5».
+function repartoNotas(rubrica) {
+  const caja = el('div', 'notas-reparto');
+  for (const n of [4, 3, 2, 1, null]) {
+    const cuantas = rubrica.filter((r) => redondearNota(r.nota) === n).length;
+    if (!cuantas) continue;
+    const c = el('span', `nota-cuenta nota-${n ?? 'na'}`);
+    c.append(el('span', 'nota-n', n == null ? '–' : String(n)), el('span', null, `× ${cuantas}`));
+    c.title = `${cuantas} ${cuantas === 1 ? 'tarea' : 'tareas'} con ${n == null ? 'N/A' : `${n} · ${textoNota(n)}`}`;
+    caja.append(c);
+  }
+  return caja;
+}
+
+// La rúbrica tarea a tarea: número, tarea y su nota.
+function listaRubrica(rubrica) {
+  const ol = el('ol', 'notas-lista');
+  rubrica.forEach((r, i) => {
+    const li = el('li', `nota-fila nota-${redondearNota(r.nota) ?? 'na'}`);
+    li.append(el('span', 'nota-fila-num', String(i + 1)), el('span', 'nota-fila-tarea', r.aspecto), chipNota(r.nota));
+    ol.append(li);
+  });
+  return ol;
+}
+
 function abrirEvaluacion(e) {
   const caja = el('div', 'pf-eval');
   const cab = el('div', 'pf-eval-cab');
@@ -323,25 +368,14 @@ function abrirEvaluacion(e) {
     ['Aeronave', e.aeronave?.nombre],
     ['Fecha', e.fecha ? fechaLarga(e.fecha) : null],
     ['Evaluador', e.evaluador],
-    ['Nota media', e.nota == null ? null : numero(e.nota, 1)],
+    ['Nota media', e.nota == null ? null : `${numero(e.nota, 1)} · ${textoNota(redondearNota(e.nota))}`],
   ]) {
     if (!v) continue;
     datos.append(el('dt', null, k), el('dd', null, v));
   }
   caja.append(datos);
   if (e.rubrica?.length) {
-    caja.append(el('div', 'pf-grupo', 'Rúbrica'));
-    const lista = el('div', 'pf-rubrica');
-    for (const r of e.rubrica) {
-      const fila = el('div', 'pf-rubrica-fila');
-      const pista = el('div', 'pf-barra-pista');
-      const relleno = el('div', 'pf-barra-relleno');
-      relleno.style.width = `${r.nota == null ? 0 : Math.max(4, Math.min(100, (r.nota / 4) * 100))}%`;
-      pista.append(relleno);
-      fila.append(el('span', 'pf-rubrica-aspecto', r.aspecto), pista, el('span', 'pf-barra-valor', r.nota == null ? '—' : String(r.nota)));
-      lista.append(fila);
-    }
-    caja.append(lista);
+    caja.append(el('div', 'pf-grupo', `Rúbrica (${e.rubrica.length})`), repartoNotas(e.rubrica), listaRubrica(e.rubrica));
   }
   abrirDetalle(e.checkride ? 'Check ride' : 'Cualificación', e.nombre, caja);
 }

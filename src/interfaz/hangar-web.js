@@ -230,6 +230,9 @@ function lineaVersiones(m) {
       if (viejo) parte('Actualízalo con el instalador', 'nueva');
     }
     parte(`Última: ${textoVersion(m.version)}`);
+  } else if (m.propio && !m.propio.igual) {
+    parte('Tienes otra versión', 'viejo');
+    parte(`Del escuadrón: ${textoVersion(m.version)}`, 'nueva');
   } else if (m.propio || m.externo) {
     parte('La tienes por tu cuenta', 'ok');
     parte(`Última: ${textoVersion(m.version)}`);
@@ -256,6 +259,24 @@ function decorarTarjeta(m, fila, info) {
   }
   else if (m.origen?.tipo === 'drive') etiquetas.append(el('span', 'hg-etiqueta origen', 'Google Drive'));
   info.append(etiquetas, lineaVersiones(m));
+
+  // Tiene otra versión puesta por su cuenta (p. ej. otro AH-6): puede cambiarla por la del
+  // escuadrón. La suya no se borra: se guarda en «versiones anteriores» (gestor-mods.js).
+  if (m.propio && !m.propio.igual && !progresoPorMod[m.id]) {
+    const aviso = el('div', 'hg-otra-version'); // la línea de versiones ya dice cuál es la del escuadrón
+    const cambiar = el('button', 'btn-primario', 'Usar la del escuadrón');
+    cambiar.disabled = ocupado || estado.dcsAbierto;
+    cambiar.addEventListener('click', async () => {
+      const ok = await confirmar({
+        titulo: `¿Cambiar tu «${m.nombre}» por la del escuadrón?`,
+        texto: 'Se descarga la versión del escuadrón y, cuando esté lista, la tuya se guarda en Saved Games\\DCS\\Bandits Launcher - versiones anteriores. No se borra nada: si quieres volver a la tuya, cópiala otra vez a su carpeta.',
+        aceptar: 'Cambiar',
+      });
+      if (ok) accion(() => launcher.usarVersionEscuadron(m.id), `Descargando ${m.nombre}…`);
+    });
+    aviso.append(cambiar);
+    info.append(aviso);
+  }
 
   // Versión nueva del autor que el mando aún no ha aprobado: se ve, pero no se descarga.
   if (m.ultimaVersion) {

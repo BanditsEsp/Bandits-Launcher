@@ -115,3 +115,24 @@
   .pf-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pf-columnas { grid-template-columns: 1fr; }
 }
+
+/* ── Notas de la rúbrica (1-4), con los colores de la web ──
+   1 Unsatisfactory rojo · 2 Accepted ámbar · 3 Proficient azul · 4 Above Standard verde · N/A gris.
+   Las pinta chipNota(), repartoNotas() y listaRubrica() (perfil.js). */
+.nota-1 { --n: var(--error); }
+.nota-2 { --n: var(--aviso); }
+.nota-3 { --n: var(--acento); }
+.nota-4 { --n: var(--ok); }
+.nota-na { --n: #64748b; }
+
+.nota { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 4px; border-radius: 99px; font-size: 12px; letter-spacing: 0.03em; white-space: nowrap; color: var(--n); background: color-mix(in srgb, var(--n) 14%, transparent); border: 1px solid color-mix(in srgb, var(--n) 42%, transparent); }
+.nota-n { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--n); color: #0f172e; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.notas-reparto { display: flex; flex-wrap: wrap; gap: 6px; }
+.nota-cuenta { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 3px; border-radius: 99px; font-size: 12px; color: var(--n); background: color-mix(in srgb, var(--n) 12%, transparent); }
+.nota-cuenta .nota-n { width: 18px; height: 18px; font-size: 10.5px; }
+
+.notas-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.nota-fila { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 8px 6px 10px; border-radius: 9px; border: 1px solid var(--borde); border-left: 3px solid var(--n); background: linear-gradient(90deg, color-mix(in srgb, var(--n) 9%, transparent), rgba(8, 13, 28, 0.3) 45%); font-size: 13px; }
+.nota-fila-num { color: var(--texto-suave); font-size: 11.5px; font-variant-numeric: tabular-nums; text-align: right; }
+.nota-fila-tarea { color: var(--texto-fuerte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
