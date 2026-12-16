@@ -1,23 +1,63 @@
 {
   "mods": [
     {
-      "id": "2nd-batallion-ac-nomads",
-      "nombre": "2nd batallion AC Nomads",
+      "id": "spain-161th-c-16-72-qh-high-vis",
+      "nombre": "161th c 16-72 HIGH VIS",
       "tipo": "livery",
-      "avion": "AH-64D Apache",
-      "avionCarpeta": "AH-64D_BLK_II",
+      "avion": "F-18C Hornet",
+      "avionCarpeta": "FA-18C_hornet",
       "destino": ".",
-      "version": "2026.12.14.1930",
-      "actualizado": "2026-12-15T17:12:12Z",
-      "origen": "2nd.batallion.AC.Nomads.zip",
-      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/2nd-batallion-ac-nomads.zip",
-      "sha256": "4fdfb2870b457c7fc69017f60a48998fa746a0b7f37da13bbf66535377e157dc",
-      "tamano": 50808395,
+      "version": "2026.12.14.1929",
+      "actualizado": "2026-12-15T17:14:23Z",
+      "origen": "Spain.161th.c.16-72.QH.HIGH.VIS.zip",
+      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/spain-161th-c-16-72-qh-high-vis.zip",
+      "sha256": "bf91679a1cef31328a459409d2c672d63d82222d8b4c4297fb5c5628db54add6",
+      "tamano": 87551322,
       "descripcion": "",
       "obligatorio": true,
       "muestra": {
-        "ruta": "Liveries/AH-64D_BLK_II/2nd batallion AC Nomads/AH-64D_bottom_1_Nomads_RoughMet.dds",
-        "tamano": 22369776
+        "ruta": "Liveries/FA-18C_hornet/Spain 161th c 16-72 QH HIGH VIS/F18C_1_DIFF.dds",
+        "tamano": 67108992
+      }
+    },
+    {
+      "id": "spain-161th-c-16-95-quebrantahuesos",
+      "nombre": "161th c 16-95",
+      "tipo": "livery",
+      "avion": "F-18C Hornet",
+      "avionCarpeta": "FA-18C_hornet",
+      "destino": ".",
+      "version": "2026.12.14.1930",
+      "actualizado": "2026-12-15T17:14:31Z",
+      "origen": "Spain.161th.c.16-95.Quebrantahuesos.zip",
+      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/spain-161th-c-16-95-quebrantahuesos.zip",
+      "sha256": "c46c7772af7ea3853387bbdb6f7876c07f131a7fd84f96f666348387d5e329ab",
+      "tamano": 82860605,
+      "descripcion": "",
+      "obligatorio": true,
+      "muestra": {
+        "ruta": "Liveries/FA-18C_hornet/Spain 161th c 16-95 Quebrantahuesos/F18C_1_DIFF.dds",
+        "tamano": 67108992
+      }
+    },
+    {
+      "id": "usaf-41st-tms-iron-titans",
+      "nombre": "41st TMS Iron Titans",
+      "tipo": "livery",
+      "avion": "C-130 Hercules",
+      "avionCarpeta": "C-130J-30",
+      "destino": ".",
+      "version": "2026.12.14.1751",
+      "actualizado": "2026-12-15T17:14:37Z",
+      "origen": "USAF.41st.TMS.Iron.Titans.rar",
+      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/usaf-41st-tms-iron-titans.zip",
+      "sha256": "3b3e6921266e349f9ad94526367b9e296b4f9a5a43fa6fb9fe9dabeccfbbd69c",
+      "tamano": 43278541,
+      "descripcion": "",
+      "obligatorio": true,
+      "muestra": {
+        "ruta": "Liveries/C-130J-30/USAF 41st TMS, Iron Titans/C-130J_ext_01.dds",
+        "tamano": 67108992
       }
     },
     {
@@ -38,6 +78,26 @@
       "muestra": {
         "ruta": "Mods/tech/476 vFG - Range Targets/Textures/Range_Target.zip",
         "tamano": 41232003
+      }
+    },
+    {
+      "id": "2nd-batallion-ac-nomads",
+      "nombre": "AC Nomads",
+      "tipo": "livery",
+      "avion": "AH-64D Apache",
+      "avionCarpeta": "AH-64D_BLK_II",
+      "destino": ".",
+      "version": "2026.12.14.1930",
+      "actualizado": "2026-12-15T17:12:12Z",
+      "origen": "2nd.batallion.AC.Nomads.zip",
+      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/2nd-batallion-ac-nomads.zip",
+      "sha256": "4fdfb2870b457c7fc69017f60a48998fa746a0b7f37da13bbf66535377e157dc",
+      "tamano": 50808395,
+      "descripcion": "",
+      "obligatorio": true,
+      "muestra": {
+        "ruta": "Liveries/AH-64D_BLK_II/2nd batallion AC Nomads/AH-64D_bottom_1_Nomads_RoughMet.dds",
+        "tamano": 22369776
       }
     },
     {
@@ -221,68 +281,8 @@
       }
     },
     {
-      "id": "spain-161th-c-16-72-qh-high-vis",
-      "nombre": "Spain 161th c 16-72 QH HIGH VIS",
-      "tipo": "livery",
-      "avion": "F-18C Hornet",
-      "avionCarpeta": "FA-18C_hornet",
-      "destino": ".",
-      "version": "2026.12.14.1929",
-      "actualizado": "2026-12-15T17:14:23Z",
-      "origen": "Spain.161th.c.16-72.QH.HIGH.VIS.zip",
-      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/spain-161th-c-16-72-qh-high-vis.zip",
-      "sha256": "bf91679a1cef31328a459409d2c672d63d82222d8b4c4297fb5c5628db54add6",
-      "tamano": 87551322,
-      "descripcion": "",
-      "obligatorio": true,
-      "muestra": {
-        "ruta": "Liveries/FA-18C_hornet/Spain 161th c 16-72 QH HIGH VIS/F18C_1_DIFF.dds",
-        "tamano": 67108992
-      }
-    },
-    {
-      "id": "spain-161th-c-16-95-quebrantahuesos",
-      "nombre": "Spain 161th c 16-95 Quebrantahuesos",
-      "tipo": "livery",
-      "avion": "F-18C Hornet",
-      "avionCarpeta": "FA-18C_hornet",
-      "destino": ".",
-      "version": "2026.12.14.1930",
-      "actualizado": "2026-12-15T17:14:31Z",
-      "origen": "Spain.161th.c.16-95.Quebrantahuesos.zip",
-      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/spain-161th-c-16-95-quebrantahuesos.zip",
-      "sha256": "c46c7772af7ea3853387bbdb6f7876c07f131a7fd84f96f666348387d5e329ab",
-      "tamano": 82860605,
-      "descripcion": "",
-      "obligatorio": true,
-      "muestra": {
-        "ruta": "Liveries/FA-18C_hornet/Spain 161th c 16-95 Quebrantahuesos/F18C_1_DIFF.dds",
-        "tamano": 67108992
-      }
-    },
-    {
-      "id": "usaf-41st-tms-iron-titans",
-      "nombre": "USAF 41st TMS Iron Titans",
-      "tipo": "livery",
-      "avion": "C-130J Super Hercules",
-      "avionCarpeta": "C-130J-30",
-      "destino": ".",
-      "version": "2026.12.14.1751",
-      "actualizado": "2026-12-15T17:14:37Z",
-      "origen": "USAF.41st.TMS.Iron.Titans.rar",
-      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/usaf-41st-tms-iron-titans.zip",
-      "sha256": "3b3e6921266e349f9ad94526367b9e296b4f9a5a43fa6fb9fe9dabeccfbbd69c",
-      "tamano": 43278541,
-      "descripcion": "",
-      "obligatorio": true,
-      "muestra": {
-        "ruta": "Liveries/C-130J-30/USAF 41st TMS, Iron Titans/C-130J_ext_01.dds",
-        "tamano": 67108992
-      }
-    },
-    {
       "id": "vfa-88-angry-badgers-cag",
-      "nombre": "VFA-88 Angry Badgers CAG",
+      "nombre": "VFA-88 CAG",
       "tipo": "livery",
       "avion": "F-18C Hornet",
       "avionCarpeta": "FA-18C_hornet",
@@ -302,7 +302,7 @@
     },
     {
       "id": "vfa-88-angry-badgers-low-vis",
-      "nombre": "VFA-88 Angry Badgers Low Vis",
+      "nombre": "VFA-88 Low Vis",
       "tipo": "livery",
       "avion": "F-18C Hornet",
       "avionCarpeta": "FA-18C_hornet",
@@ -338,6 +338,23 @@
       "descripcion": "Se instala con su propio programa",
       "obligatorio": false,
       "ejecutable": "F16V-PoBit/F16V-PoBit.exe"
+    },
+    {
+      "id": "srs",
+      "nombre": "SimpleRadio Standalone (SRS)",
+      "tipo": "instalador",
+      "avion": "",
+      "avionCarpeta": "",
+      "destino": ".",
+      "version": "2.4.1.0",
+      "actualizado": "2026-09-11T04:13:08Z",
+      "origen": "ciribob/DCS-SimpleRadioStandalone/SRS-AutoUpdater.exe",
+      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/srs.zip",
+      "sha256": "39af02c29de2c6ada46216bcea3c8a9725084ec0ec713dfaf84e5e581e6deaaf",
+      "tamano": 7553378,
+      "descripcion": "La radio de las misiones. Sin SRS no se puede volar con el escuadrón.",
+      "obligatorio": true,
+      "ejecutable": "SRS-AutoUpdater.exe"
     },
     {
       "id": "tacview",
