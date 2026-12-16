@@ -888,10 +888,13 @@ function iniciarFondos(inicial) {
   const capas = [$('fondo-a'), $('fondo-b')];
   let actual = 0;
   let indice = Math.floor(Math.random() * inicial.length);
+  // Las fotos que suben a la web mientras el launcher está abierto salen en cuanto llegan (cada 15 min se pide la lista).
+  const conocidas = new Set(inicial.map((f) => f.url));
+  const nuevas = [];
   const mostrar = async () => {
     const fondos = lista();
-    const f = fondos[indice % fondos.length];
-    indice++;
+    for (const x of fondos) if (!conocidas.has(x.url)) { conocidas.add(x.url); nuevas.push(x); }
+    const f = nuevas.shift() || fondos[indice++ % fondos.length];
     try {
       const url = URL.createObjectURL(new Blob([await launcher.recurso(f.url)]));
       const capa = capas[actual];

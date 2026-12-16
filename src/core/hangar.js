@@ -77,8 +77,8 @@ async function leerHangar(cuenta, validarManifest) {
   }
 }
 
-/** Fotos de la galería de la web para el carrusel de Inicio (las más nuevas primero). */
-async function fotosGaleria(cuenta, permitida, maximo = 20) {
+/** Fotos de la galería de la web para el carrusel de Inicio (las más nuevas primero; todas las que mande la web). */
+async function fotosGaleria(cuenta, permitida, maximo = 200) {
   try {
     const datos = await cuenta.galeria();
     return (Array.isArray(datos?.fotos) ? datos.fotos : [])
