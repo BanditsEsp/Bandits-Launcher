@@ -328,8 +328,8 @@ button.pf-medalla:hover { background: var(--acento-suave); border-color: var(--b
 .dl-no-mostrar input { width: 15px; height: 15px; accent-color: var(--acento-fuerte); }
 .dl-botones { margin-top: 16px; }
 
-/* ── Inicio: autor de la foto del fondo ─────────────────────────────────── */
-.credito-foto { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 40px; margin-top: 10px; opacity: 0; transform: translateY(6px); transition: opacity 0.5s, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* ── Inicio: autor de la foto del fondo (arriba a la derecha, bajo la marca) ── */
+.credito-foto { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 40px; margin-top: 16px; opacity: 0; transform: translateY(6px); transition: opacity 0.5s, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .credito-foto.visible { opacity: 1; transform: none; }
 .cf-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(96, 165, 250, 0.7); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6); background: #0a1022; }
 .cf-texto { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; padding: 5px 12px; border-radius: 10px; background: rgba(8, 13, 28, 0.55); backdrop-filter: blur(6px); }
