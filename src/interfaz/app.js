@@ -37,6 +37,7 @@ function elegir({ titulo, texto = '', botones, foco = botones.length - 1, kicker
   $('cf-texto').textContent = texto;
   const bs = botones.map(([valor, t, clase]) => Object.assign(el('button', clase, t), { value: valor }));
   $('cf-botones').replaceChildren(el('span', 'espaciador'), ...bs);
+  d.classList.toggle('en-columna', bs.length > 2); // tres opciones no caben en una fila
   d.returnValue = '';
   d.showModal();
   bs[foco]?.focus();

@@ -341,6 +341,10 @@ body.arrancando .rail-btn { animation: fundido 0.5s both; }
 .dialogo-confirmar .dialogo-contenido { padding-top: 16px; }
 .dialogo-confirmar p { margin: 0; line-height: 1.6; white-space: pre-line; color: var(--texto); }
 .dialogo-confirmar .fila-botones { margin-top: 20px; }
+/* Tres opciones: en columna, a todo el ancho; la principal (la última) arriba. */
+.dialogo-confirmar.en-columna .fila-botones { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+.dialogo-confirmar.en-columna .fila-botones .espaciador { display: none; }
+.dialogo-confirmar.en-columna .fila-botones button { width: 100%; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 .redes { display: flex; justify-content: center; gap: 8px; }
 

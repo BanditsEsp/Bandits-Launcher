@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.0.2",
+      "titulo": "Botones más claros",
+      "fecha": "16 dic 2026 · v2.0.2",
+      "texto": "Cuando el launcher te da a elegir entre varias opciones (por ejemplo, guardar o no una copia de tu mod), los botones salen uno debajo de otro, con la opción principal arriba, para que se lean bien."
+    },
+    {
       "version": "2.0.1",
       "titulo": "Pequeños retoques",
       "fecha": "16 dic 2026 · v2.0.1",
@@ -11,12 +17,6 @@
       "titulo": "Llega la 2.0: Mods nuevo y Docs más claros",
       "fecha": "16 dic 2026 · v2.0",
       "texto": "La pestaña Mods estrena diseño: cada tarjeta te dice de un vistazo si está activa, si tiene actualización o si es nueva.\n\nSi cambias un mod o una skin tuya por la del escuadrón, ahora eliges si guardar una copia de la tuya o borrarla (también puedes dejarlo decidido en Ajustes), y el launcher te avisa de lo que ha hecho.\n\nEn Docs, lo que aún no te toca se ve con un candado hasta que llegues a ello. Y aquí arriba tendrás siempre las novedades de cada versión."
-    },
-    {
-      "version": "1.10.5",
-      "titulo": "AITrack y OpenTrack se abren solos",
-      "fecha": "16 dic 2026 · v1.10.5",
-      "texto": "Si vuelas con seguimiento de cabeza por webcam, indica en Ajustes dónde tienes AITrack y OpenTrack, y se abrirán solos al pulsar «Lanzar DCS».\n\nViene apagado: actívalo solo si lo usas."
     }
   ]
 }
