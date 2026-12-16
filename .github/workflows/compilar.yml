@@ -50,6 +50,23 @@ jobs:
           else
             gh release create "$V" dist/*.exe dist/latest.yml --title "Bandits Launcher $CORTA" --notes "" --latest
           fi
+      # Un solo enlace para los pilotos, que siempre instala la última versión.
+      - name: Instalador fijo
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          cp dist/Bandits-Launcher-Setup-*.exe Bandits-Launcher-Instalador.exe
+          NOTAS="Instalador de Bandits Launcher: siempre la última versión (ahora $V).
+
+          Si Windows avisa de que no reconoce el programa: pulsa «Más información» y luego «Ejecutar de todas formas»."
+          if gh release view instalador >/dev/null 2>&1; then
+            gh release edit instalador --notes "$NOTAS"
+          else
+            gh release create instalador --title "Instalador" --notes "$NOTAS" --prerelease --latest=false --target main
+          fi
+          gh release upload instalador Bandits-Launcher-Instalador.exe --clobber
       - name: Limpiar duplicados
         shell: bash
         env:

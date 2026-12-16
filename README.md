@@ -28,10 +28,10 @@ La Action (`tools/generar-manifest.js`) lee la lista de la web (`/api/hangar/pip
 
 ## Instalar
 
-Enlace fijo para los pilotos (siempre el mismo archivo, así va ganando confianza en Windows):
+Enlace fijo para los pilotos (siempre el mismo, instala la última versión):
 https://github.com/BanditsEsp/Bandits-Launcher/releases/download/instalador/Bandits-Launcher-Instalador.exe
 
-Al abrirlo, el launcher se actualiza solo a la última versión. Para cambiar ese archivo: Actions → Instalador fijo → Run workflow (solo de vez en cuando).
+La Action «Compilar launcher» lo sustituye por el de cada versión nueva al publicarla.
 
 ## Noticias y operaciones
 
