@@ -4,7 +4,8 @@ Launcher de DCS World para Bandits Squad.
 
 - Skins y mods del escuadrón
 - Noticias
-- Ajustes gráficos de DCS
+- Ajustes gráficos de DCS: las mismas opciones que su menú (pantalla, cabina, escalado, VR y mandos)
+- Entrar en DCS con o sin VR (recuerda la última)
 - Actividad en Discord
 
 ## Descarga

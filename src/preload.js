@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld('launcher', {
   cancelar: () => ipcRenderer.invoke('cancelar'),
   desinstalar: () => ipcRenderer.invoke('desinstalar'),
   seleccionar: (id, valor) => ipcRenderer.invoke('seleccionar', id, valor),
-  lanzar: (conLauncherDcs = false) => ipcRenderer.invoke('lanzar', conLauncherDcs),
+  lanzar: (conLauncherDcs = false, modoVr = null) => ipcRenderer.invoke('lanzar', conLauncherDcs, modoVr),
   guardarAjustes: (a) => ipcRenderer.invoke('guardar-ajustes', a),
   desactivarTodo: () => ipcRenderer.invoke('desactivar-todo'),
   elegirExe: () => ipcRenderer.invoke('elegir-exe'),

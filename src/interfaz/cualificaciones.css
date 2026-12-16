@@ -153,6 +153,9 @@
 .cq-dato.apto { --c: var(--ok); }
 .cq-dato.repetir { --c: var(--aviso); }
 .cq-dato.no-apto { --c: var(--error); }
+.cq-evaluador-quien { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.cq-evaluador-quien strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cq-evaluador-foto { width: 28px; height: 28px; flex: none; border-radius: 50%; object-fit: cover; border: 1px solid var(--borde-fuerte); background: rgba(8, 13, 28, 0.6); }
 
 .cq-grupo-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
 .cq-grupo-fila .pf-grupo { margin: 0; }

@@ -341,7 +341,21 @@ function abrirPasoCq(item, prog, bloque, ladder) {
     };
     dato('Fecha', item.ultima.fecha ? fechaCorta(item.ultima.fecha) : null);
     dato('Resultado', textos[item.ultima.resultado] || item.ultima.resultado, `resultado ${String(item.ultima.resultado || '').replace('_', '-')}`);
-    dato('Evaluador', completa?.evaluador);
+    // Evaluador: su foto de perfil junto al apodo (el emblema si no carga).
+    if (completa?.evaluador) {
+      const d = el('div', 'cq-dato cq-evaluador');
+      const quien = el('div', 'cq-evaluador-quien');
+      const foto = el('img', 'cq-evaluador-foto');
+      foto.alt = '';
+      ponerImagen(foto, completa.evaluadorAvatar).then((ok) => {
+        if (ok) return;
+        foto.onload = () => foto.classList.remove('pf-img-oculta');
+        foto.src = 'emblema.png';
+      });
+      quien.append(foto, el('strong', null, completa.evaluador));
+      d.append(el('span', null, 'Evaluador'), quien);
+      datos.append(d);
+    }
     dato('Intentos', item.intentos ? String(item.intentos) : null);
     caja.append(datos);
   }

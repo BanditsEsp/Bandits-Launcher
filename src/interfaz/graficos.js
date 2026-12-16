@@ -2,17 +2,38 @@ let gr = null;
 let grPendiente = {};
 let grOcupado = false;
 
+// Mismas opciones que el menú de DCS, por temas. Las de cada grupo salen en este orden.
 const GRUPOS = [
-  ['Pantalla', ['resolucion', 'fullScreen', 'sync', 'maxFPS', 'defaultFOV', 'outputGamma']],
-  ['Calidad', ['textures', 'terrainTextures', 'visibRange', 'shadows', 'clouds', 'water', 'civTraffic', 'anisotropy', 'AA', 'clutterMaxDistance', 'forestDistanceFactor']],
-  ['Efectos', ['SSAO', 'SSLR', 'heatBlr', 'BlurFlatShadows', 'volumetricLights', 'cockpitGI', 'motionBlur', 'DOF']],
-  ['Realidad virtual y otros', ['vrEnable', 'vrPixelDensity', 'launcherDcs']],
+  ['Pantalla', ['resolucion', 'multiMonitorSetup', 'fullScreen', 'sync', 'box_mouse_cursor', 'maxFPS', 'defaultFOV', 'outputGamma', 'scaleGui', 'messagesFontScale']],
+  ['Suavizado y escalado', ['AA', 'MSAA', 'Upscaling', 'DLSS_PerfQuality', 'Scaling', 'Sharpening', 'anisotropy']],
+  ['Calidad', ['textures', 'terrainTextures', 'visibRange', 'clouds', 'water', 'civTraffic', 'clutterMaxDistance', 'forestDistanceFactor', 'forestDetailsFactor', 'sceneryDetailsFactor', 'preloadRadius', 'chimneySmokeDensity', 'LODmult']],
+  ['Sombras y luz', ['shadows', 'flatTerrainShadows', 'BlurFlatShadows', 'secondaryShadows', 'SSS', 'SSAO', 'SSLR', 'volumetricLights']],
+  ['Cabina', ['avionics', 'avionicsMFDEveryFrame', 'mirrorsResolution', 'mirrorsEveryFrame', 'mirrorsSequentialRendering', 'cockpitGI', 'canopyReflections']],
+  ['Efectos', ['LensEffects', 'heatBlr', 'motionBlur', 'motionBlurAmount', 'DOF', 'rainDroplets', 'ColorGradingLUT', 'ScreenshotExt']],
+  ['Realidad virtual', ['vrEnable', 'vrPixelDensity', 'vrUseMouse', 'vrBoxMouse', 'vrForzarIpd', 'vrIpd', 'vrBloom', 'vrAudio', 'vrMsaaMask', 'vrHmdMask', 'vrResolucionDcs', 'vrEspejoOjo', 'vrEspejoRecorte', 'vrQuadView', 'vrEyeTracking']],
+  ['Mandos de VR', ['vrMandos', 'vrMandosPalanca', 'vrMandosGases', 'vrMandosGasesJuntos', 'vrSoloAgarrando', 'vrPuntero', 'vrManoX', 'vrManoY', 'vrManoZ']],
+  ['Otros', ['launcherDcs']],
 ];
 const RESOLUCIONES = ['1280x720', '1600x900', '1920x1080', '2560x1080', '2560x1440', '3440x1440', '3840x2160'];
 
 const valorGr = (id) => (id in grPendiente ? grPendiente[id] : gr.valores[id]);
 const igualesGr = (a, b) => String(a) === String(b);
 const normalizarGr = (id, v) => (gr.campos[id]?.tipo === 'bool01' ? Boolean(v) : v);
+// Un perfil guardado con una versión anterior puede traer valores que ya no valen (p. ej. el
+// difuminado de movimiento era sí/no y ahora es Off/Bajo/Alto): esos no se cargan.
+function valeGr(id, v) {
+  const c = gr.campos[id];
+  if (!c) return false;
+  if (c.tipo === 'opcion' && !c.dinamico) return c.opciones.some(([val]) => igualesGr(val, v));
+  if (c.tipo === 'num') return Number.isFinite(Number(v)) && v >= c.min && v <= c.max;
+  if (c.tipo === 'bool' || c.tipo === 'bool01') return typeof v === 'boolean';
+  return true;
+}
+// Filas que DCS solo enseña con otro ajuste (p. ej. el modo de DLSS, solo con DLSS).
+function visibleGr(id) {
+  const si = gr.campos[id]?.si;
+  return !si || si.valores.some((v) => igualesGr(v, valorGr(si.campo)));
+}
 
 function cambiarGr(id, valor) {
   if (igualesGr(valor, gr.valores[id])) delete grPendiente[id];
@@ -31,7 +52,11 @@ function controlGr(id) {
   const c = gr.campos[id];
   const v = valorGr(id);
   const fila = el('div', `fila-ajuste${id in grPendiente ? ' cambiado' : ''}`);
-  fila.appendChild(el('span', 'fila-ajuste-nombre', id === 'resolucion' ? 'Resolución' : c.etiqueta));
+  const nombre = el('span', 'fila-ajuste-nombre');
+  nombre.appendChild(el('span', 'fila-ajuste-texto', c.etiqueta));
+  if (c.dcs && c.dcs !== c.etiqueta) nombre.appendChild(el('small', 'fila-ajuste-dcs', c.dcs));
+  if (c.ayuda) nombre.appendChild(el('small', 'fila-ajuste-ayuda', c.ayuda));
+  fila.appendChild(nombre);
 
   if (c.tipo === 'opcion' || c.tipo === 'resolucion') {
     const sel = document.createElement('select');
@@ -121,6 +146,7 @@ function pintarGraficos() {
       for (const [k, v0] of Object.entries(guardado)) {
         if (!(k in gr.campos) || gr.valores[k] === undefined) continue;
         const v = normalizarGr(k, v0);
+        if (!valeGr(k, v)) continue;
         if (igualesGr(v, gr.valores[k])) delete grPendiente[k]; else grPendiente[k] = v;
       }
       pintarGraficos();
@@ -147,7 +173,7 @@ function pintarGraficos() {
   for (const [titulo, ids] of GRUPOS) {
     const grupo = el('section', 'gr-grupo');
     grupo.appendChild(el('h2', null, titulo));
-    for (const id of ids) if (gr.campos[id]) grupo.appendChild(controlGr(id));
+    for (const id of ids) if (gr.campos[id] && visibleGr(id)) grupo.appendChild(controlGr(id));
     rejilla.appendChild(grupo);
   }
   cont.appendChild(rejilla);

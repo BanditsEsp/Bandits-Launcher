@@ -14,6 +14,19 @@ function separarArgumentos(texto = '') {
   return (texto.match(/"[^"]*"|\S+/g) || []).map((a) => a.replace(/^"|"$/g, ''));
 }
 
+// Argumentos con los que se abre DCS:
+// - «--no-launcher» entra directo al juego (salvo con el botón «Launcher de DCS»);
+// - «--force_enable_VR» / «--force_disable_VR» entran con o sin el visor, sin tocar options.lua;
+//   si se elige Monitor o VR, se quitan los que el piloto hubiera puesto a mano para que no choquen.
+const ARG_VR = { vr: '--force_enable_VR', monitor: '--force_disable_VR' };
+function argumentosDcs({ propios = '', conLauncherDcs = false, saltarLauncherDcs = true, modoVr = null } = {}) {
+  let args = conLauncherDcs ? propios.replace(/--no-launcher/g, '') : propios;
+  if (ARG_VR[modoVr]) args = args.replace(/--force_(enable|disable)_VR/gi, '');
+  args = args.replace(/\s+/g, ' ').trim();
+  const saltar = !conLauncherDcs && saltarLauncherDcs && !/--no-launcher/.test(args);
+  return [saltar ? '--no-launcher' : '', ARG_VR[modoVr] || '', args].filter(Boolean).join(' ');
+}
+
 function lanzarDcs({ exe, argumentos, intervaloMs = 5000, esperaInicialMs = 120000 }, alCerrar) {
   const hijo = spawn(exe, separarArgumentos(argumentos), {
     cwd: path.dirname(exe),
@@ -78,4 +91,4 @@ function lanzarDesinstalacion(opciones) {
   }).unref();
 }
 
-module.exports = { lanzarDcs, dcsEnEjecucion, separarArgumentos, reparacionDcs, abrirReparacion, ordenDesinstalar, lanzarDesinstalacion };
+module.exports = { lanzarDcs, argumentosDcs, dcsEnEjecucion, separarArgumentos, reparacionDcs, abrirReparacion, ordenDesinstalar, lanzarDesinstalacion };

@@ -59,7 +59,10 @@ function urlsDeImagenes(perfil) {
   for (const m of perfil?.historial || []) poner(m.aeronave?.icono);
   for (const g of perfil?.condecoraciones || []) for (const c of g.items || []) poner(c.imagen);
   for (const m of perfil?.modulos || []) poner(m.icono);
-  for (const e of perfil?.cualificaciones?.evaluaciones || []) poner(e.aeronave?.icono);
+  for (const e of perfil?.cualificaciones?.evaluaciones || []) {
+    poner(e.aeronave?.icono);
+    poner(e.evaluadorAvatar);
+  }
   return urls;
 }
 

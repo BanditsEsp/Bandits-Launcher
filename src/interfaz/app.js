@@ -546,6 +546,7 @@ function pintar() {
   chip.className = `chip mal${estado.sinConexion ? '' : ' oculto'}`;
   $('btn-lanzar').disabled = ocupado || estado.dcsAbierto;
   $('btn-launcher-dcs').disabled = ocupado || estado.dcsAbierto;
+  pintarModoVr();
   $('btn-lanzar-texto').textContent = estado.dcsAbierto ? 'DCS en marcha' : 'Lanzar DCS';
   const porBajar = estado.mods.filter((m) => m.seleccionado && !m.alDia).length;
   $('btn-lanzar-sub').textContent = estado.dcsAbierto ? 'En vuelo' : porBajar ? `${porBajar} por descargar antes` : 'Listo para despegar';
@@ -730,12 +731,30 @@ for (const b of $$('.btn-instalar-nuevo')) {
   b.addEventListener('click', () => accion(() => instalarTodoNuevo(b.closest('#vista-mods') ? 'mod' : 'livery'), 'Instalando novedades…'));
 }
 for (const b of $$('.btn-actualizar')) b.addEventListener('click', () => accion(() => launcher.sincronizar(), 'Actualizando…'));
+// Monitor o VR: se elige aquí y se guarda al lanzar, así la próxima vez sale el último con el que se entró.
+let modoVr = null;
+function pintarModoVr() {
+  const actual = modoVr || estado.ajustes?.modoVr || 'monitor';
+  for (const b of $$('.modo-vr-opcion')) {
+    b.classList.toggle('activo', b.dataset.modo === actual);
+    b.setAttribute('aria-pressed', String(b.dataset.modo === actual));
+    b.disabled = ocupado || Boolean(estado.dcsAbierto);
+  }
+}
+for (const b of $$('.modo-vr-opcion')) {
+  b.addEventListener('click', () => {
+    modoVr = b.dataset.modo;
+    pintarModoVr();
+  });
+}
+
 // Sin sesión o sin lo obligatorio, primero un aviso (hangar-web.js, avisoAntesDeLanzar).
 // Con `true`, DCS se abre en su propia pantalla de inicio (el botón gris «Launcher de DCS»).
 async function lanzarDcs(conLauncherDcs = false) {
   if (typeof avisoAntesDeLanzar === 'function' && !(await avisoAntesDeLanzar())) return;
-  if (conLauncherDcs === true) accion(() => launcher.lanzar(true), 'Abriendo el launcher de DCS…');
-  else accion(() => launcher.lanzar(), 'Preparando mods…');
+  const modo = modoVr || estado.ajustes?.modoVr || 'monitor';
+  if (conLauncherDcs === true) accion(() => launcher.lanzar(true, modo), 'Abriendo el launcher de DCS…');
+  else accion(() => launcher.lanzar(false, modo), 'Preparando mods…');
 }
 $('btn-lanzar').addEventListener('click', () => lanzarDcs());
 $('btn-launcher-dcs').addEventListener('click', () => lanzarDcs(true));

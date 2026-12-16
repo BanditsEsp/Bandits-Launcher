@@ -252,6 +252,36 @@ function publicar(version, extra = []) {
   assert.strictEqual(fs.readFileSync(opcionesDcs.rutaOptions(sg), 'utf8'), optOriginal);
   paso('gráficos: cambia solo lo pedido, guarda copia y deshace exacto');
 
+  // Todas las opciones del menú de DCS: cada clave existe en un options.lua real (el de fixtures).
+  const sinLeer = Object.keys(opcionesDcs.CAMPOS).filter((id) => vg[id] === undefined);
+  assert.deepStrictEqual(sinLeer, [], 'todas las opciones se leen del options.lua real');
+  assert.strictEqual(vg.mirrorsResolution, 1); assert.strictEqual(vg.avionics, 1); assert.strictEqual(vg.vrIpd, 63.5);
+  assert.strictEqual(vg.multiMonitorSetup, '1camera'); assert.strictEqual(vg.motionBlur, 0);
+  const conEspejos = opcionesDcs.aplicarTexto(optOriginal, { mirrorsResolution: 3, civTraffic: '', motionBlur: 2, vrEspejoOjo: 2 });
+  const cambiosEspejos = conEspejos.split('\n').filter((l, i) => l !== optOriginal.split('\n')[i]);
+  assert.deepStrictEqual(cambiosEspejos.map((l) => l.trim()), ['["mirror_source"] = 2,', '["civTraffic"] = "",', '["motionBlur"] = 2,', '["mirrorsResolution"] = 3,']);
+  assert.ok(conEspejos.includes('\t\t\t["mirrorsResolution"] = 3,'), 'dentro de views.cockpit');
+  assert.throws(() => opcionesDcs.aplicarTexto(optOriginal, { motionBlur: true }), /no válido/);
+  assert.throws(() => opcionesDcs.aplicarTexto(optOriginal, { mirrorsResolution: 2 }), /no válido/);
+  assert.strictEqual(opcionesDcs.leerTexto(opcionesDcs.aplicarTexto(optOriginal, { multiMonitorSetup: 'Camera+GUI' })).multiMonitorSetup, 'Camera+GUI');
+  assert.throws(() => opcionesDcs.aplicarTexto(optOriginal, { multiMonitorSetup: 'a"b' }), /no válido/);
+  const dcsRaiz = path.join(raiz, 'DCS World');
+  fs.mkdirSync(path.join(dcsRaiz, 'bin'), { recursive: true });
+  fs.mkdirSync(path.join(dcsRaiz, 'Config', 'MonitorSetup'), { recursive: true });
+  fs.mkdirSync(path.join(sg, 'Config', 'MonitorSetup'), { recursive: true });
+  fs.writeFileSync(path.join(dcsRaiz, 'Config', 'MonitorSetup', '1camera.lua'), "_ = function(p) return p end\nname = _('1 Screen')\n");
+  fs.writeFileSync(path.join(dcsRaiz, 'Config', 'MonitorSetup', 'Camera+GUI.lua'), "name = _('Camera + GUI')\n");
+  fs.writeFileSync(path.join(sg, 'Config', 'MonitorSetup', 'mio.lua'), "name = 'Mi cabina'\n");
+  assert.deepStrictEqual(await opcionesDcs.monitores(sg, path.join(dcsRaiz, 'bin', 'DCS.exe')), [['1camera', '1 Screen'], ['Camera+GUI', 'Camera + GUI'], ['mio', 'Mi cabina']]);
+  paso('gráficos: todas las opciones de DCS (cabina, VR, escalado), con sus valores reales y los monitores');
+
+  const { argumentosDcs } = require('../src/core/lanzador');
+  assert.strictEqual(argumentosDcs({ propios: '', modoVr: 'vr' }), '--no-launcher --force_enable_VR');
+  assert.strictEqual(argumentosDcs({ propios: '--force_enable_VR  -w x', modoVr: 'monitor' }), '--no-launcher --force_disable_VR -w x');
+  assert.strictEqual(argumentosDcs({ propios: '--no-launcher', conLauncherDcs: true, modoVr: 'vr' }), '--force_enable_VR');
+  assert.strictEqual(argumentosDcs({ propios: '--force_enable_VR', saltarLauncherDcs: false }), '--force_enable_VR');
+  paso('lanzar: con o sin VR por argumentos, sin duplicar los del piloto'); 
+
   const { PresenciaDiscord } = require('../src/core/discord');
   const pd = new PresenciaDiscord({ clientId: '1582114865823227946', imagen: 'x', botones: [{ texto: 'Web', url: 'https://banditsesp.com' }] });
   pd.poner({ detalles: 'En el hangar', estado: 'Preparando el vuelo', desde: Date.now() });
@@ -556,6 +586,7 @@ function publicar(version, extra = []) {
     const perfil = await otraVez.perfil();
     assert.strictEqual(perfil.piloto.apodo, 'Dreig');
     assert.deepStrictEqual([...urlsDeImagenes(perfil)], ['https://cdn.discordapp.com/a.png', 'https://banditsesp.com/i.png']);
+    assert.ok(urlsDeImagenes({ cualificaciones: { evaluaciones: [{ evaluadorAvatar: 'https://cdn.discordapp.com/e.png' }] } }).has('https://cdn.discordapp.com/e.png'), 'la foto del evaluador también');
     paso('perfil con el token y solo sus imágenes permitidas');
 
     // Hangar: de la web y solo con sesión; sin sesión, bloqueado y SIN sincronizar.

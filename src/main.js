@@ -9,7 +9,7 @@ const { Recursos } = require('./core/recursos');
 const opcionesDcs = require('./core/opciones-dcs');
 const { PresenciaDiscord } = require('./core/discord');
 const { detectarSavedGames, detectarDcsExe, sitiosDcs } = require('./core/rutas');
-const { lanzarDcs, dcsEnEjecucion, reparacionDcs, abrirReparacion, lanzarDesinstalacion } = require('./core/lanzador');
+const { lanzarDcs, argumentosDcs, dcsEnEjecucion, reparacionDcs, abrirReparacion, lanzarDesinstalacion } = require('./core/lanzador');
 const { registrarCuenta } = require('./cuenta-ipc');
 const { registrarHangar } = require('./hangar-ipc');
 
@@ -21,6 +21,7 @@ const archivoCacheNoticias = path.join(dirDatos, 'noticias-cache.json');
 
 let ventana;
 let ajustes = {};
+const MODOS_VR = ['vr', 'monitor'];
 let manifest = { mods: [], errores: [], bloqueado: true, listo: false };
 let cuenta = null; // sesión con la cuenta del escuadrón (cuenta-ipc.js)
 let versionesPc = {}; // dependencias instaladas en Windows (SRS, Tacview…)
@@ -68,6 +69,11 @@ async function cargarAjustes() {
   ajustes.modoSesion ??= false;
   ajustes.autoActualizar ??= true;
   ajustes.saltarLauncherDcs ??= true;
+  // Sin elegir aún Monitor o VR al lanzar: lo que tenga DCS en sus opciones (no se guarda hasta lanzar).
+  if (!MODOS_VR.includes(ajustes.modoVr)) {
+    const { valores } = await opcionesDcs.leer(ajustes.savedGames).catch(() => ({ valores: {} }));
+    ajustes.modoVr = valores.vrEnable ? 'vr' : 'monitor';
+  }
   ajustes.discord ??= true;
   await guardarAjustes();
 }
@@ -337,13 +343,18 @@ function registrarIpc() {
   const dcsCerrado = async () => {
     if (dcsAbierto || (await dcsEnEjecucion())) throw new Error('Cierra DCS antes de cambiar los gráficos.');
   };
-  ipcMain.handle('graficos-leer', async () => ({
-    ...(await opcionesDcs.leer(ajustes.savedGames)),
-    campos: opcionesDcs.CAMPOS,
-    presets: opcionesDcs.PRESETS,
-    perfiles: ajustes.perfilesGraficos || {},
-    copias: (await opcionesDcs.copias(ajustes.savedGames)).length,
-  }));
+  ipcMain.handle('graficos-leer', async () => {
+    const { monitores, ...leido } = await opcionesDcs.leer(ajustes.savedGames, ajustes.dcsExe);
+    const campos = { ...opcionesDcs.CAMPOS };
+    if (monitores.length) campos.multiMonitorSetup = { ...campos.multiMonitorSetup, opciones: monitores };
+    return {
+      ...leido,
+      campos,
+      presets: opcionesDcs.PRESETS,
+      perfiles: ajustes.perfilesGraficos || {},
+      copias: (await opcionesDcs.copias(ajustes.savedGames)).length,
+    };
+  });
   ipcMain.handle('graficos-guardar', (_e, cambios) => enCola(async () => {
     await dcsCerrado();
     return opcionesDcs.escribir(ajustes.savedGames, cambios);
@@ -416,7 +427,9 @@ function registrarIpc() {
 
   // conLauncherDcs: abre la pantalla de inicio de DCS (con su gestor de módulos) aunque el piloto
   // tenga «Entrar directo al juego». Los mods se aplican igual por si luego entra a volar desde ahí.
-  ipcMain.handle('lanzar', (_e, conLauncherDcs = false) => enCola(async () => {
+  // modoVr ('vr' | 'monitor'): se entra así forzándolo con los argumentos de DCS, sin tocar
+  // options.lua, y se recuerda para la próxima vez.
+  ipcMain.handle('lanzar', (_e, conLauncherDcs = false, modoVr = null) => enCola(async () => {
     if (dcsAbierto) return estadoParaInterfaz({ errores: ['DCS ya está abierto.'] });
     if (!ajustes.dcsExe || !fs.existsSync(ajustes.dcsExe)) {
       return estadoParaInterfaz({ errores: ['No encuentro DCS.exe. Elígelo en Ajustes.'], abrirAjustes: true });
@@ -430,9 +443,16 @@ function registrarIpc() {
     }
     dcsAbierto = true;
     presenciaVolando();
-    const propios = conLauncherDcs === true ? ajustes.argumentos.replace(/--no-launcher/g, '').trim() : ajustes.argumentos;
-    const saltar = conLauncherDcs !== true && ajustes.saltarLauncherDcs && !/--no-launcher/.test(propios);
-    const argumentos = [saltar ? '--no-launcher' : '', propios].filter(Boolean).join(' ');
+    if (MODOS_VR.includes(modoVr) && modoVr !== ajustes.modoVr) {
+      ajustes.modoVr = modoVr;
+      await guardarAjustes();
+    }
+    const argumentos = argumentosDcs({
+      propios: ajustes.argumentos,
+      conLauncherDcs: conLauncherDcs === true,
+      saltarLauncherDcs: ajustes.saltarLauncherDcs,
+      modoVr: ajustes.modoVr,
+    });
     lanzarDcs({ exe: ajustes.dcsExe, argumentos }, alCerrarDcs);
     aBandeja();
     return estadoParaInterfaz({ errores });
