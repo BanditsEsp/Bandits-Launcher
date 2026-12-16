@@ -282,6 +282,41 @@ function publicar(version, extra = []) {
   assert.strictEqual(argumentosDcs({ propios: '--force_enable_VR', saltarLauncherDcs: false }), '--force_enable_VR');
   paso('lanzar: con o sin VR por argumentos, sin duplicar los del piloto'); 
 
+  // Piernógrafo (1.10.0): solo toca lo suyo (BND_) en Saved Games\DCS\Kneeboard.
+  {
+    const { Piernografo } = require('../src/core/piernografo');
+    const sg = path.join(raiz, 'sg-piernografo');
+    const kb = path.join(sg, 'Kneeboard');
+    const hoja = (n, txt) => { const r = path.join(raiz, n); fs.writeFileSync(r, txt); return r; };
+    const lista = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []);
+    fs.mkdirSync(path.join(kb, 'F-16C_50'), { recursive: true });
+    fs.writeFileSync(path.join(kb, 'F-16C_50', 'mia.png'), 'del piloto');
+    fs.writeFileSync(path.join(kb, 'mia-comun.png'), 'del piloto');
+    const p = new Piernografo({ savedGames: sg, convertir: async () => Buffer.from('png convertido') });
+
+    await p.instalarEscuadron({ id: 5, carpetasDcs: ['F-16C_50'] }, [hoja('a.png', '1'), hoja('b.jpg', '2')]);
+    assert.deepStrictEqual(lista(path.join(kb, 'F-16C_50')), ['BND_E_5_01.png', 'BND_E_5_02.jpg', 'mia.png']);
+    await p.instalarEscuadron({ id: 5, carpetasDcs: [] }, [hoja('c.png', '3')]);
+    assert.deepStrictEqual(lista(path.join(kb, 'F-16C_50')), ['mia.png'], 'cambia a la carpeta común: se va de la del avión');
+    assert.deepStrictEqual(lista(kb).filter((n) => n.endsWith('.png')), ['BND_E_5_01.png', 'mia-comun.png']);
+    await p.instalarEscuadron({ id: 6, carpetasDcs: ['F-16C_50'] }, [hoja('d.png', '4')]);
+    assert.deepStrictEqual(await p.sincronizar(new Set([6])), [5], 'lo despublicado se quita');
+    assert.deepStrictEqual(lista(kb).filter((n) => n.endsWith('.png')), ['mia-comun.png']);
+    await p.quitarEscuadron(6);
+    assert.deepStrictEqual(lista(path.join(kb, 'F-16C_50')), ['mia.png'], 'los archivos del piloto siguen ahí');
+
+    await p.añadirPropias('F-16C_50', [hoja('é raro.png', 'x'), hoja('foto.webp', 'webp'), hoja('notas.txt', 'no')]);
+    assert.deepStrictEqual(lista(path.join(kb, 'F-16C_50')), ['BND_P_01_e_raro.png', 'BND_P_02_foto.png', 'mia.png'], 'nombre limpio, webp pasado a png y lo que no es imagen fuera');
+    assert.strictEqual(fs.readFileSync(path.join(kb, 'F-16C_50', 'BND_P_02_foto.png'), 'utf8'), 'png convertido');
+    await p.ordenarPropias('F-16C_50', ['BND_P_02_foto.png', 'BND_P_01_e_raro.png']);
+    assert.deepStrictEqual((await p.listarPropias('F-16C_50')).map((h) => h.archivo), ['BND_P_01_foto.png', 'BND_P_02_e_raro.png']);
+    await p.quitarPropia('F-16C_50', 'BND_P_01_foto.png');
+    await assert.rejects(p.quitarPropia('F-16C_50', 'mia.png'), /no es una hoja/);
+    await assert.rejects(p.añadirPropias('..\\Windows', [hoja('z.png', 'z')]), /carpeta/);
+    assert.deepStrictEqual(lista(path.join(kb, 'F-16C_50')), ['BND_P_02_e_raro.png', 'mia.png']);
+    paso('piernógrafo: hojas del escuadrón y del piloto, con nombres limpios, sin tocar lo que no es suyo');
+  }
+
   const { PresenciaDiscord } = require('../src/core/discord');
   const pd = new PresenciaDiscord({ clientId: '1582114865823227946', imagen: 'x', botones: [{ texto: 'Web', url: 'https://banditsesp.com' }] });
   pd.poner({ detalles: 'En el hangar', estado: 'Preparando el vuelo', desde: Date.now() });
