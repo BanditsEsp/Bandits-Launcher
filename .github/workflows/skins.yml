@@ -12,6 +12,11 @@ on:
     - cron: '*/10 * * * *'
     - cron: '17 */6 * * *'
   workflow_dispatch:
+  # La web lo lanza al subir o aprobar algo en Admin › Hangar (POST /repos/…/dispatches con
+  # event_type «hangar»). Los cron de GitHub no están garantizados: con carga se retrasan horas
+  # o se saltan, y quedan solo como red de seguridad.
+  repository_dispatch:
+    types: [hangar]
 
 permissions:
   contents: write
