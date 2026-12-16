@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.0.5",
+      "titulo": "Inicio reordenado",
+      "fecha": "16 dic 2026 · v2.0.5",
+      "texto": "En Inicio, las próximas operaciones salen ahora arriba, y tu nombre y tu perfil quedan abajo, junto al botón de lanzar."
+    },
+    {
       "version": "2.0.4",
       "titulo": "El botón de lanzar, entero",
       "fecha": "16 dic 2026 · v2.0.4",
@@ -11,12 +17,6 @@
       "titulo": "Tu piernógrafo, completo",
       "fecha": "16 dic 2026 · v2.0.3",
       "texto": "En «Mi piernógrafo» ya salen también las hojas que tenías puestas en la carpeta de DCS antes de usar el launcher, y puedes ordenarlas o quitarlas desde aquí.\n\nPara ver las hojas de un piernógrafo del escuadrón, pulsa su imagen. Al pasar de hoja ya no parpadea, y se cambia con las flechas de los lados."
-    },
-    {
-      "version": "2.0.2",
-      "titulo": "Botones más claros",
-      "fecha": "16 dic 2026 · v2.0.2",
-      "texto": "Cuando el launcher te da a elegir entre varias opciones (por ejemplo, guardar o no una copia de tu mod), los botones salen uno debajo de otro, con la opción principal arriba, para que se lean bien."
     }
   ]
 }
