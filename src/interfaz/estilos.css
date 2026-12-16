@@ -388,7 +388,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); ou
 .btn-lanzar:active:not(:disabled) { transform: scale(0.97); }
 .lz-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .lz-sub { font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(224, 236, 255, 0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lz-titulo { font-family: var(--fuente-titulos); font-size: 17px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-shadow: 0 2px 10px rgba(8, 13, 28, 0.5); white-space: nowrap; }
+.lz-titulo { font-family: var(--fuente-titulos); font-size: 17px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-shadow: 0 2px 10px rgba(8, 13, 28, 0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .lz-motor {
   position: relative; width: 54px; height: 54px; flex: none; border-radius: 50%; display: grid; place-items: center;
@@ -402,6 +402,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); ou
 .btn-lanzar.en-vuelo:disabled { opacity: 1; cursor: default; background: linear-gradient(135deg, #1e293b, #0f172e); box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.35) inset, 0 10px 28px rgba(8, 13, 28, 0.6); }
 .btn-lanzar.en-vuelo::after, .btn-lanzar:disabled::after { animation: none; display: none; }
 .btn-lanzar.en-vuelo .lz-sub { color: var(--ok); }
+/* «DCS en marcha» es más largo que «Lanzar DCS»: más pequeño para no meterse bajo el avión. */
+.btn-lanzar.en-vuelo .lz-titulo { font-size: 13px; letter-spacing: 0.06em; }
 .btn-lanzar.en-vuelo .lz-avion { opacity: 0.85; }
 .btn-lanzar.en-vuelo .lz-motor::after { content: ""; position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: baliza 1.6s ease-in-out infinite; }
 @keyframes baliza { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }

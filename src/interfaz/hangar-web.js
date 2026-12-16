@@ -891,9 +891,8 @@ function dialogoLanzar({ titulo, texto, lista = [], botones, guardar, textoNoMos
       resolve(valor);
       accionTras?.();
     };
-    const cancelar = el('button', 'btn-texto', 'Cancelar');
-    cancelar.addEventListener('click', () => cerrar(false));
-    fila.append(cancelar, el('span', 'espaciador'));
+    $('dl-cerrar').onclick = () => cerrar(false); // la X de arriba: como cancelar
+    fila.append(el('span', 'espaciador'));
     const igual = el('button', 'btn-contorno', 'Lanzar igualmente');
     igual.addEventListener('click', () => cerrar(true));
     fila.append(igual);

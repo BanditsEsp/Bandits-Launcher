@@ -310,7 +310,11 @@ button.pf-medalla:hover { background: var(--acento-suave); border-color: var(--b
 /* ── Aviso antes de lanzar ──────────────────────────────────────────────── */
 .dialogo-lanzar { width: 560px; }
 .dialogo-lanzar #dl-texto { margin: 12px 0 4px; line-height: 1.55; }
-.dl-lista { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+.dl-lista { list-style: none; margin: 12px 0 0; padding: 0 6px 0 0; display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+.dl-lista::-webkit-scrollbar { width: 6px; }
+.dl-lista::-webkit-scrollbar-track { background: transparent; }
+.dl-lista::-webkit-scrollbar-thumb { background: var(--borde-fuerte); border-radius: 3px; }
+.dl-lista::-webkit-scrollbar-thumb:hover { background: var(--acento); }
 .dl-item { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; background: rgba(8, 13, 28, 0.55); border: 1px solid var(--borde); border-left: 3px solid #f87171; }
 .dl-item .icono-modulo { width: 26px; height: 26px; }
 .dl-item-punto { width: 26px; height: 26px; border-radius: 6px; background: rgba(96, 165, 250, 0.15); flex: none; }

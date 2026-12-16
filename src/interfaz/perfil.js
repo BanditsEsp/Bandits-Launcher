@@ -337,7 +337,7 @@ const redondearNota = (nota) => (nota == null || isNaN(nota) ? null : Math.min(4
 // «3 · Proficient»: el número en un círculo de color y el nombre de la nota.
 function chipNota(nota) {
   const n = redondearNota(nota);
-  const chip = el('span', `nota nota-${n ?? 'na'}`);
+  const chip = el('span', `nota-chip nota-${n ?? 'na'}`);
   chip.append(el('span', 'nota-n', n == null ? '–' : String(n)), el('span', 'nota-t', n == null ? 'N/A' : textoNota(n)));
   return chip;
 }
