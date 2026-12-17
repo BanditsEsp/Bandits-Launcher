@@ -255,7 +255,7 @@ function columnaLateral(plan, ladder) {
   const total = (plan.aeronaves || []).reduce((s, a) => s + a.hechas, 0);
   kpis.append(kpi('En vigor', q?.enVigor ?? total, 'vigor'), kpi('Aptos', q?.aptos ?? total, 'apto'), kpi('Repetir', q?.repetir ?? 0, 'repetir'), kpi('No aptos', q?.noAptos ?? 0, 'no-apto'));
   res.append(kpis);
-  const perfil = el('button', 'btn-texto', 'Ver el historial en tu perfil');
+  const perfil = el('button', 'btn-contorno', 'Ver el historial en tu perfil');
   perfil.addEventListener('click', () => irA('perfil'));
   res.append(perfil);
   lado.append(res);

@@ -12,7 +12,7 @@ function enEjecucion(imagen) {
 }
 const dcsEnEjecucion = () => enEjecucion('DCS.exe');
 
-// Programas que se abren junto a DCS (AITrack, OpenTrack): si ya están abiertos no se abren otra vez.
+// Programas que se abren junto a DCS (AITrack, OpenTrack, TrackIR): si ya están abiertos no se abren otra vez.
 async function abrirPrograma(exe) {
   if (await enEjecucion(path.basename(exe))) return;
   spawn(exe, [], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' }).on('error', () => {}).unref();

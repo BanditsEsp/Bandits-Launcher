@@ -615,8 +615,11 @@ function pintar() {
   $('btn-lanzar-sub').textContent = estado.dcsAbierto ? 'En vuelo' : porBajar ? `${porBajar} por descargar antes` : 'Listo para despegar';
   $('btn-lanzar').classList.toggle('en-vuelo', Boolean(estado.dcsAbierto));
   $('progreso-mods').classList.toggle('oculto-total', !ocupado);
-  $('aviso-dcs').classList.toggle('oculto', !estado.dcsNueva);
-  $('aviso-dcs-texto').textContent = `Nueva versión de DCS · ${estado.dcsNueva || ''}`;
+  // Siempre la versión instalada de DCS; si hay una más nueva, se marca y sale «Actualizar».
+  $('aviso-dcs').classList.toggle('oculto', !estado.dcsLocal);
+  $('aviso-dcs').classList.toggle('nueva', Boolean(estado.dcsNueva));
+  $('aviso-dcs-texto').textContent = estado.dcsNueva ? `DCS ${estado.dcsNueva} disponible` : `DCS ${estado.dcsLocal || ''}`;
+  $('btn-actualizar-dcs').classList.toggle('oculto-total', !estado.dcsNueva);
   $('btn-actualizar-dcs').disabled = ocupado || estado.dcsAbierto;
   for (const b of $$('.btn-actualizar')) b.disabled = ocupado || estado.dcsAbierto;
   for (const b of $$('.btn-refrescar')) b.disabled = ocupado;
@@ -703,6 +706,7 @@ function rellenarAjustes() {
   $('aj-exe').value = a.dcsExe || '';
   $('aj-aitrack').value = a.aitrackExe || '';
   $('aj-opentrack').value = a.opentrackExe || '';
+  $('aj-trackir').value = a.trackirExe || '';
   $('aj-headtracking').checked = a.headTracking === true;
   $('aj-copias').checked = a.guardarCopias !== false;
   for (const id of Object.keys(RUTAS)) validarRuta(id);
@@ -714,7 +718,7 @@ function rellenarAjustes() {
   $('aj-version').textContent = `Launcher v${versionCorta(estado.version)} · Desarrollado por Mario Denes y Jorge Ruiz`;
 }
 // Rutas de Ajustes: el icono del campo se pone verde si la ruta existe y ámbar si no.
-const RUTAS = { 'aj-saved': 'carpeta', 'aj-exe': 'exe', 'aj-aitrack': 'exe', 'aj-opentrack': 'exe' };
+const RUTAS = { 'aj-saved': 'carpeta', 'aj-exe': 'exe', 'aj-aitrack': 'exe', 'aj-opentrack': 'exe', 'aj-trackir': 'exe' };
 async function validarRuta(id) {
   const valor = $(id).value.trim();
   const ok = Boolean(valor) && (await launcher.comprobarRuta(valor, RUTAS[id]));
@@ -726,7 +730,7 @@ async function validarRuta(id) {
 for (const id of Object.keys(RUTAS)) $(id).addEventListener('input', () => validarRuta(id));
 $('aj-saved-elegir').addEventListener('click', async () => { const r = await launcher.elegirCarpeta(); if (r) { $('aj-saved').value = r; validarRuta('aj-saved'); } });
 $('aj-exe-elegir').addEventListener('click', async () => { const r = await launcher.elegirExe(); if (r) { $('aj-exe').value = r; validarRuta('aj-exe'); } });
-for (const [id, nombre] of [['aj-aitrack', 'AITrack.exe'], ['aj-opentrack', 'opentrack.exe']]) {
+for (const [id, nombre] of [['aj-aitrack', 'AITrack.exe'], ['aj-opentrack', 'opentrack.exe'], ['aj-trackir', 'TrackIR5.exe']]) {
   $(`${id}-elegir`).addEventListener('click', async () => { const r = await launcher.elegirExe(`Elige ${nombre}`); if (r) { $(id).value = r; validarRuta(id); } });
 }
 for (const [id, clave, nombre] of [['aj-saved', 'savedGames', 'la carpeta Saved Games de DCS'], ['aj-exe', 'dcsExe', 'DCS.exe']]) {
@@ -803,6 +807,7 @@ $('form-ajustes').addEventListener('submit', (e) => {
       headTracking: $('aj-headtracking').checked,
       aitrackExe: $('aj-aitrack').value.trim(),
       opentrackExe: $('aj-opentrack').value.trim(),
+      trackirExe: $('aj-trackir').value.trim(),
     });
     if (!r.errores?.length) avisar('Ajustes guardados', 'info');
     return r;

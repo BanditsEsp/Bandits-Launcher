@@ -71,7 +71,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 .inferior { grid-column: 1 / -1; grid-row: 3; display: flex; align-items: flex-end; gap: 30px; }
 .noticias-bloque { flex: 1; min-width: 0; }
-.bloque-cabecera { display: flex; align-items: baseline; gap: 18px; margin-bottom: 10px; }
+.bloque-cabecera { display: flex; align-items: center; gap: 18px; margin-bottom: 10px; }
 .credito { margin-top: 10px; text-align: right; min-height: 14px; font-size: 10.5px; color: var(--texto-suave); letter-spacing: 0.1em; text-transform: uppercase; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
 .tira-noticias { display: flex; gap: 14px; overflow-x: auto; padding: 6px 0 6px; margin-top: -6px; scroll-snap-type: x mandatory; }
 .tira-noticias::-webkit-scrollbar { display: none; }
@@ -368,9 +368,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); ou
 .btn-launcher-dcs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .btn-launcher-dcs:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.15); }
 .btn-launcher-dcs:disabled { opacity: 0.45; cursor: default; }
-/* Versión nueva de DCS: una línea bajo «Lanzar DCS» con sus novedades y el actualizador oficial. */
+/* Versión de DCS: una línea bajo «Lanzar DCS» con sus novedades; si hay una nueva, se marca y sale el actualizador oficial. */
 .aviso-dcs { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 10px 8px 14px; border: 1px solid var(--borde); border-left: 3px solid var(--acento); border-radius: 12px; background: rgba(15, 23, 42, 0.7); font-size: 12.5px; }
 .aviso-dcs.oculto { display: none; }
+.aviso-dcs:not(.nueva) { border-left-color: var(--borde); }
+.aviso-dcs:not(.nueva) span { color: var(--texto-suave); }
+.aviso-dcs .btn-contorno { padding: 6px 14px; }
 /* La barra de descarga en Mods, bajo su cabecera. */
 .progreso-mods { margin: -4px 0 18px; }
 .progreso-mods .texto-progreso { text-align: left; margin-bottom: 6px; }

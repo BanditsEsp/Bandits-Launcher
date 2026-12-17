@@ -81,9 +81,10 @@ async function cargarAjustes() {
   }
   ajustes.discord ??= true;
   ajustes.guardarCopias ??= true; // al cambiar la versión del piloto por la del escuadrón, guardar la suya
-  ajustes.headTracking ??= false; // abrir AITrack y OpenTrack al lanzar DCS
+  ajustes.headTracking ??= false; // abrir AITrack, OpenTrack y TrackIR al lanzar DCS
   ajustes.aitrackExe ??= '';
   ajustes.opentrackExe ??= '';
+  ajustes.trackirExe ??= '';
   // id de la dependencia -> su .exe, cuando el launcher no la encuentra sola (SRS, Tacview…).
   if (!ajustes.rutasDependencias || typeof ajustes.rutasDependencias !== 'object') ajustes.rutasDependencias = {};
   await guardarAjustes();
@@ -172,6 +173,7 @@ function estadoParaInterfaz(extra = {}) {
     avisosManifest: manifest.errores,
     sinConexion,
     dcsAbierto,
+    dcsLocal: versionDcs.local,
     dcsNueva: versionDcs.local && versionDcs.ultima && compararVersiones(versionDcs.ultima, versionDcs.local) === 1 ? versionDcs.ultima : null,
     sesion: cuenta ? cuenta.estado() : { conectado: false },
     hangarBloqueado: Boolean(manifest.bloqueado),
@@ -488,8 +490,11 @@ function registrarIpc() {
       modoVr: ajustes.modoVr,
     });
     if (ajustes.headTracking) {
-      for (const [exe, nombre] of [[ajustes.aitrackExe, 'AITrack'], [ajustes.opentrackExe, 'OpenTrack']]) {
-        if (exe && fs.existsSync(exe)) await abrirPrograma(exe);
+      // Solo los elegidos en Ajustes: quien tiene TrackIR no usa AITrack ni OpenTrack.
+      const programas = [[ajustes.aitrackExe, 'AITrack'], [ajustes.opentrackExe, 'OpenTrack'], [ajustes.trackirExe, 'TrackIR']].filter(([exe]) => exe);
+      if (!programas.length) errores.push('Elige en Ajustes AITrack, OpenTrack o TrackIR.');
+      for (const [exe, nombre] of programas) {
+        if (fs.existsSync(exe)) await abrirPrograma(exe);
         else errores.push(`No encuentro ${nombre}. Elígelo en Ajustes.`);
       }
     }
@@ -514,6 +519,7 @@ function registrarIpc() {
       headTracking: Boolean(nuevos.headTracking),
       aitrackExe: String(nuevos.aitrackExe ?? ajustes.aitrackExe),
       opentrackExe: String(nuevos.opentrackExe ?? ajustes.opentrackExe),
+      trackirExe: String(nuevos.trackirExe ?? ajustes.trackirExe),
     };
     await guardarAjustes();
     discord.activar(ajustes.discord);
@@ -603,7 +609,7 @@ function registrarIpc() {
     return 'updater';
   }));
 
-  // Versión nueva de DCS (el aviso junto a «Lanzar DCS»): su actualizador oficial y sus novedades.
+  // Versión de DCS (la línea bajo «Lanzar DCS»): su actualizador oficial y sus novedades.
   ipcMain.handle('actualizar-dcs', () => enCola(async () => {
     if (dcsAbierto || await dcsEnEjecucion()) throw new Error('Cierra DCS antes de actualizarlo.');
     const r = ajustes.dcsExe && reparacionDcs(ajustes.dcsExe);
