@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.1.0",
+      "titulo": "Aviso de DCS nuevo y programas más simples",
+      "fecha": "17 dic 2026 · v2.1.0",
+      "texto": "Cuando sale una versión nueva de DCS, debajo del botón de lanzar aparece un aviso con sus novedades y un botón para actualizar. SRS y Tacview ya no tienen interruptor: si no los tienes o están viejos, sale un botón para instalarlos. Las tarjetas de los mods ya no se despliegan al pulsarlas, y en Mods también ves la barra de descarga."
+    },
+    {
       "version": "2.0.9",
       "titulo": "Más fotos de fondo",
       "fecha": "16 dic 2026 · v2.0.9",
@@ -11,12 +17,6 @@
       "titulo": "Inicio más limpio",
       "fecha": "16 dic 2026 · v2.0.8",
       "texto": "Encima del botón de lanzar ya solo salen las opciones Monitor y VR, sin el texto «Entrar con»."
-    },
-    {
-      "version": "2.0.7",
-      "titulo": "Inicio, como antes",
-      "fecha": "16 dic 2026 · v2.0.7",
-      "texto": "Tu nombre y tu perfil vuelven a salir arriba, y las próximas operaciones abajo, junto al botón de lanzar."
     }
   ]
 }

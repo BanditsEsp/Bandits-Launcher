@@ -79,7 +79,6 @@ body.arrancando .saludo { animation: entrar 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.
 .hg-mini.icono img { object-fit: contain; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5)); }
 .hg-mini.icono:hover { border-color: var(--borde); }
 .hg-mini.icono:hover img { transform: none; }
-.hg-mini-n { position: absolute; right: 4px; bottom: 4px; font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 6px; border-radius: 99px; background: rgba(8, 13, 28, 0.85); color: #fff; }
 .hg-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .hg-etiqueta { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--borde); color: var(--texto-suave); background: rgba(8, 13, 28, 0.6); }
 .hg-etiqueta.obligatorio { color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.1); }
@@ -160,13 +159,7 @@ body.arrancando .saludo { animation: entrar 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.
 .ficha.sin-interruptor > .mod-acciones { grid-column: 1 / -1; justify-self: stretch; margin: 0 14px; }
 .ficha.sin-interruptor .mod-acciones .btn-primario { width: 100%; }
 
-/* Tarjeta con fotos: al pulsarla ocupa toda la fila y enseña la galería. */
-.mod.con-fotos { cursor: pointer; }
-.mod.expandida { grid-column: 1 / -1; border-color: rgba(96, 165, 250, 0.45); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4); }
-.mod.expandida:hover { transform: none; }
-.mod.expandida .hg-mini { border-color: var(--acento); }
 .hg-galeria { grid-column: 1 / -1; cursor: default; }
-.hg-galeria.abriendo { animation: aparecer 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .hg-escenario { position: relative; height: clamp(220px, 42vh, 420px); border-radius: 10px; overflow: hidden; background: #050a19; box-shadow: 0 0 0 1px var(--borde) inset; }
 .hg-escenario-fondo { position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(26px) brightness(0.45) saturate(1.2); }
 .hg-ampliar { position: relative; display: block; width: 100%; height: 100%; }
@@ -188,10 +181,6 @@ body.arrancando .saludo { animation: entrar 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.
 .mod.cat-dependencia > .mod-derecha { grid-column: 1 / -1; justify-self: end; flex-wrap: wrap; }
 /* Como Ajustes: Mods no se estira a todo el ancho de la pantalla (3 columnas como mucho). */
 #lista-mods { max-width: 1400px; }
-/* SRS, Tacview… que el piloto indicó a mano: su ruta y los botones para cambiarla o quitarla. */
-.hg-ruta-dep { display: flex; align-items: center; gap: 4px 8px; margin-top: 6px; font-size: 11px; min-width: 0; }
-.hg-ruta-dep .btn-texto { padding: 2px 4px; white-space: nowrap; }
-.hg-ruta-dep-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto-suave); font-family: Consolas, monospace; }
 /* Las tarjetas llevan overflow: hidden y la rejilla las encogía para que cupieran: cada fila mide lo que su contenido. */
 .rejilla-mods { grid-auto-rows: max-content; }
 .titulo-seccion { grid-column: 1 / -1; font-size: 13px; letter-spacing: 0.12em; color: var(--acento-claro); margin: 8px 0 -2px; }

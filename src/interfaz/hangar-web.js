@@ -179,14 +179,13 @@ function fichaSkin(m, fila) {
 
 // Mods y dependencias: la tarjeta de crearTarjeta se ordena en tres partes iguales para todas.
 //   cabecera: icono (su foto o sus iniciales), nombre, etiquetas y tamaño, e interruptor
-//   cuerpo:   descripción y avisos (otra versión, ruta del programa, versión nueva del autor)
+//   cuerpo:   descripción y avisos (otra versión, versión nueva del autor)
 //   pie:      un solo estado («● Activo en DCS», con sus versiones debajo) y los botones
 function fichaMod(m, fila) {
   const texto = fila.querySelector('.hg-texto') || fila.querySelector(':scope > div:not(.mod-derecha):not(.mod-acciones)');
   if (!texto) return;
   const inter = fila.querySelector(':scope > .interruptor');
   const derecha = fila.querySelector(':scope > .mod-derecha, :scope > .mod-acciones');
-  const galeriaAbierta = fila.querySelector(':scope > .hg-galeria');
 
   const icono = fila.querySelector('.hg-mini') || iniciales(m);
   icono.classList.add('tm-icono');
@@ -202,7 +201,7 @@ function fichaMod(m, fila) {
   if (inter) cab.append(inter);
 
   const cuerpo = el('div', 'tm-cuerpo');
-  for (const n of texto.querySelectorAll('.mod-desc, .hg-otra-version, .hg-ruta-dep, .hg-autor')) cuerpo.append(n);
+  for (const n of texto.querySelectorAll('.mod-desc, .hg-otra-version, .hg-autor')) cuerpo.append(n);
 
   // El estado: la misma .etiqueta (actualizarEtiqueta la cambia durante la descarga), con un
   // punto de su color; las versiones, debajo y en pequeño.
@@ -222,7 +221,6 @@ function fichaMod(m, fila) {
   fila.replaceChildren(cab);
   if (cuerpo.children.length) fila.append(cuerpo);
   fila.append(pie);
-  if (galeriaAbierta) fila.append(galeriaAbierta);
   fila.classList.add('tarjeta-mod');
 }
 
@@ -235,9 +233,6 @@ function iniciales(m) {
   caja.style.setProperty('--tono', tono);
   return caja;
 }
-
-// Tarjetas abiertas: sobreviven a los repintados de la lista.
-const expandidas = new Set();
 
 // Galería dentro de la tarjeta: foto grande, flechas y miniaturas (sin ampliar: todo se ve en la tarjeta).
 function galeria(m, inicio = 0) {
@@ -355,35 +350,6 @@ function decorarTarjeta(m, fila, info) {
     info.append(aviso);
   }
 
-  // SRS, Tacview…: si el launcher no lo encuentra en «Programas instalados» (portable, copiado
-  // de otro PC…), el piloto indica dónde está su .exe y deja de salir como «No instalado».
-  if (m.categoria === 'dependencia' && (!m.versionPc || m.versionPc.manual)) {
-    const fila = el('div', 'hg-ruta-dep');
-    const manual = m.versionPc?.manual;
-    if (manual) {
-      const ruta = el('span', 'hg-ruta-dep-texto', m.versionPc.ruta);
-      ruta.title = m.versionPc.ruta;
-      fila.append(ruta);
-    }
-    const boton = el('button', 'btn-texto', manual ? 'Cambiar' : 'Ya lo tengo: indicar dónde está');
-    boton.disabled = ocupado;
-    boton.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      accion(() => launcher.indicarDependencia(m.id));
-    });
-    fila.append(boton);
-    if (manual) {
-      const quitar = el('button', 'btn-texto', 'Quitar');
-      quitar.disabled = ocupado;
-      quitar.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        accion(() => launcher.indicarDependencia(m.id, true));
-      });
-      fila.append(quitar);
-    }
-    info.append(fila);
-  }
-
   // Versión nueva del autor que el mando aún no ha aprobado: se ve, pero no se descarga.
   if (m.ultimaVersion) {
     const aviso = el('div', 'hg-autor');
@@ -396,41 +362,18 @@ function decorarTarjeta(m, fila, info) {
     info.append(aviso);
   }
 
-  // Miniatura con las fotos que subió el mando; al pulsar la tarjeta, se abre la galería.
+  // Mods y dependencias: su primera imagen como icono, entera y sin desplegar galería.
   // Las skins llevan la foto arriba, en formato ficha (fichaSkin).
   if (m.imagenes?.length && m.categoria !== 'skin') {
     const texto = el('div', 'hg-texto');
     texto.append(...info.childNodes);
-    // Las dependencias (SRS, Tacview) traen su icono, no una foto: entero, sin recortar y sin ampliar.
-    const dependencia = m.categoria === 'dependencia';
-    const mini = el(dependencia ? 'div' : 'button', `hg-mini${dependencia ? ' icono' : ''}`);
+    const mini = el('div', 'hg-mini icono');
     const img = el('img');
     img.alt = '';
     imagenHangar(img, m.imagenes[0]);
     mini.append(img);
     info.classList.add('hg-info');
     info.append(mini, texto);
-    if (dependencia) { fila.classList.add(`cat-${m.categoria}`); return; }
-    mini.title = 'Ver fotos';
-    mini.setAttribute('aria-expanded', String(expandidas.has(m.id)));
-    if (m.imagenes.length > 1) mini.append(el('span', 'hg-mini-n', `${m.imagenes.length} fotos`));
-    fila.classList.add('con-fotos');
-    if (expandidas.has(m.id)) fila.append(galeria(m));
-    fila.addEventListener('click', (e) => {
-      if (e.target.closest('button:not(.hg-mini), input, label, .hg-galeria')) return;
-      const abrir = !expandidas.has(m.id);
-      if (abrir) expandidas.add(m.id); else expandidas.delete(m.id);
-      fila.classList.toggle('expandida', abrir);
-      mini.setAttribute('aria-expanded', String(abrir));
-      fila.querySelector('.hg-galeria')?.remove();
-      if (abrir) {
-        const g = galeria(m);
-        g.classList.add('abriendo');
-        fila.append(g);
-        fila.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }
-    });
-    fila.classList.toggle('expandida', expandidas.has(m.id));
   }
   fila.classList.add(`cat-${m.categoria}`);
 }

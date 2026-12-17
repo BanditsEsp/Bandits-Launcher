@@ -368,6 +368,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); ou
 .btn-launcher-dcs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .btn-launcher-dcs:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.15); }
 .btn-launcher-dcs:disabled { opacity: 0.45; cursor: default; }
+/* Versión nueva de DCS: una línea bajo «Lanzar DCS» con sus novedades y el actualizador oficial. */
+.aviso-dcs { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 10px 8px 14px; border: 1px solid var(--borde); border-left: 3px solid var(--acento); border-radius: 12px; background: rgba(15, 23, 42, 0.7); font-size: 12.5px; }
+.aviso-dcs.oculto { display: none; }
+/* La barra de descarga en Mods, bajo su cabecera. */
+.progreso-mods { margin: -4px 0 18px; }
+.progreso-mods .texto-progreso { text-align: left; margin-bottom: 6px; }
+.aviso-dcs span { flex: 1; min-width: 0; color: var(--acento-claro); letter-spacing: 0.04em; }
+.aviso-dcs .btn-primario { padding: 6px 16px; }
 .red { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; background: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); transition: transform 0.12s ease; }
 .red:hover { transform: scale(1.1); }
 .red img { width: 17px; height: 17px; display: block; }

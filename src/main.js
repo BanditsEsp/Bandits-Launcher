@@ -9,7 +9,10 @@ const { Recursos } = require('./core/recursos');
 const opcionesDcs = require('./core/opciones-dcs');
 const { PresenciaDiscord } = require('./core/discord');
 const { detectarSavedGames, detectarDcsExe, sitiosDcs } = require('./core/rutas');
-const { lanzarDcs, argumentosDcs, dcsEnEjecucion, abrirPrograma, reparacionDcs, abrirReparacion, lanzarDesinstalacion } = require('./core/lanzador');
+const {
+  lanzarDcs, argumentosDcs, dcsEnEjecucion, abrirPrograma, reparacionDcs, abrirUpdater, lanzarDesinstalacion,
+  compararVersiones, versionDcsLocal, ultimaVersionDcs, CHANGELOG_DCS,
+} = require('./core/lanzador');
 const { registrarCuenta } = require('./cuenta-ipc');
 const { registrarHangar } = require('./hangar-ipc');
 const { registrarDocs } = require('./docs-ipc');
@@ -86,10 +89,29 @@ async function cargarAjustes() {
   await guardarAjustes();
 }
 
+// SRS, Tacview… instalados en Windows y la versión de DCS. Se vuelve a mirar al volver a la
+// ventana, para que se note lo que acaba de hacer su instalador o el de DCS.
+let versionDcs = { local: null, ultima: null };
+async function comprobarProgramas() {
+  versionesPc = await versionesInstaladas(manifest.mods, ajustes.rutasDependencias);
+  versionDcs.local = versionDcsLocal(ajustes.dcsExe);
+  // Ya instalado y al día: su instalador descargado sobra (el de Tacview pesa más de 1 GB).
+  for (const m of manifest.mods) {
+    const pc = versionesPc[m.id];
+    if (m.categoria === 'dependencia' && gestor.entrada(m.id)?.version && pc?.version && [0, 1].includes(compararVersiones(pc.version, m.version))) {
+      await gestor.borrarDescarga(m.id);
+    }
+  }
+}
+
 async function refrescarRepositorio() {
   // Skins, mods y dependencias: de la web y solo con sesión (core/hangar.js).
   ({ manifest, sinConexion } = await leerHangar(cuenta, validarManifest));
-  versionesPc = await versionesInstaladas(manifest.mods, ajustes.rutasDependencias);
+  await comprobarProgramas();
+  // La última versión de DCS, sin esperar: la web de ED puede tardar.
+  ultimaVersionDcs().then((v) => {
+    if (v && v !== versionDcs.ultima) { versionDcs.ultima = v; enviar('estado', estadoParaInterfaz()); }
+  });
   // Si GitHub no responde (sin conexión o límite de peticiones), se quedan las últimas noticias que se vieron.
   const nuevas = await obtenerNoticias(config);
   if (!nuevas.fallo) {
@@ -150,6 +172,7 @@ function estadoParaInterfaz(extra = {}) {
     avisosManifest: manifest.errores,
     sinConexion,
     dcsAbierto,
+    dcsNueva: versionDcs.local && versionDcs.ultima && compararVersiones(versionDcs.ultima, versionDcs.local) === 1 ? versionDcs.ultima : null,
     sesion: cuenta ? cuenta.estado() : { conectado: false },
     hangarBloqueado: Boolean(manifest.bloqueado),
     hangarListo: Boolean(manifest.listo),
@@ -409,7 +432,7 @@ function registrarIpc() {
     if (!ajustes.modoSesion && !dcsAbierto) await gestor.aplicarSeleccion(ajustes.savedGames);
     // Recién descargado: dónde va (la carpeta de Saved Games\DCS que verá DCS; los instaladores, el almacén).
     const instalados = [];
-    if (valor && !r.cancelado && !antes.version && e?.version === mod.version) {
+    if (valor && !r.cancelado && !antes.version && e?.version === mod.version && mod.categoria !== 'dependencia') {
       const pieza = mod.tipo === 'instalador' ? null : (await gestor.piezas(mod))[0];
       const donde = pieza ? path.join(ajustes.savedGames, pieza) : await gestor.ubicacion(mod, ajustes.savedGames);
       if (donde) instalados.push({ nombre: mod.nombre, donde, alLanzar: Boolean(pieza && ajustes.modoSesion) });
@@ -425,26 +448,6 @@ function registrarIpc() {
     if (!manifest.listo || !manifest.mods.some((m) => m.id === id)) return estadoParaInterfaz();
     if (!(await gestor.pedirReemplazo(id, guardar !== false))) return estadoParaInterfaz();
     return estadoParaInterfaz(await sincronizar());
-  }));
-
-  // Dependencia que el launcher no ve en «Programas instalados»: el piloto elige su .exe y
-  // deja de salir como «No instalado». Con null se olvida la ruta y se vuelve a buscar sola.
-  ipcMain.handle('indicar-dependencia', (_e, id, olvidar = false) => enCola(async () => {
-    const mod = manifest.mods.find((m) => m.id === id && m.categoria === 'dependencia');
-    if (!mod) return estadoParaInterfaz();
-    if (olvidar === true) delete ajustes.rutasDependencias[id];
-    else {
-      const r = await dialog.showOpenDialog(ventana, {
-        title: `¿Dónde está ${mod.nombre}? Elige su programa (.exe)`,
-        filters: [{ name: 'Programa', extensions: ['exe'] }],
-        properties: ['openFile'],
-      });
-      if (r.canceled || !r.filePaths[0]) return estadoParaInterfaz();
-      ajustes.rutasDependencias[id] = r.filePaths[0];
-    }
-    await guardarAjustes();
-    versionesPc = { ...versionesPc, ...(await versionesInstaladas([mod], ajustes.rutasDependencias)) };
-    return estadoParaInterfaz();
   }));
 
   ipcMain.handle('abrir-ubicacion', async (_e, id) => {
@@ -596,9 +599,18 @@ function registrarIpc() {
       return 'steam';
     }
     if (!fs.existsSync(r.exe)) throw new Error(`No se encuentra DCS_updater.exe en ${path.join(r.raiz, 'bin')}.`);
-    await abrirReparacion(r.exe);
+    await abrirUpdater(r.exe);
     return 'updater';
   }));
+
+  // Versión nueva de DCS (el aviso junto a «Lanzar DCS»): su actualizador oficial y sus novedades.
+  ipcMain.handle('actualizar-dcs', () => enCola(async () => {
+    if (dcsAbierto || await dcsEnEjecucion()) throw new Error('Cierra DCS antes de actualizarlo.');
+    const r = ajustes.dcsExe && reparacionDcs(ajustes.dcsExe);
+    if (!r || r.tipo !== 'updater' || !fs.existsSync(r.exe)) throw new Error('No se encuentra DCS_updater.exe. Indica en Ajustes dónde está DCS.exe.');
+    await abrirUpdater(r.exe, 'update');
+  }));
+  ipcMain.handle('novedades-dcs', () => shell.openExternal(versionDcs.ultima ? `${CHANGELOG_DCS}${versionDcs.ultima}/` : CHANGELOG_DCS));
 
   ipcMain.handle('desinstalar', () => enCola(async () => {
     if (!app.isPackaged) throw new Error('Desinstalar solo funciona en el launcher instalado.');
@@ -689,6 +701,16 @@ if (!app.requestSingleInstanceLock()) {
     await refrescarRepositorio();
     registrarIpc();
     crearVentana();
+    let ultimaMirada = Date.now();
+    ventana.on('focus', () => {
+      if (dcsAbierto || Date.now() - ultimaMirada < 20000) return;
+      ultimaMirada = Date.now();
+      enCola(async () => {
+        const antes = JSON.stringify([versionesPc, versionDcs]);
+        await comprobarProgramas();
+        if (JSON.stringify([versionesPc, versionDcs]) !== antes) enviar('estado', estadoParaInterfaz());
+      }).catch((e) => console.log('[programas]', e.message));
+    });
     ventana.webContents.once('did-finish-load', () => setTimeout(() => enCola(detectarEnPc), 1500));
     setInterval(() => enCola(async () => {
       await refrescarRepositorio();

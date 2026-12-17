@@ -81,11 +81,12 @@ function mostrarEstado(visible) {
   document.querySelector('.barra').classList.toggle('oculto', !visible);
 }
 
+// La misma barra en Inicio y en Mods (en Mods solo se ve mientras hay una descarga o acción en curso).
 function ponerProgreso(texto, fraccion = null) {
   mostrarEstado(true);
-  $('texto-progreso').textContent = texto;
-  document.querySelector('.barra').classList.toggle('indeterminada', fraccion == null && ocupado);
-  $('barra-relleno').style.width = fraccion == null ? '0' : `${Math.round(fraccion * 100)}%`;
+  for (const t of $$('.texto-progreso')) t.textContent = texto;
+  for (const b of $$('.barra')) b.classList.toggle('indeterminada', fraccion == null && ocupado);
+  for (const r of $$('.barra-relleno')) r.style.width = fraccion == null ? '0' : `${Math.round(fraccion * 100)}%`;
 }
 
 function irA(vista) {
@@ -238,6 +239,30 @@ function crearTarjeta(m) {
   info.appendChild(detalle);
   if (m.descripcion) info.appendChild(el('div', 'mod-desc', m.descripcion));
   if (typeof decorarTarjeta === 'function') decorarTarjeta(m, fila, info);
+
+  // Programas (SRS, Tacview): sin interruptor. Si no está en Windows, o está viejo, un botón que
+  // descarga el instalador (si hace falta) y lo abre; al día, solo «Instalado».
+  if (m.categoria === 'dependencia') {
+    const acciones = el('div', 'mod-derecha');
+    const viejo = m.versionPc?.version && typeof compararVersiones === 'function' && compararVersiones(m.versionPc.version, m.version) === -1;
+    const [txt, clase] = progresoPorMod[m.id] ? etiquetaMod(m)
+      : !m.versionPc ? ['No instalado', 'pendiente'] : viejo ? ['Actualización', 'pendiente'] : ['Instalado', 'activo'];
+    acciones.append(el('span', `etiqueta ${clase}`, txt));
+    if ((!m.versionPc || viejo) && !progresoPorMod[m.id]) {
+      const instalar = el('button', 'btn-primario', viejo ? 'Actualizar' : 'Instalar');
+      instalar.disabled = ocupado || estado.dcsAbierto;
+      instalar.addEventListener('click', () => accion(async () => {
+        const nuevo = await launcher.seleccionar(m.id, true);
+        const listo = nuevo?.mods?.find((x) => x.id === m.id);
+        if (!nuevo?.cancelado && listo?.versionLocal && listo.alDia) await launcher.abrirInstalador(m.id);
+        return nuevo;
+      }, `Descargando ${m.nombre}…`));
+      acciones.append(instalar);
+    }
+    fila.classList.add('sin-interruptor');
+    fila.append(info, acciones);
+    return fila;
+  }
 
   if (m.pendiente) {
     const acciones = el('div', 'mod-acciones');
@@ -589,6 +614,10 @@ function pintar() {
   const porBajar = estado.mods.filter((m) => m.seleccionado && !m.alDia).length;
   $('btn-lanzar-sub').textContent = estado.dcsAbierto ? 'En vuelo' : porBajar ? `${porBajar} por descargar antes` : 'Listo para despegar';
   $('btn-lanzar').classList.toggle('en-vuelo', Boolean(estado.dcsAbierto));
+  $('progreso-mods').classList.toggle('oculto-total', !ocupado);
+  $('aviso-dcs').classList.toggle('oculto', !estado.dcsNueva);
+  $('aviso-dcs-texto').textContent = `Nueva versión de DCS · ${estado.dcsNueva || ''}`;
+  $('btn-actualizar-dcs').disabled = ocupado || estado.dcsAbierto;
   for (const b of $$('.btn-actualizar')) b.disabled = ocupado || estado.dcsAbierto;
   for (const b of $$('.btn-refrescar')) b.disabled = ocupado;
   pintarActualizacion();
@@ -727,6 +756,15 @@ $('aj-reparar').addEventListener('click', async () => {
   try {
     const r = await launcher.repararDcs();
     avisar(r === 'steam' ? 'Steam está verificando los archivos de DCS' : 'Reparación de DCS abierta. Sigue los pasos en su ventana.', 'info');
+  } catch (err) {
+    avisar(limpiarError(err));
+  }
+});
+$('btn-novedades-dcs').addEventListener('click', () => launcher.novedadesDcs());
+$('btn-actualizar-dcs').addEventListener('click', async () => {
+  try {
+    await launcher.actualizarDcs();
+    avisar('Actualizador de DCS abierto. Sigue los pasos en su ventana.', 'info');
   } catch (err) {
     avisar(limpiarError(err));
   }

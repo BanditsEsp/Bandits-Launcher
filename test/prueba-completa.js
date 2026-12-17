@@ -559,6 +559,20 @@ function publicar(version, extra = []) {
   assert.strictEqual(reparacionDcs('D:\\SteamLibrary\\steamapps\\common\\DCSWorld\\bin\\DCS.exe').tipo, 'steam');
   paso('reparar DCS: updater oficial o verificación de Steam');
 
+  const { compararVersiones, versionMasNueva, versionDcsLocal } = require('../src/core/lanzador');
+  assert.strictEqual(compararVersiones('2.9.34.31370', '2.9.33.31054.1'), 1);
+  assert.strictEqual(compararVersiones('2.4.1.0', '2.4.1'), 0);
+  assert.strictEqual(compararVersiones('sin', '1.0'), null);
+  const html = '<a href="/en/news/changelog/release/2.9.9.2474/">x</a><a href="/en/news/changelog/release/2.9.34.31370/">y</a><a href="/en/news/changelog/release/2.9.33.31054.1/">z</a>';
+  assert.strictEqual(versionMasNueva(html), '2.9.34.31370');
+  assert.strictEqual(versionMasNueva('<html></html>'), null);
+  const dcsFalso = path.join(raiz, 'DCS World');
+  fs.mkdirSync(path.join(dcsFalso, 'bin'), { recursive: true });
+  fs.writeFileSync(path.join(dcsFalso, 'autoupdate.cfg'), JSON.stringify({ version: '2.9.33.31054.1' }));
+  assert.strictEqual(versionDcsLocal(path.join(dcsFalso, 'bin', 'DCS.exe')), '2.9.33.31054.1');
+  assert.strictEqual(versionDcsLocal('D:\\SteamLibrary\\steamapps\\common\\DCSWorld\\bin\\DCS.exe'), null);
+  paso('versión de DCS: la instalada, la última publicada y cuál es más nueva');
+
   const { ordenDesinstalar } = require('../src/core/lanzador');
   const orden = ordenDesinstalar({ pid: '123; calc', datos: "C:\\Users\\O'Neil\\AppData\\Roaming\\Bandits Launcher", desinstalador: 'C:\\x\\Uninstall Bandits Launcher.exe' });
   assert.ok(orden.startsWith('Wait-Process -Id NaN'), 'el pid solo puede ser un número');

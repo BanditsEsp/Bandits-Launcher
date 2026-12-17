@@ -1,4 +1,5 @@
 const { spawn, execFile } = require('child_process');
+const fs = require('fs');
 const path = require('path');
 
 function enEjecucion(imagen) {
@@ -69,12 +70,13 @@ function reparacionDcs(exe) {
   return { tipo: 'updater', exe: p.join(raiz, 'bin', 'DCS_updater.exe'), raiz };
 }
 
-function abrirReparacion(updater) {
+// El DCS_updater oficial: 'repair' para reparar, 'update' para actualizar a la última versión.
+function abrirUpdater(updater, orden = 'repair') {
   return new Promise((resolve, reject) => {
     const comillas = (t) => `'${t.replace(/'/g, "''")}'`;
-    const orden = `Start-Process -FilePath ${comillas(updater)} -ArgumentList 'repair' -WorkingDirectory ${comillas(path.dirname(updater))}`;
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', orden], { windowsHide: true }, (err) => {
-      if (err) reject(new Error('No se pudo abrir la reparación (¿cancelaste el permiso de Windows?).'));
+    const ps = `Start-Process -FilePath ${comillas(updater)} -ArgumentList '${orden}' -WorkingDirectory ${comillas(path.dirname(updater))}`;
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true }, (err) => {
+      if (err) reject(new Error(`No se pudo abrir ${orden === 'update' ? 'la actualización' : 'la reparación'} (¿cancelaste el permiso de Windows?).`));
       else resolve();
     });
   });
@@ -98,4 +100,45 @@ function lanzarDesinstalacion(opciones) {
   }).unref();
 }
 
-module.exports = { lanzarDcs, argumentosDcs, dcsEnEjecucion, abrirPrograma, separarArgumentos, reparacionDcs, abrirReparacion, ordenDesinstalar, lanzarDesinstalacion };
+// -1, 0 o 1 comparando número a número («2.9.33.31054.1» < «2.9.34.31370»). null si no se pueden comparar.
+function compararVersiones(a, b) {
+  const pa = String(a).match(/\d+/g);
+  const pb = String(b).match(/\d+/g);
+  if (!pa || !pb) return null;
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = Number(pa[i] || 0) - Number(pb[i] || 0);
+    if (d) return Math.sign(d);
+  }
+  return 0;
+}
+
+// Versión de DCS instalada (la standalone la apunta en autoupdate.cfg). null en Steam: Steam la actualiza sola.
+function versionDcsLocal(exe) {
+  if (!exe) return null;
+  const r = reparacionDcs(exe);
+  if (r.tipo !== 'updater') return null;
+  try {
+    return JSON.parse(fs.readFileSync(path.join(r.raiz, 'autoupdate.cfg'), 'utf8')).version || null;
+  } catch {
+    return null;
+  }
+}
+
+const CHANGELOG_DCS = 'https://www.digitalcombatsimulator.com/en/news/changelog/release/';
+const versionMasNueva = (html) => [...String(html).matchAll(/changelog\/release\/(\d+(?:\.\d+)+)\//g)]
+  .map((x) => x[1]).sort(compararVersiones).pop() || null;
+
+// shortcut: lee la página HTML de novedades de ED (su API del updater se quedó en la 2.9.14); si cambian la página, el aviso deja de salir.
+async function ultimaVersionDcs() {
+  try {
+    const r = await fetch(CHANGELOG_DCS, { signal: AbortSignal.timeout(10000) });
+    return r.ok ? versionMasNueva(await r.text()) : null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = {
+  lanzarDcs, argumentosDcs, dcsEnEjecucion, abrirPrograma, separarArgumentos, reparacionDcs, abrirUpdater, ordenDesinstalar, lanzarDesinstalacion,
+  compararVersiones, versionDcsLocal, versionMasNueva, ultimaVersionDcs, CHANGELOG_DCS,
+};
