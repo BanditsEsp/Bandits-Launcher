@@ -122,7 +122,7 @@ async function refrescarRepositorio() {
     try { noticias = JSON.parse(await fsp.readFile(archivoCacheNoticias, 'utf8')); } catch { noticias = nuevas; }
   }
   const media = await obtenerMedia(config);
-  if (media?.fondos.length) fondos = media.fondos.filter((f) => recursos.permitido(f.url));
+  if (media?.fondos.length) fondos = media.fondos.filter((f) => recursos.permitido(f.url)).slice(0, 20);
   if (media?.enlaces.length) enlaces = media.enlaces;
   // El carrusel: las últimas fotos de la galería de la web (si no responde, las de media.json).
   const galeria = cuenta ? await fotosGaleria(cuenta, (u) => recursos.permitido(u)) : [];
