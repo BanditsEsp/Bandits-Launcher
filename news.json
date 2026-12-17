@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.1.2",
+      "titulo": "Cualificaciones bien encajadas",
+      "fecha": "17 dic 2026 · v2.1.2",
+      "texto": "En Cualificaciones, el botón «Ver el historial en tu perfil» ya cabe dentro de su recuadro y desaparece la barra que salía abajo para mover la página de lado."
+    },
+    {
       "version": "2.1.1",
       "titulo": "Versión de DCS a la vista y TrackIR",
       "fecha": "17 dic 2026 · v2.1.1",
@@ -11,12 +17,6 @@
       "titulo": "Aviso de DCS nuevo y programas más simples",
       "fecha": "17 dic 2026 · v2.1.0",
       "texto": "Cuando sale una versión nueva de DCS, debajo del botón de lanzar aparece un aviso con sus novedades y un botón para actualizar. SRS y Tacview ya no tienen interruptor: si no los tienes o están viejos, sale un botón para instalarlos. Las tarjetas de los mods ya no se despliegan al pulsarlas, y en Mods también ves la barra de descarga."
-    },
-    {
-      "version": "2.0.9",
-      "titulo": "Más fotos de fondo",
-      "fecha": "16 dic 2026 · v2.0.9",
-      "texto": "El fondo de Inicio usa ahora todas las capturas de la galería de Media de la web. Cuando alguien sube fotos nuevas, aparecen solas en el launcher en unos minutos, sin tener que reiniciarlo."
     }
   ]
 }
