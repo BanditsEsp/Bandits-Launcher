@@ -24,14 +24,14 @@ Se gestionan en la web: **banditsesp.com › Admin › Hangar**. Cada pieza tien
 - **Releases de GitHub** (PoBit, AH-6…) o **Google Drive**: solo se reparte la versión aprobada en el panel. Cuando el autor saca otra, la Action la avisa en el panel y se aprueba con un botón.
 - **Descarga directa** (el instalador oficial de Tacview, por ejemplo).
 
-La Action (`tools/generar-manifest.js`) lee la lista de la web (`/api/hangar/pipeline`, con el secreto `HANGAR_PIPELINE_TOKEN`), empaqueta cada pieza en la release **skins-launcher** y devuelve a la web qué ha publicado o por qué no. La web la lanza al momento al subir o aprobar algo (`repository_dispatch` con `event_type: hangar`); además, por si acaso, cada 10 minutos mira si hay algo nuevo (GitHub no garantiza esos cron: a veces se retrasan horas) y cada 6 horas hace la pasada completa. Sigue escribiendo `manifest.json` para los launcher hasta la 1.7.2.
+La Action (`tools/generar-manifest.js`) lee la lista de la web (`/api/hangar/pipeline`, con el secreto `HANGAR_PIPELINE_TOKEN`), empaqueta cada pieza en la release **skins-launcher** y devuelve a la web qué ha publicado o por qué no. Los mods de GitHub y Drive van siempre en la última versión de su autor (nadie aprueba nada). Cada 10 minutos mira si hay algo nuevo en la web o una versión nueva del autor (GitHub no garantiza esos cron: a veces se retrasan horas) y cada 6 horas hace la pasada completa. Sigue escribiendo `manifest.json` para los launcher hasta la 1.7.2.
 
 ## Instalar
 
 Enlace fijo para los pilotos (siempre el mismo, instala la última versión):
 https://github.com/BanditsEsp/Bandits-Launcher/releases/download/instalador/Bandits-Launcher-Instalador.exe
 
-La Action «Compilar launcher» lo sustituye por el de cada versión nueva al publicarla.
+La Action «Compilar launcher» lo sustituye por el de cada versión nueva al publicarla. Solo hace falta para la primera instalación: después el launcher se actualiza solo (el piloto abre el launcher y acepta la actualización; no hay que desinstalar ni volver a instalar).
 
 ## Noticias y operaciones
 
