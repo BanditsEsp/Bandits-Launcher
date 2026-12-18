@@ -70,8 +70,7 @@ async function leerHangar(cuenta, validarManifest) {
   try {
     const datos = await cuenta.hangar();
     const manifest = validarManifest({ mods: Array.isArray(datos?.mods) ? datos.mods : [] });
-    // `puedeAprobar` (web 3.225.0): el piloto es admin y ve «Aprobar» en las versiones nuevas del autor.
-    return { manifest: { ...manifest, bloqueado: false, listo: true, puedeAprobar: datos?.puedeAprobar === true }, sinConexion: Boolean(datos.sinConexion) };
+    return { manifest: { ...manifest, bloqueado: false, listo: true }, sinConexion: Boolean(datos.sinConexion) };
   } catch (err) {
     if (err?.codigo === 'sin-sesion') return { manifest: BLOQUEADO, sinConexion: false };
     return { manifest: { mods: [], errores: [], bloqueado: false, listo: false }, sinConexion: true };

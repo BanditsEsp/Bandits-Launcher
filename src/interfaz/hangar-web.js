@@ -350,36 +350,6 @@ function decorarTarjeta(m, fila, info) {
     info.append(aviso);
   }
 
-  // Versión nueva del autor que el mando aún no ha aprobado: se ve, pero no se descarga
-  // hasta que un admin la aprueba (aquí mismo o en Admin › Hangar de la web).
-  if (m.ultimaVersion) {
-    const aviso = el('div', 'hg-autor');
-    const nueva = textoVersion(m.ultimaVersion);
-    aviso.append(el('span', null, estado.puedeAprobar
-      ? `El autor ya tiene ${nueva} · sin aprobar`
-      : `El autor ya tiene ${nueva} · el mando la está revisando`));
-    if (estado.puedeAprobar) {
-      const aprobar = el('button', 'btn-primario', `Aprobar ${nueva}`);
-      aprobar.disabled = ocupado;
-      aprobar.addEventListener('click', async (ev) => {
-        ev.stopPropagation();
-        const ok = await confirmar({
-          titulo: `¿Aprobar ${nueva} de «${m.nombre}»?`,
-          texto: 'Pasa a ser la versión del escuadrón para todos los pilotos. La Action de GitHub la publica en unos 10 minutos y entonces el launcher la ofrece como «Nueva».',
-          aceptar: 'Aprobar',
-        });
-        if (ok) accion(() => launcher.aprobarVersion(m.id), `Aprobando ${m.nombre}…`);
-      });
-      aviso.append(aprobar);
-    }
-    if (m.origen?.url) {
-      const ver = el('button', 'btn-texto', 'Ver en GitHub');
-      ver.addEventListener('click', () => hangarWeb.abrirOrigen(m.id));
-      aviso.append(ver);
-    }
-    info.append(aviso);
-  }
-
   // Mods y dependencias: su primera imagen como icono, entera y sin desplegar galería.
   // Las skins llevan la foto arriba, en formato ficha (fichaSkin).
   if (m.imagenes?.length && m.categoria !== 'skin') {

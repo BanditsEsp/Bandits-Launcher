@@ -267,8 +267,8 @@ function versionDe(asset) {
 //   2. se descarga, se comprueba, se empaqueta y se sube a la release «skins-launcher»;
 //   3. POST {HANGAR_API}/resultado  qué ha salido (o por qué no) de cada una.
 //
-// Las versiones nuevas de los mods de GitHub o Drive NO se publican solas: se avisan
-// a la web («ultimaVersion») y el mando las aprueba con un botón en el panel.
+// Los mods de GitHub o Drive van SIEMPRE en la última versión del autor: en cuanto la
+// saca, se publica y a los pilotos les sale «Actualizar» (sin aprobar nada en el panel).
 
 const API_HANGAR = (process.env.HANGAR_API || 'https://banditsesp.com/api/hangar/pipeline').replace(/\/$/, '');
 const TOKEN_HANGAR = process.env.HANGAR_PIPELINE_TOKEN;
@@ -383,7 +383,24 @@ async function desdeArchivo(it, origen, launcher, previo) {
   }
 }
 
-// Releases de GitHub o un archivo de Google Drive, en la versión que aprobó el mando.
+// Cómo está ahora el archivo de Drive: su versión es «tamaño-fecha de modificación en ms».
+async function estadoDrive(idD) {
+  const prueba = await pedirDrive(idD, { headers: { Range: 'bytes=0-0' } });
+  const total = Number(((prueba.headers.get('content-range') || '').split('/')[1]) || prueba.headers.get('content-length') || 0);
+  const nombre = nombreDeCabecera(prueba.headers.get('content-disposition')) || `${idD}.zip`;
+  const modificado = prueba.headers.get('last-modified') || '';
+  await prueba.body?.cancel().catch(() => {});
+  return { total, nombre, modificado, version: `${total}${modificado ? `-${new Date(modificado).getTime()}` : ''}` };
+}
+
+// La última versión del autor (etiqueta de la release de GitHub o versión del archivo de Drive).
+async function versionAutor(it) {
+  if (it.origen === 'github') return (await api(`/repos/${it.github}/releases/latest`))?.tag_name ?? null;
+  const idD = idDrive(it.url || '');
+  return idD ? (await estadoDrive(idD)).version : null;
+}
+
+// Releases de GitHub o un archivo de Google Drive, siempre en la última versión del autor.
 async function desdeExterno(it, launcher, previo) {
   const preparado = launcher.assets.some((a) => a.name === `${it.id}.zip`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'externo-'));
@@ -393,11 +410,9 @@ async function desdeExterno(it, launcher, previo) {
       if (!/^[\w.-]+\/[\w.-]+$/.test(it.github || '')) throw new Error('el repositorio de GitHub tiene que ser usuario/repositorio');
       const ultima = await api(`/repos/${it.github}/releases/latest`);
       if (!ultima) throw new Error(`no hay releases en ${it.github}`);
-      if (!it.version) throw errorCon(`aprueba una versión en el panel (la última es ${ultima.tag_name})`, ultima.tag_name);
-      const rel = ultima.tag_name === it.version ? ultima : await api(`/repos/${it.github}/releases/tags/${encodeURIComponent(it.version)}`);
-      if (!rel) throw errorCon(`no existe la versión ${it.version} en ${it.github}`, ultima.tag_name);
+      const rel = ultima;
       const asset = rel.assets.find((a) => (it.archivo ? coincide(a.name, it.archivo) : /\.(zip|rar|7z|exe)$/i.test(a.name)));
-      if (!asset) throw errorCon(`no hay ningún ${it.archivo || 'zip'} en la versión ${it.version} de ${it.github}`, ultima.tag_name);
+      if (!asset) throw errorCon(`no hay ningún ${it.archivo || 'zip'} en la versión ${rel.tag_name} de ${it.github}`, ultima.tag_name);
       info = { ultima: ultima.tag_name, nombre: asset.name, version: rel.tag_name, actualizado: rel.published_at || asset.updated_at, origen: `${it.github}/${asset.name}`, urlDirecta: asset.browser_download_url, tamano: asset.size };
       if (previo?.sha256 && previo.version === info.version && previo.origen === info.origen && mismoModo(previo, it)
         && (previo.url === info.urlDirecta || preparado)) return { build: previo, ultima: info.ultima };
@@ -407,17 +422,7 @@ async function desdeExterno(it, launcher, previo) {
     } else {
       const idD = idDrive(it.url || '');
       if (!idD) throw new Error('enlace de Google Drive no válido');
-      const prueba = await pedirDrive(idD, { headers: { Range: 'bytes=0-0' } });
-      const total = Number(((prueba.headers.get('content-range') || '').split('/')[1]) || prueba.headers.get('content-length') || 0);
-      const nombre = nombreDeCabecera(prueba.headers.get('content-disposition')) || `${idD}.zip`;
-      const modificado = prueba.headers.get('last-modified') || '';
-      await prueba.body?.cancel().catch(() => {});
-      const version = `${total}${modificado ? `-${new Date(modificado).getTime()}` : ''}`;
-      // Si el archivo de Drive ha cambiado y no se ha aprobado, siguen con el que ya tenían.
-      if (version !== it.version) {
-        if (previo?.sha256 && preparado && previo.version === it.version) return { build: previo, ultima: version };
-        throw errorCon(`aprueba la versión ${version} en el panel`, version);
-      }
+      const { total, nombre, modificado, version } = await estadoDrive(idD);
       const origenD = `drive:${idD}/${nombre}`;
       if (previo?.sha256 && preparado && previo.version === version && previo.origen === origenD && mismoModo(previo, it)) return { build: previo, ultima: version };
       anota(`Descargando de Drive ${nombre} (${(total / 1048576).toFixed(0)} MB)…`);
@@ -582,13 +587,29 @@ function leerHuellas() {
 
 function hayTrabajo(items) {
   const antes = leerHuellas();
-  return items.filter((it) => antes[it.id] !== huella(it) && (it.subida || it.asset || it.version || it.url));
+  return items.filter((it) => antes[it.id] !== huella(it) && (it.subida || it.asset || it.version || it.url || it.github));
+}
+
+// Mods de GitHub o Drive cuyo autor ha sacado otra versión que la publicada: también es
+// trabajo, para que llegue a los pilotos en la siguiente pasada de 10 minutos.
+async function versionesNuevas(items) {
+  const nuevas = [];
+  for (const it of items) {
+    if (it.origen !== 'github' && it.origen !== 'drive') continue;
+    try {
+      const ultima = await versionAutor(it);
+      if (ultima && ultima !== it.build?.version) nuevas.push(it);
+    } catch (err) {
+      console.log(`No se pudo mirar la versión de ${it.id}: ${err.message || err}`);
+    }
+  }
+  return nuevas;
 }
 
 async function main() {
   const { items } = await web('');
   if (process.argv.includes('--comprobar')) {
-    const pendientes = hayTrabajo(items);
+    const pendientes = [...new Set([...hayTrabajo(items), ...(await versionesNuevas(items))])];
     console.log(pendientes.length ? `Pendientes: ${pendientes.map((i) => i.id).join(', ')}` : 'Nada nuevo en la web');
     if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `trabajo=${pendientes.length ? 'true' : 'false'}\n`);
     return;

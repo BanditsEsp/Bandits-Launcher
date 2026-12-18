@@ -293,6 +293,12 @@ function crearTarjeta(m) {
       try { await launcher.abrirInstalador(m.id); } catch (err) { avisar(limpiarError(err)); }
     });
     derecha.appendChild(abrir);
+  } else if (m.seleccionado && m.versionLocal && !m.alDia && !m.externo && !m.propio && !progresoPorMod[m.id]) {
+    // Versión nueva (del escuadrón o del autor del mod): se actualiza con un botón, sin esperar a «Actualizar todo».
+    const actualizar = el('button', 'btn-primario', 'Actualizar');
+    actualizar.disabled = ocupado || estado.dcsAbierto;
+    actualizar.addEventListener('click', () => accion(() => launcher.seleccionar(m.id, true), `Actualizando ${m.nombre}…`));
+    derecha.appendChild(actualizar);
   } else {
     derecha.appendChild(el('span', `etiqueta ${clase}`, txt));
   }
@@ -650,7 +656,6 @@ async function accion(fn, textoInicio) {
       avisar(`${i.nombre} instalada en ${i.donde}${i.alLanzar ? ' (se pone en DCS al lanzarlo desde el launcher)' : ''}`, 'info');
     }
     avisarDetectados(nuevo);
-    if (nuevo?.aprobada) avisar(`Aprobada ${textoVersion(nuevo.aprobada.version)} de ${nuevo.aprobada.nombre}. Llegará en unos 10 minutos, cuando la publique la Action.`, 'info');
     if (nuevo?.abrirAjustes) irA('ajustes');
   } catch (err) {
     avisar(limpiarError(err));

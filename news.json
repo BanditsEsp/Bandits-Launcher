@@ -1,10 +1,10 @@
 {
   "launcher": [
     {
-      "version": "2.2.0",
-      "titulo": "Aprobar versiones nuevas de los mods",
-      "fecha": "18 dic 2026 · v2.2.0",
-      "texto": "Cuando el autor de un mod (como el AH-6) saca versión nueva, los admins ven en Mods el botón «Aprobar». Al aprobarla pasa a ser la del escuadrón y, en unos 10 minutos, os sale a todos como «Nueva» para descargarla."
+      "version": "2.2.1",
+      "titulo": "Mods siempre en su última versión",
+      "fecha": "18 dic 2026 · v2.2.1",
+      "texto": "Los mods de fuera (como el AH-6) van siempre en la última versión de su autor: en cuanto saca una nueva, os sale a todos. Cada mod con versión nueva tiene ahora su propio botón «Actualizar» en Mods, sin esperar a «Actualizar todo»."
     },
     {
       "version": "2.1.3",

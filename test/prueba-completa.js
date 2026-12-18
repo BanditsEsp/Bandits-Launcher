@@ -598,7 +598,6 @@ function publicar(version, extra = []) {
     let peticionesLogout = 0;
     let webCaida = false;
     let peticionesDocs = 0;
-    let esAdmin = false;
     const urlWebDocs = () => urlWeb;
     const web = http.createServer(async (req, res) => {
       const u = new URL(req.url, 'http://x');
@@ -627,11 +626,7 @@ function publicar(version, extra = []) {
             fuerza: { clave: 'USAF', nombre: 'UNITED STATES AIR FORCE', orden: 1, pais: 'Estados Unidos', paisCodigo: 'US', logo: 'http://inseguro.png' }, imagenes: ['https://s3.banditsesp.com/hangar/fotos/a.webp', 'javascript:alert(1)'] },
           { id: 'srs', nombre: 'SRS', categoria: 'dependencia', tipo: 'instalador', ejecutable: 'SRS-AutoUpdater.exe', destino: '.', version: '2.4.1.0', url: 'https://github.com/x/srs.zip',
             ultimaVersion: '2.5.0.0', origen: { tipo: 'github', repo: 'ciribob/DCS-SimpleRadioStandalone' }, detectar: { programa: 'SimpleRadio' } },
-        ], puedeAprobar: esAdmin });
-      }
-      if (u.pathname === '/api/launcher/hangar/srs/aprobar' && req.method === 'POST') {
-        if (!esAdmin) return json(403);
-        return json(200, { ok: true, version: '2.5.0.0' });
+        ] });
       }
       if (u.pathname === '/api/launcher/documentacion') {
         peticionesDocs++;
@@ -717,14 +712,7 @@ function publicar(version, extra = []) {
     webCaida = false;
     assert.deepStrictEqual(extrasHangar({ tipo: 'livery' }).categoria, 'skin', 'el manifest viejo de GitHub también vale');
     assert.strictEqual(extrasHangar({ origen: { tipo: 'github', repo: 'x/y"><script>' } }).origen.url, null);
-    assert.strictEqual(h.manifest.puedeAprobar, false, 'un piloto no ve «Aprobar»');
-    await assert.rejects(otraVez.aprobarVersion('srs'), /Solo los admins/);
-    esAdmin = true;
-    assert.strictEqual((await leerHangar(otraVez, validarManifest)).manifest.puedeAprobar, true, 'un admin sí');
-    assert.deepStrictEqual(await otraVez.aprobarVersion('srs'), { ok: true, version: '2.5.0.0' });
-    await assert.rejects(otraVez.aprobarVersion('nada'), /ya está aprobada/);
-    esAdmin = false;
-    paso('hangar: de la web con sesión, bloqueado sin ella, caché sin conexión, campos limpios y «Aprobar» solo para admins');
+    paso('hangar: de la web con sesión, bloqueado sin ella, caché sin conexión y campos limpios');
 
     const fotos = await fotosGaleria(otraVez, (u) => new URL(u).hostname.endsWith('banditsesp.com'));
     assert.deepStrictEqual(fotos, [

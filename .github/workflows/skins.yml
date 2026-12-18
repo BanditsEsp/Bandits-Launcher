@@ -7,12 +7,12 @@ on:
     branches: [main]
     paths: ['subir-skins/**', 'tools/**', '.github/workflows/skins.yml']
   schedule:
-    # Cada 10 minutos solo se mira si hay algo nuevo en Admin › Hangar (una subida, una
-    # versión aprobada…); cada 6 horas, la pasada completa (versiones nuevas de los autores).
+    # Cada 10 minutos se mira si hay algo nuevo en Admin › Hangar (una subida, un cambio…)
+    # o si el autor de un mod de GitHub o Drive ha sacado versión; cada 6 horas, la pasada completa.
     - cron: '*/10 * * * *'
     - cron: '17 */6 * * *'
   workflow_dispatch:
-  # La web lo lanza al subir o aprobar algo en Admin › Hangar (POST /repos/…/dispatches con
+  # Para lanzarlo a mano o desde fuera (POST /repos/…/dispatches con
   # event_type «hangar»). Los cron de GitHub no están garantizados: con carga se retrasan horas
   # o se saltan, y quedan solo como red de seguridad.
   repository_dispatch:
@@ -52,6 +52,7 @@ jobs:
         if: github.event.schedule == '*/10 * * * *'
         run: node tools/generar-manifest.js --comprobar
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HANGAR_PIPELINE_TOKEN: ${{ secrets.HANGAR_PIPELINE_TOKEN }}
       - name: Instalar 7-Zip
         if: steps.comprobar.outputs.trabajo != 'false'
