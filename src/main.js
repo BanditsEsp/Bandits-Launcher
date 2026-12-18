@@ -178,6 +178,7 @@ function estadoParaInterfaz(extra = {}) {
     sesion: cuenta ? cuenta.estado() : { conectado: false },
     hangarBloqueado: Boolean(manifest.bloqueado),
     hangarListo: Boolean(manifest.listo),
+    puedeAprobar: Boolean(manifest.puedeAprobar),
     ...extra,
   };
 }
@@ -410,6 +411,15 @@ function registrarIpc() {
     await refrescarRepositorio();
     await detectarEnPc();
     return estadoParaInterfaz();
+  }));
+
+  // «Aprobar» la versión nueva del autor (solo admins; la web lo comprueba otra vez).
+  ipcMain.handle('aprobar-version', (_e, id) => enCola(async () => {
+    const mod = manifest.mods.find((m) => m.id === id);
+    if (!cuenta || !mod?.ultimaVersion) return estadoParaInterfaz();
+    const r = await cuenta.aprobarVersion(id);
+    await refrescarRepositorio();
+    return estadoParaInterfaz({ aprobada: { nombre: mod.nombre, version: r?.version || mod.ultimaVersion } });
   }));
 
   ipcMain.handle('sincronizar', () => enCola(async () => estadoParaInterfaz(await sincronizar())));

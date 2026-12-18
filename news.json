@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.2.0",
+      "titulo": "Aprobar versiones nuevas de los mods",
+      "fecha": "18 dic 2026 · v2.2.0",
+      "texto": "Cuando el autor de un mod (como el AH-6) saca versión nueva, los admins ven en Mods el botón «Aprobar». Al aprobarla pasa a ser la del escuadrón y, en unos 10 minutos, os sale a todos como «Nueva» para descargarla."
+    },
+    {
       "version": "2.1.3",
       "titulo": "Solo las 20 fotos más nuevas",
       "fecha": "17 dic 2026 · v2.1.3",
@@ -11,12 +17,6 @@
       "titulo": "Cualificaciones bien encajadas",
       "fecha": "17 dic 2026 · v2.1.2",
       "texto": "En Cualificaciones, el botón «Ver el historial en tu perfil» ya cabe dentro de su recuadro y desaparece la barra que salía abajo para mover la página de lado."
-    },
-    {
-      "version": "2.1.1",
-      "titulo": "Versión de DCS a la vista y TrackIR",
-      "fecha": "17 dic 2026 · v2.1.1",
-      "texto": "Debajo del botón de lanzar ves siempre qué versión de DCS tienes, con un botón para leer sus novedades; si sale una nueva, se marca y aparece «Actualizar». En Ajustes ya puedes elegir TrackIR para que se abra solo con DCS, igual que AITrack y OpenTrack, y solo se abren los programas que tengas elegidos. «Ver todas en la web» y «Ver el historial en tu perfil» ahora son botones."
     }
   ]
 }

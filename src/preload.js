@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('launcher', {
   abrirCarpeta: (cual) => ipcRenderer.invoke('abrir-carpeta', cual),
   abrirUbicacion: (id) => ipcRenderer.invoke('abrir-ubicacion', id),
   usarVersionEscuadron: (id, guardar) => ipcRenderer.invoke('usar-version-escuadron', id, guardar),
+  aprobarVersion: (id) => ipcRenderer.invoke('aprobar-version', id),
   alProgreso: (fn) => ipcRenderer.on('progreso', (_e, d) => fn(d)),
   actualizar: () => ipcRenderer.invoke('actualizar'),
   alActualizacion: (fn) => ipcRenderer.on('actualizacion', (_e, d) => fn(d)),

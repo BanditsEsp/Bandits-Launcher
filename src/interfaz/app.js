@@ -650,6 +650,7 @@ async function accion(fn, textoInicio) {
       avisar(`${i.nombre} instalada en ${i.donde}${i.alLanzar ? ' (se pone en DCS al lanzarlo desde el launcher)' : ''}`, 'info');
     }
     avisarDetectados(nuevo);
+    if (nuevo?.aprobada) avisar(`Aprobada ${textoVersion(nuevo.aprobada.version)} de ${nuevo.aprobada.nombre}. Llegará en unos 10 minutos, cuando la publique la Action.`, 'info');
     if (nuevo?.abrirAjustes) irA('ajustes');
   } catch (err) {
     avisar(limpiarError(err));

@@ -298,6 +298,20 @@ class Cuenta {
   }
 
   /**
+   * Un admin aprueba la versión nueva que ha sacado el autor de un mod externo (web
+   * 3.225.0): lo mismo que el botón de Admin › Hangar. La Action la publica en unos minutos.
+   */
+  async aprobarVersion(id) {
+    try {
+      return await (await this.peticion(`/api/launcher/hangar/${encodeURIComponent(id)}/aprobar`, { method: 'POST' })).json();
+    } catch (err) {
+      if (/HTTP 403/.test(err?.message)) throw new ErrorCuenta('Solo los admins pueden aprobar versiones.', 'web');
+      if (/HTTP 404/.test(err?.message)) throw new ErrorCuenta('Esa versión ya está aprobada o el mod ya no está en el hangar.', 'web');
+      throw err;
+    }
+  }
+
+  /**
    * La biblioteca «Docs» (web 3.222.0): manuales, guías, piernógrafos, briefings y
    * los documentos de las cualificaciones alcanzadas. Sin conexión, la última que se vio.
    */
