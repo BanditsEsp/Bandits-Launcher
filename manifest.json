@@ -354,7 +354,7 @@
       "sha256": "957f0597931d042a97d4618ff874efb42770a528d74d93f67e26407b8cb6c7f2",
       "tamano": 48983798,
       "descripcion": "",
-      "obligatorio": false,
+      "obligatorio": true,
       "muestra": {
         "ruta": "Liveries/F-14B/VF-182 F-14B/HB_F14_EXT_01.dds",
         "tamano": 22369776
@@ -374,7 +374,7 @@
       "sha256": "5a3a9da98eb73af9627906e54fb53bddf4e6f5f82487d73082fadfd0ae1d4dc2",
       "tamano": 49262055,
       "descripcion": "",
-      "obligatorio": false,
+      "obligatorio": true,
       "muestra": {
         "ruta": "Liveries/F-14B/VF-182 F-14B U/HB_F14_EXT_01.dds",
         "tamano": 22369776
