@@ -9,6 +9,7 @@ const { Recursos } = require('./core/recursos');
 const opcionesDcs = require('./core/opciones-dcs');
 const { PresenciaDiscord } = require('./core/discord');
 const { detectarSavedGames, detectarDcsExe, sitiosDcs } = require('./core/rutas');
+const { borrarConPermisos } = require('./core/borrar-con-permisos');
 const {
   lanzarDcs, argumentosDcs, dcsEnEjecucion, abrirPrograma, reparacionDcs, abrirUpdater, lanzarDesinstalacion,
   compararVersiones, versionDcsLocal, ultimaVersionDcs, CHANGELOG_DCS,
@@ -47,7 +48,7 @@ const hostWeb = new URL(config.web || 'https://banditsesp.com').hostname.replace
 // Las fotos del carrusel y sus autores: la web, su almacenamiento y los avatares de Discord.
 const recursos = new Recursos({ dirDatos, hostsPermitidos: [hostWeb, 'discordapp.com'] });
 if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) recursos.permitido = () => true;
-const gestor = new GestorMods({ dirDatos, log: (m) => console.log('[mods]', m) });
+const gestor = new GestorMods({ dirDatos, log: (m) => console.log('[mods]', m), borrarConPermisos });
 
 let cola = Promise.resolve();
 const enCola = (fn) => (cola = cola.then(fn, fn));
@@ -150,7 +151,8 @@ function estadoParaInterfaz(extra = {}) {
       pendiente: !decidido,
       seleccionado: decidido && e.seleccionado !== false,
       activo: Boolean(e.activo),
-      externo: Boolean(e.externo),
+      // En la carpeta de DCS: igual que las propias, comparada con la del escuadrón.
+      externo: Array.isArray(e.externo) ? { igual: Boolean(e.externoInfo?.igual), nuestra: Boolean(e.externoInfo?.nuestra) } : null,
       // «Igual»: era la del escuadrón cuando se comparó. Si después se publica otra, alDia lo dice.
       propio: e.propio ? { igual: Boolean(e.propio.igual), nuestra: Boolean(e.propio.nuestra) } : null,
       versionLocal: e.version || null,
@@ -536,6 +538,42 @@ function registrarIpc() {
       return estadoParaInterfaz({ errores: [err.message] });
     }
     return estadoParaInterfaz();
+  }));
+
+  // Ajustes › «Borrar mis skins puestas a mano»: qué skins tiene el piloto puestas por su cuenta
+  // (Saved Games o carpeta de DCS) y dónde. Las rutas las vuelve a calcular el proceso principal al
+  // borrar y al abrir: la interfaz solo elige.
+  const copiasDeSkins = () => gestor.copiasDelPiloto(manifest.mods.filter((m) => m.categoria === 'skin'), {
+    savedGames: ajustes.savedGames,
+    sitiosDcs: sitiosDcs(ajustes.dcsExe),
+    obtenerLista: listaDe,
+  });
+  ipcMain.handle('listar-copias', () => enCola(async () => {
+    if (!manifest.listo) return [];
+    return (await copiasDeSkins()).map((c) => {
+      const mod = manifest.mods.find((m) => m.id === c.id);
+      return { id: c.id, nombre: mod.nombre, avion: mod.avion || '', rutas: c.rutas };
+    });
+  }));
+  ipcMain.handle('mostrar-copia', async (_e, ruta) => {
+    const todas = (await copiasDeSkins()).flatMap((c) => c.rutas);
+    if (!todas.includes(ruta)) throw new Error('Esa carpeta ya no está.');
+    shell.showItemInFolder(ruta);
+  });
+  // Las borra y pone la versión del escuadrón de cada una (siempre la última).
+  ipcMain.handle('borrar-copias', () => enCola(async () => {
+    if (dcsAbierto) return estadoParaInterfaz({ errores: ['Cierra DCS antes de borrar.'] });
+    if (!manifest.listo) return estadoParaInterfaz({ errores: ['Sin el catálogo del escuadrón no se puede comprobar nada. Inicia sesión.'] });
+    const copias = await copiasDeSkins();
+    const quedan = await gestor.borrarCopias(copias, ajustes.savedGames);
+    const errores = quedan.length ? [`No se han podido borrar (hay que aceptar el aviso de permisos de Windows). Bórralas a mano: ${quedan.join(', ')}`] : [];
+    for (const { id } of copias) {
+      const e = gestor.entrada(id);
+      if (e && !e.version && !e.propio && !e.externo) await gestor.seleccionar(id, true);
+    }
+    const r = await sincronizar();
+    const fallidas = copias.filter((c) => c.rutas.some((x) => quedan.includes(x))).length;
+    return estadoParaInterfaz({ ...r, errores: [...errores, ...(r.errores || [])], copiasBorradas: copias.length - fallidas });
   }));
 
   ipcMain.handle('desactivar-todo', () => enCola(async () => {

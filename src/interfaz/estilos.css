@@ -215,6 +215,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .mod > div { min-width: 0; }
 .mod-nombre, .mod-detalle, .mod-desc { overflow-wrap: anywhere; }
 .mod.sin-interruptor { grid-template-columns: 1fr; gap: 10px; }
+.mod.con-botones { grid-template-columns: 1fr auto; }
+.mod.con-botones > .mod-derecha { flex-wrap: wrap; justify-content: flex-end; }
 .mod.sin-interruptor .mod-acciones { justify-content: flex-end; }
 .mod-acciones button, .etiqueta { white-space: nowrap; }
 .insignia-nuevo { display: inline-block; margin-right: 8px; padding: 2px 7px; border-radius: 99px; background: var(--acento-fuerte); color: #fff; font-family: var(--fuente); font-size: 10px; letter-spacing: 0.1em; vertical-align: 1px; }
@@ -455,3 +457,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); ou
   .rail-btn span { font-size: 9px; }
   .rail-btn.con-aviso::after { top: 4px; }
 }
+
+/* Ajustes › «Borrar mis skins puestas a mano»: la lista del diálogo de confirmación. */
+.lista-copias { list-style: none; margin: 12px 0 4px; padding: 0; max-height: 45vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.copia { padding: 10px 12px; border-radius: 10px; background: rgba(8, 13, 28, 0.55); border: 1px solid var(--borde); }
+.copia-cab { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; color: var(--texto-fuerte); font-size: 13px; }
+.copia-avion { font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--acento-claro); }
+.copia-ruta { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.copia-ruta code { flex: 1; min-width: 0; font-size: 11.5px; color: var(--texto-suave); word-break: break-all; }
+.copia-ruta .btn-texto { flex: none; }
+.dialogo-confirmar:has(.lista-copias) { width: min(680px, 92vw); }

@@ -90,7 +90,7 @@ $('dialogo-detalle').addEventListener('click', (e) => { if (e.target.id === 'dia
 
 // Skins en ficha: la foto manda. Ocupa todo el ancho de la tarjeta, lleva encima el
 // nombre, el avión y el estado, y sus fotos se pasan DENTRO de la tarjeta (flechas y
-// puntos; al pulsarla se amplía). Debajo, toda la información y, al pie, interruptor y botones.
+// puntos; al pulsarla se amplía). Debajo, toda la información y, al pie, sus botones.
 const fotoSkin = new Map(); // id → foto que se estaba viendo (sobrevive a los repintados)
 
 function fichaSkin(m, fila) {
@@ -178,13 +178,12 @@ function fichaSkin(m, fila) {
 }
 
 // Mods y dependencias: la tarjeta de crearTarjeta se ordena en tres partes iguales para todas.
-//   cabecera: icono (su foto o sus iniciales), nombre, etiquetas y tamaño, e interruptor
+//   cabecera: icono (su foto o sus iniciales), nombre, etiquetas y tamaño
 //   cuerpo:   descripción y avisos (otra versión, versión nueva del autor)
 //   pie:      un solo estado («● Activo en DCS», con sus versiones debajo) y los botones
 function fichaMod(m, fila) {
   const texto = fila.querySelector('.hg-texto') || fila.querySelector(':scope > div:not(.mod-derecha):not(.mod-acciones)');
   if (!texto) return;
-  const inter = fila.querySelector(':scope > .interruptor');
   const derecha = fila.querySelector(':scope > .mod-derecha, :scope > .mod-acciones');
 
   const icono = fila.querySelector('.hg-mini') || iniciales(m);
@@ -198,7 +197,6 @@ function fichaMod(m, fila) {
   titulo.append(nombre, meta);
   const cab = el('div', 'tm-cab');
   cab.append(icono, titulo);
-  if (inter) cab.append(inter);
 
   const cuerpo = el('div', 'tm-cuerpo');
   for (const n of texto.querySelectorAll('.mod-desc, .hg-autor')) cuerpo.append(n);
@@ -295,15 +293,18 @@ function lineaVersiones(m) {
       if (viejo) parte('Actualízalo con el instalador', 'nueva');
     }
     parte(`Última: ${textoVersion(m.version)}`);
-  } else if (m.propio && m.seleccionado && !m.alDia) {
-    // Puesta a mano y vieja o distinta: «Actualizar» la cambia por la del escuadrón.
-    parte(m.propio.igual ? 'La tienes por tu cuenta' : m.propio.nuestra ? 'Tienes una versión anterior' : 'Tienes otra versión', 'viejo');
+  } else if (((m.propio && m.seleccionado) || m.externo) && !m.alDia) {
+    // Puesta a mano (en Saved Games o en la carpeta de DCS) y vieja o distinta: «Actualizar» la
+    // cambia por la del escuadrón.
+    const suya = m.propio || m.externo;
+    const donde = m.externo ? ' en la carpeta de DCS' : '';
+    parte(suya.igual ? `La tienes por tu cuenta${donde}` : suya.nuestra ? `Tienes una versión anterior${donde}` : `Tienes otra versión${donde}`, 'viejo');
     parte(`Nueva: ${textoVersion(m.version)}`, 'nueva');
   } else if (m.propio && !m.propio.igual) {
     parte('Tienes otra versión', 'viejo');
     parte(`Del escuadrón: ${textoVersion(m.version)}`, 'nueva');
   } else if (m.propio || m.externo) {
-    parte('La tienes por tu cuenta', 'ok');
+    parte(m.externo ? 'En la carpeta de DCS, al día' : 'La tienes por tu cuenta', 'ok');
     parte(`Última: ${textoVersion(m.version)}`);
   } else if (!m.versionLocal) {
     parte('Sin descargar', 'falta');

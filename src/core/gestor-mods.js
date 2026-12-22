@@ -83,8 +83,11 @@ async function hashArchivo(ruta) {
 }
 
 class GestorMods {
-  constructor({ dirDatos, log = () => {} }) {
+  // borrarConPermisos(rutas): borra como administrador (aviso de Windows) lo que no se deja borrar
+  // sin permisos, como una skin vieja en la carpeta de DCS dentro de Archivos de programa.
+  constructor({ dirDatos, log = () => {}, borrarConPermisos = null }) {
     this.dirDatos = dirDatos;
+    this.borrarConPermisos = borrarConPermisos;
     this.almacen = path.join(dirDatos, 'almacen');
     this.tmp = path.join(dirDatos, 'almacen', '.tmp');
     this.archivoEstado = path.join(dirDatos, 'estado.json');
@@ -316,7 +319,8 @@ class GestorMods {
 
   // Busca en el PC las skins y mods que el piloto ya tiene puestos por su cuenta, para no volver a
   // descargarlos. En Saved Games quedan como «propios» (se pueden desactivar: el launcher mueve su
-  // carpeta). En la carpeta de DCS (CoreMods, Bazar, Mods) son «externos» y no se tocan.
+  // carpeta). En la carpeta de DCS (CoreMods, Bazar, Mods) son «externos»: no se desactivan, pero
+  // se comparan igual (externoInfo) y, si son viejos, se cambian por la del escuadrón.
   async detectar(mods, { savedGames, sitiosDcs = [], obtenerLista, onProgreso = () => {} } = {}) {
     const encontrados = [];
     const indices = new Map();
@@ -325,6 +329,8 @@ class GestorMods {
     for (const mod of mods) {
       const x = this.estado.mods[mod.id];
       if (x?.propio?.igual && x.propio.nuestra === undefined && x.seleccionado) delete x.propio;
+      // Las de la carpeta de DCS hasta la 2.2.5 no se comparaban (siempre «al día»): otra vez.
+      if (Array.isArray(x?.externo) && x.externoInfo === undefined) delete x.externo;
     }
     // Cada carpeta es de una sola skin o mod (si dos entradas apuntan a la misma, se queda la primera).
     const usadas = new Set(Object.values(this.estado.mods).flatMap((x) => (x.propio ? x.propio.piezas.map((p) => path.join(savedGames || '', p)) : Array.isArray(x.externo) ? x.externo : [])));
@@ -373,7 +379,11 @@ class GestorMods {
 
       // La versión del escuadrón con la que se comparó: si publica otra, la del piloto ya no es igual.
       if (base === savedGames) e.propio = { ...hallado, version: mod.version };
-      else e.externo = absolutas;
+      else {
+        e.externo = absolutas;
+        // Sin lista no se puede comparar: se deja como está (no se borra nada de la carpeta de DCS).
+        e.externoInfo = archivos.length ? { igual: hallado.igual, nuestra: hallado.nuestra, version: mod.version } : null;
+      }
       e.seleccionado = true;
       e.decidido = true;
       await this.guardar();
@@ -462,11 +472,13 @@ class GestorMods {
       // Puesta a mano y no es la que publica ahora el escuadrón: se actualiza como las demás.
       // Si era una versión nuestra (vieja), se borra; si era otra suya, se guarda copia (salvo
       // que en Ajustes haya quitado «Guardar copia de mis versiones antiguas»).
-      if (e.propio && !e.reemplazar && e.seleccionado && !this.alDia(mod.id, mod)) {
-        e.reemplazar = e.propio.igual || e.propio.nuestra || guardarCopias === false ? 'borrar' : true;
+      // Igual con las de la carpeta de DCS (la nueva va a Saved Games y la vieja se borra de allí).
+      const suya = (e.propio && e.seleccionado) ? e.propio : e.externo ? e.externoInfo || {} : null;
+      if (suya && !e.reemplazar && !this.alDia(mod.id, mod)) {
+        e.reemplazar = suya.igual || suya.nuestra || guardarCopias === false ? 'borrar' : true;
       }
       // Ya la tiene el piloto: no se descarga, salvo que haya que cambiar la suya por la nuestra.
-      if (e.externo || (e.propio && !e.reemplazar)) continue;
+      if ((e.externo || e.propio) && !e.reemplazar) continue;
       const enAlmacen = e.version && (await existe(this.carpetaAlmacen(mod.id, e.version)));
       if (!e.seleccionado || (enAlmacen && e.version === mod.version)) continue;
       if (signal.aborted) { cancelado = true; break; }
@@ -477,6 +489,7 @@ class GestorMods {
         if (estabaActivo) await this.desactivar(mod.id);
         // Solo con la nuestra ya descargada se aparta la suya: si falla, se queda como estaba.
         if (e.propio) apartados.push(await this.apartarPropio(mod, savedGames));
+        else if (e.externo) apartados.push(await this.apartarExterno(mod, savedGames));
         e.version = mod.version;
         await this.guardar();
         await this.borrarVersionesViejas(mod.id, mod.version);
@@ -509,11 +522,11 @@ class GestorMods {
   // ¿Tiene el piloto la versión que publica ahora el escuadrón? Las que puso él a mano solo
   // cuentan como al día si son iguales (mismos archivos, tamaños y huellas) a la publicada cuando se
   // compararon y el escuadrón no ha publicado otra después. Una vieja o distinta no lo está y le
-  // sale «Actualización» igual que a las que descargó el launcher. Las de la carpeta de DCS
-  // (externas) no se pueden tocar y no se actualizan.
+  // sale «Actualización» igual que a las que descargó el launcher. Lo mismo con las de la carpeta de
+  // DCS (externas); solo si no se pudieron comparar (sin lista) se dan por buenas.
   alDia(id, mod) {
     const e = this.entrada(id) || {};
-    if (e.externo) return true;
+    if (e.externo) return !e.externoInfo || (Boolean(e.externoInfo.igual) && e.externoInfo.version === mod.version);
     if (e.propio) return Boolean(e.propio.igual) && e.propio.version === mod.version;
     return e.version === mod.version;
   }
@@ -545,6 +558,113 @@ class GestorMods {
     return { nombre: mod.nombre, donde, borrada: borrar };
   }
 
+  // La de la carpeta de DCS, al cambiarla por la del escuadrón: copia en Saved Games\DCS\Bandits
+  // Launcher - versiones anteriores (si era otra suya y quiere copias) y se borra de allí. Si no
+  // se puede borrar (no acepta el aviso de permisos), error: no se pone la nueva y sigue la suya.
+  async apartarExterno(mod, savedGames) {
+    const e = this.entrada(mod.id);
+    const borrar = e.reemplazar === 'borrar' || !savedGames;
+    let donde = null;
+    if (!borrar) {
+      for (const abs of e.externo) {
+        if (!(await existe(abs))) continue;
+        const rel = path.join(path.basename(path.dirname(path.dirname(abs))), path.basename(path.dirname(abs)), path.basename(abs));
+        let hasta = path.join(savedGames, CARPETA_ANTERIORES, rel);
+        for (let n = 2; await existe(hasta); n++) hasta = path.join(savedGames, CARPETA_ANTERIORES, `${rel} (${n})`);
+        await fsp.cp(abs, hasta, { recursive: true });
+        donde ||= hasta;
+      }
+    }
+    const quedan = await this.borrarRutas(e.externo);
+    if (quedan.length) throw new Error(`No se ha podido borrar la versión vieja de la carpeta de DCS (hay que aceptar el aviso de permisos de Windows). Bórrala a mano: ${quedan.join(', ')}`);
+    delete e.externo;
+    delete e.externoInfo;
+    delete e.reemplazar;
+    this.log(`${mod.id}: la versión de la carpeta de DCS ${borrar ? 'se ha borrado' : `pasa a ${donde}`}`);
+    return { nombre: mod.nombre, donde, borrada: borrar };
+  }
+
+  // Borra carpetas o archivos sueltos. Lo que Windows no deja (EPERM/EACCES: la carpeta de DCS en
+  // Archivos de programa) se borra de una vez con permisos de administrador. Devuelve lo que queda.
+  async borrarRuta(ruta) {
+    await fsp.rm(ruta, { recursive: true, force: true });
+  }
+
+  async borrarRutas(rutas) {
+    const sinPermiso = [];
+    for (const r of rutas) {
+      try {
+        await this.borrarRuta(r);
+      } catch (err) {
+        if (err.code !== 'EPERM' && err.code !== 'EACCES') throw err;
+        sinPermiso.push(r);
+      }
+    }
+    if (sinPermiso.length && this.borrarConPermisos) {
+      try { await this.borrarConPermisos(sinPermiso); } catch (err) { this.log(`Borrar con permisos: ${err.message}`); }
+    }
+    const quedan = [];
+    for (const r of sinPermiso) if (await existe(r)) quedan.push(r);
+    return quedan;
+  }
+
+  // Ajustes › «Borrar mis skins puestas a mano»: dónde tiene el piloto copias suyas de cada skin o
+  // mod. Las propias (Saved Games, activas o desactivadas), las de la carpeta de DCS y cualquier otra
+  // con el mismo nombre en la carpeta de DCS, aunque el launcher ya lleve la suya en Saved Games
+  // (DCS vería las dos). Solo carpetas Liveries/<avión>/<skin> o Mods/<tipo>/<mod>.
+  async copiasDelPiloto(mods, { savedGames, sitiosDcs = [], obtenerLista } = {}) {
+    const res = [];
+    const indices = new Map();
+    for (const mod of mods) {
+      if (mod.tipo === 'instalador') continue;
+      const e = this.entrada(mod.id) || {};
+      const rutas = new Set();
+      if (e.propio && savedGames) {
+        for (const rel of e.propio.piezas) {
+          for (const b of [savedGames, path.join(savedGames, CARPETA_DESACTIVADOS)]) {
+            if (await existe(path.join(b, rel))) rutas.add(path.join(b, rel));
+          }
+        }
+      }
+      for (const abs of Array.isArray(e.externo) ? e.externo : []) if (await existe(abs)) rutas.add(abs);
+      let archivos = [];
+      try { archivos = (await obtenerLista?.(mod))?.archivos || []; } catch { /* solo con la muestra */ }
+      const piezas = piezasDe(mod.destino, archivos.length ? archivos.map(([rel]) => rel) : mod.muestra ? [mod.muestra.ruta] : [])
+        .filter((p) => /^(Liveries|Mods)\/[^/]+\/[^/]+$/.test(p));
+      if (piezas.length) {
+        for (const sitio of sitiosDcs) {
+          if (!indices.has(sitio)) indices.set(sitio, await indexar(sitio));
+          const hallado = await this.buscarEn(sitio, indices.get(sitio), mod, piezas, []);
+          for (const rel of hallado?.piezas || []) rutas.add(path.join(sitio, rel));
+        }
+      }
+      if (rutas.size) res.push({ id: mod.id, rutas: [...rutas] });
+    }
+    return res;
+  }
+
+  // Borra esas copias (una sola petición de permisos para todas). Las que eran propias o externas
+  // quedan sin instalar; lo que lleva el launcher no se toca. Devuelve las rutas que no se borraron.
+  async borrarCopias(copias, savedGames) {
+    const quedan = await this.borrarRutas(copias.flatMap((c) => c.rutas));
+    for (const { id, rutas } of copias) {
+      const e = this.entrada(id);
+      if (!e || rutas.some((r) => quedan.includes(r))) continue;
+      if (e.propio && savedGames) {
+        for (const rel of e.propio.piezas) await fsp.rm(path.join(savedGames, CARPETA_DESACTIVADOS, rel), { recursive: true, force: true });
+      }
+      if (!e.propio && !e.externo) continue;
+      delete e.propio;
+      delete e.externo;
+      delete e.externoInfo;
+      delete e.reemplazar;
+      await this.borrarDescarga(id);
+      this.log(`Borrada la copia del piloto: ${id}`);
+    }
+    await this.guardar();
+    return quedan;
+  }
+
   async seleccionar(id, valor) {
     const e = (this.estado.mods[id] ||= { activo: false, version: null });
     e.seleccionado = Boolean(valor);
@@ -554,7 +674,7 @@ class GestorMods {
 
   // El icono de borrar de su ficha: además de lo descargado por el launcher, borra lo que puso el
   // piloto a mano en Saved Games (activo o desactivado) o lo que está en la carpeta de DCS. Queda
-  // sin instalar y la del escuadrón se pone con su interruptor. Solo carpetas o archivos de esa
+  // sin instalar y la del escuadrón se pone con su botón «Instalar». Solo carpetas o archivos de esa
   // skin o mod: nunca una ruta vacía, con «..» o de un solo nivel (como Liveries entera).
   async borrarDelPc(id, savedGames) {
     const e = this.entrada(id);
@@ -573,15 +693,10 @@ class GestorMods {
       delete e.reemplazar;
     }
     if (Array.isArray(e.externo)) {
-      for (const abs of e.externo.filter((a) => path.isAbsolute(a) && segura(a))) {
-        try {
-          await fsp.rm(abs, { recursive: true, force: true });
-        } catch (err) {
-          if (err.code === 'EPERM' || err.code === 'EACCES') throw new Error(`No hay permiso para borrar en la carpeta de DCS. Bórrala a mano: ${abs}`);
-          throw err;
-        }
-      }
+      const quedan = await this.borrarRutas(e.externo.filter((a) => path.isAbsolute(a) && segura(a)));
+      if (quedan.length) throw new Error(`No se ha podido borrar de la carpeta de DCS (hay que aceptar el aviso de permisos de Windows). Bórrala a mano: ${quedan.join(', ')}`);
       delete e.externo;
+      delete e.externoInfo;
     }
     this.log(`Borrado del PC: ${id}`);
     await this.borrarDescarga(id);

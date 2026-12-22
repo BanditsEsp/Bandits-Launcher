@@ -620,6 +620,111 @@ function publicar(version, extra = []) {
   paso('skin del escuadrón puesta a mano: con versión nueva sale «Actualización» y la nueva reemplaza a la vieja');
 
   {
+    // Caso real (22-dic, 2.2.5): la vieja estaba en la carpeta de DCS (CoreMods) y se daba SIEMPRE
+    // por al día. Ahora se compara igual que en Saved Games: sale «Actualización», la nueva va a
+    // Saved Games y la vieja se borra de la carpeta de DCS, pidiendo permisos de administrador si
+    // Windows no deja (DCS en Archivos de programa).
+    const { sitiosDcs } = require('../src/core/rutas');
+    const rel = 'Liveries/FA-18C_hornet/Quebrantahuesos/description.lua';
+    const v2 = { id: 'qh', nombre: 'Quebrantahuesos', tipo: 'livery', destino: '.', version: '2', url: `${base}/releases/qh2.zip`, sha256: null, muestra: { ruta: rel, tamano: 23 } };
+    const lista = async () => ({ version: '2', archivos: [[rel, 23, huella('v2 del escuadron, nueva')]] });
+    const sinPermiso = (dcs) => async (r) => {
+      if (r.startsWith(dcs)) throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+      await fs.promises.rm(r, { recursive: true, force: true });
+    };
+
+    const dcs = path.join(raiz, 'DCS11');
+    const enCore = path.join(dcs, 'CoreMods', 'aircraft', 'FA-18C', 'Liveries', 'FA-18C_hornet', 'Quebrantahuesos');
+    fs.mkdirSync(enCore, { recursive: true });
+    fs.mkdirSync(path.join(dcs, 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(enCore, 'description.lua'), 'v0 del escuadron, vieja'); // mismo tamaño, otra
+    const sg = path.join(raiz, 'SG11', 'DCS');
+    const pedidos = [];
+    const gp = new GestorMods({
+      dirDatos: path.join(raiz, 'datos-qh11'),
+      borrarConPermisos: async (rutas) => { pedidos.push(...rutas); for (const r of rutas) fs.rmSync(r, { recursive: true, force: true }); },
+    });
+    await gp.cargar();
+    gp.borrarRuta = sinPermiso(dcs);
+    await gp.detectar([v2], { savedGames: sg, sitiosDcs: sitiosDcs(path.join(dcs, 'bin', 'DCS.exe')), obtenerLista: lista });
+    assert.deepStrictEqual(gp.entrada('qh').externo, [enCore], 'la encuentra en CoreMods');
+    assert.strictEqual(gp.alDia('qh', v2), false, 'vieja en la carpeta de DCS: «Actualización»');
+    const r = await gp.sincronizar([v2], { savedGames: sg, sitiosDcs: sitiosDcs(path.join(dcs, 'bin', 'DCS.exe')), obtenerLista: lista });
+    await gp.aplicarSeleccion(sg);
+    assert.deepStrictEqual(r.errores, []);
+    assert.deepStrictEqual(pedidos, [enCore], 'se borra con permisos de administrador');
+    assert.ok(!existe(enCore), 'la vieja ya no está en CoreMods');
+    assert.deepStrictEqual(r.apartados, [{ nombre: 'Quebrantahuesos', donde: null, borrada: true }]);
+    assert.strictEqual(fs.readFileSync(path.join(sg, ...rel.split('/')), 'utf8'), 'v2 del escuadron, nueva', 'la nueva, en Saved Games');
+    assert.ok(!gp.entrada('qh').externo && gp.alDia('qh', v2), 'ya la lleva el launcher y está al día');
+
+    // Si no acepta el aviso de permisos de Windows: error con la ruta y todo sigue como estaba.
+    const dcs2 = path.join(raiz, 'DCS12');
+    const enBazar = path.join(dcs2, 'Bazar', 'Liveries', 'FA-18C_hornet', 'Quebrantahuesos');
+    fs.mkdirSync(enBazar, { recursive: true });
+    fs.mkdirSync(path.join(dcs2, 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(enBazar, 'description.lua'), 'v0 del escuadron, vieja');
+    const sitios2 = sitiosDcs(path.join(dcs2, 'bin', 'DCS.exe'));
+    const sg2 = path.join(raiz, 'SG12', 'DCS');
+    const gn = new GestorMods({ dirDatos: path.join(raiz, 'datos-qh12'), borrarConPermisos: async () => { throw new Error('cancelado por el usuario'); } });
+    await gn.cargar();
+    gn.borrarRuta = sinPermiso(dcs2);
+    const rn = await gn.sincronizar([v2], { savedGames: sg2, sitiosDcs: sitios2, obtenerLista: lista });
+    assert.strictEqual(rn.errores.length, 1);
+    assert.ok(rn.errores[0].includes(enBazar), rn.errores[0]);
+    assert.ok(existe(enBazar) && gn.entrada('qh').externo && !gn.alDia('qh', v2), 'sigue la vieja y sigue saliendo «Actualización»');
+    assert.ok(!existe(path.join(sg2, 'Liveries')), 'no deja la nueva a medias');
+
+    // Igual a la publicada (misma huella): al día y no se toca.
+    fs.writeFileSync(path.join(enBazar, 'description.lua'), 'v2 del escuadron, nueva');
+    const gi = new GestorMods({ dirDatos: path.join(raiz, 'datos-qh13') });
+    await gi.cargar();
+    await gi.detectar([v2], { savedGames: sg2, sitiosDcs: sitios2, obtenerLista: lista });
+    assert.ok(gi.entrada('qh').externo && gi.alDia('qh', v2), 'igual: al día');
+
+    // Estado de la 2.2.5 (externa sin comparar): se vuelve a comprobar una vez.
+    const datos14 = path.join(raiz, 'datos-qh14');
+    fs.mkdirSync(datos14, { recursive: true });
+    fs.writeFileSync(path.join(datos14, 'estado.json'), JSON.stringify({ mods: { qh: {
+      seleccionado: true, decidido: true, activo: false, version: null, destino: '.', tipo: 'livery', externo: [enBazar],
+    } } }));
+    fs.writeFileSync(path.join(enBazar, 'description.lua'), 'v0 del escuadron, vieja');
+    const gk = new GestorMods({ dirDatos: datos14 });
+    await gk.cargar();
+    assert.strictEqual(gk.alDia('qh', v2), true, 'así quedó con la 2.2.5');
+    await gk.detectar([v2], { savedGames: sg2, sitiosDcs: sitios2, obtenerLista: lista });
+    assert.strictEqual(gk.alDia('qh', v2), false, 'comprobada otra vez: «Actualización»');
+
+    // Ajustes › «Borrar mis skins puestas a mano»: la lista con dónde está cada una. También la
+    // copia vieja que quedó en la carpeta de DCS aunque el launcher ya lleve la suya en Saved
+    // Games (DCS vería las dos). Al borrar, lo del launcher no se toca.
+    const enBazarDup = path.join(dcs, 'Bazar', 'Liveries', 'FA-18C_hornet', 'Quebrantahuesos');
+    fs.mkdirSync(enBazarDup, { recursive: true });
+    fs.writeFileSync(path.join(enBazarDup, 'description.lua'), 'v0 del escuadron, vieja');
+    const sitios1 = sitiosDcs(path.join(dcs, 'bin', 'DCS.exe'));
+    const copias = await gp.copiasDelPiloto([v2], { savedGames: sg, sitiosDcs: sitios1, obtenerLista: lista });
+    assert.deepStrictEqual(copias, [{ id: 'qh', rutas: [enBazarDup] }], 'solo la copia suelta, no la del launcher');
+    const quedan = await gp.borrarCopias(copias, sg);
+    assert.deepStrictEqual(quedan, []);
+    assert.ok(!existe(enBazarDup) && existe(path.join(dcs, 'Bazar', 'Liveries', 'FA-18C_hornet')), 'solo su carpeta');
+    assert.ok(gp.entrada('qh').version === '2' && existe(path.join(sg, ...rel.split('/'))), 'la del launcher sigue puesta');
+
+    // Una puesta a mano en Saved Games: se lista y se borra; queda sin instalar.
+    const sg3 = path.join(raiz, 'SG13', 'DCS');
+    const suya = path.join(sg3, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(suya), { recursive: true });
+    fs.writeFileSync(suya, 'la mía, retocada a mano');
+    const gm = new GestorMods({ dirDatos: path.join(raiz, 'datos-qh15') });
+    await gm.cargar();
+    await gm.detectar([v2], { savedGames: sg3, obtenerLista: lista });
+    const copias3 = await gm.copiasDelPiloto([v2], { savedGames: sg3, obtenerLista: lista });
+    assert.deepStrictEqual(copias3, [{ id: 'qh', rutas: [path.dirname(suya)] }]);
+    assert.deepStrictEqual(await gm.borrarCopias(copias3, sg3), []);
+    assert.ok(!existe(path.dirname(suya)) && !gm.entrada('qh').propio && !gm.entrada('qh').version, 'borrada y sin instalar');
+  }
+  paso('skin vieja en la carpeta de DCS (CoreMods, Bazar): «Actualización», se borra con permisos y Ajustes lista y borra las puestas a mano');
+
+  {
     // En la carpeta de DCS (CoreMods, Bazar, Mods): se reconocen pero el launcher no las toca.
     const dcs = path.join(raiz, 'DCS World');
     const sg = path.join(raiz, 'SG3', 'DCS');
