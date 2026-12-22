@@ -20,5 +20,5 @@
   "tacview": "[\"drive\",null,null,\"https://drive.google.com/file/d/1k0Yf_08NMF1-LsLgoDyT-67zM8VCH32u/view\",null,null,true,\"TacviewSetup.exe\",null,null]",
   "mod-bandits": "[\"archivo\",\"TF51_Bandits_Modpack.zip\",null,null,null,null,false,null,null,null]",
   "bheltra-vii-453": "[\"archivo\",\"BHELTRA.VII.453.zip\",null,null,null,null,false,null,\"CH-47F\",null]",
-  "cobras-low-vis": "[\"archivo\",null,null,null,null,null,false,null,null,null]"
+  "cobras-low-vis": "[\"archivo\",null,null,null,null,null,false,null,null,\"https://s3.banditsesp.com/bandits-media/hangar/entrada/cobras-low-vis/ydo4MQvHiBvyRVIJZWMQMK34.zip\"]"
 }
