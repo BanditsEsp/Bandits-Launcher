@@ -181,14 +181,16 @@ function planificar(dir, nombreArchivo, config = {}) {
     return { tipo: 'mod', aviones: [], copias: [{ origen: raizMod, destino: `Mods/${categoria}/${nombreMod}` }] };
   }
 
-  const skins = archivos.filter((a) => a.split('/').pop().toLowerCase() === 'description.lua').map((a) => a.split('/').slice(0, -1));
-  if (!skins.length) {
+  // Se lee con su nombre real: en la Action (Linux) «Description.lua» no es «description.lua».
+  const descripciones = archivos.filter((a) => a.split('/').pop().toLowerCase() === 'description.lua');
+  if (!descripciones.length) {
     throw new Error('no contiene ninguna skin ni carpetas de Saved Games\\DCS');
   }
   const copias = [];
   const aviones = new Set();
-  for (const partes of skins) {
-    const lua = fs.readFileSync(path.join(dir, ...partes, 'description.lua'), 'latin1');
+  for (const descripcion of descripciones) {
+    const partes = descripcion.split('/').slice(0, -1);
+    const lua = fs.readFileSync(path.join(dir, ...descripcion.split('/')), 'latin1');
     const padre = partes.length >= 2 ? partes[partes.length - 2] : null;
     const iLiveries = partes.indexOf('Liveries');
     const avion = config.avion

@@ -207,6 +207,9 @@ function publicar(version, extra = []) {
   assert.strictEqual(caso('a.zip', { 'description.lua': '{"AH-64D_bottom_1", 0, "x", false};' }).copias[0].destino, 'Liveries/AH-64D_BLK_II/a');
   assert.strictEqual(caso('BHELMA.X.290.zip', { 'description.lua': '{"uh1_main", 0, "x", false};' }).copias[0].destino, 'Liveries/UH-1H/BHELMA X 290');
   assert.strictEqual(caso('b.zip', { 'description.lua': '{"ch-47f_tex01", 0, "x", false};' }).copias[0].destino, 'Liveries/CH-47F/b');
+  // En la Action (Linux) importan las mayúsculas: hay skins con «Description.lua».
+  assert.strictEqual(caso('BHELTRA.VII.453.zip', { 'Description.lua': '{"uh1_main", 0, "x", false};' }).copias[0].destino, 'Liveries/UH-1H/BHELTRA VII 453');
+  assert.strictEqual(caso('c.zip', { 'Halcon/DESCRIPTION.LUA': '{"uh1_main", 0, "x", false};' }).copias[0].destino, 'Liveries/UH-1H/Halcon');
   assert.throws(() => caso('s.zip', { 'Bandits/description.lua': 'livery = {}' }), /no se reconoce el avión/);
   paso('GitHub deduce el avión y ordena skins sueltas, carpetas y mods (y rechaza Config/)');
 
