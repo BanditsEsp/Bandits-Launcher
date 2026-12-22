@@ -21,5 +21,5 @@
   "mod-bandits": "[\"archivo\",\"TF51_Bandits_Modpack.zip\",null,null,null,null,false,null,null,null]",
   "bheltra-vii-453": "[\"archivo\",\"BHELTRA.VII.453.zip\",null,null,null,null,false,null,\"CH-47F\",null]",
   "cobras-low-vis": "[\"archivo\",\"VF-182.CAG.F-14B.U.zip\",null,null,null,null,false,null,null,null]",
-  "vf-182-f-14bu": "[\"archivo\",null,null,null,null,null,false,null,null,null]"
+  "vf-182-f-14bu": "[\"archivo\",null,null,null,null,null,false,null,null,\"https://s3.banditsesp.com/bandits-media/hangar/entrada/vf-182-f-14bu/erVb8yHaalP6jgQgQcShcEzT.zip\"]"
 }
