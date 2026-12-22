@@ -11,7 +11,7 @@
   "f-16c-bandits-low-vis": "[\"archivo\",\"F-16C.BANDITS.LOW.VIS.rar\",null,null,null,null,false,null,null,null]",
   "samsitesassetpack": "[\"archivo\",\"SAMSitesAssetPack.zip\",null,null,null,null,false,null,null,null]",
   "spain-161th-c-16-72-qh-high-vis": "[\"archivo\",\"Spain.161th.c.16-72.QH.HIGH.VIS.zip\",null,null,null,null,false,null,null,null]",
-  "spain-161th-c-16-95-quebrantahuesos": "[\"archivo\",\"Spain.161th.c.16-95.Quebrantahuesos.zip\",null,null,null,null,false,null,null,\"https://s3.banditsesp.com/bandits-media/hangar/entrada/spain-161th-c-16-95-quebrantahuesos/T9dV1WRc4Z25SIjMh6iTnb8i.zip\"]",
+  "spain-161th-c-16-95-quebrantahuesos": "[\"archivo\",\"Spain.161th.c.16-95.Quebrantahuesos.zip\",null,null,null,null,false,null,null,null]",
   "usaf-41st-tms-iron-titans": "[\"archivo\",\"USAF.41st.TMS.Iron.Titans.rar\",null,null,null,null,false,null,null,null]",
   "vfa-88-angry-badgers-cag": "[\"archivo\",\"VFA-88.Angry.Badgers.CAG.zip\",null,null,null,null,false,null,null,null]",
   "vfa-88-angry-badgers-low-vis": "[\"archivo\",\"VFA-88.Angry.Badgers.Low.Vis.rar\",null,null,null,null,false,null,null,null]",
@@ -19,5 +19,5 @@
   "srs": "[\"github\",null,null,null,\"ciribob/DCS-SimpleRadioStandalone\",\"SRS-AutoUpdater.exe\",true,\"SRS-AutoUpdater.exe\",null,null]",
   "tacview": "[\"drive\",null,null,\"https://drive.google.com/file/d/1k0Yf_08NMF1-LsLgoDyT-67zM8VCH32u/view\",null,null,true,\"TacviewSetup.exe\",null,null]",
   "mod-bandits": "[\"archivo\",\"TF51_Bandits_Modpack.zip\",null,null,null,null,false,null,null,null]",
-  "bheltra-vii-453": "[\"archivo\",null,null,null,null,null,false,null,\"CH-47F\",\"https://s3.banditsesp.com/bandits-media/hangar/entrada/bheltra-vii-453/1PA12i9sezLsYd9uDGeKjXLd.zip\"]"
+  "bheltra-vii-453": "[\"archivo\",null,null,null,null,null,false,null,\"CH-47F\",null]"
 }
