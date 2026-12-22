@@ -202,6 +202,7 @@ async function sincronizar() {
     savedGames: ajustes.savedGames,
     sitiosDcs: sitiosDcs(ajustes.dcsExe),
     obtenerLista: listaDe,
+    guardarCopias: ajustes.guardarCopias !== false, // al cambiar una versión suya por la nuestra
     onProgreso: (p) => enviar('progreso', p),
   });
   detectados.push(...r.detectados);
@@ -440,16 +441,6 @@ function registrarIpc() {
       if (donde) instalados.push({ nombre: mod.nombre, donde, alLanzar: Boolean(pieza && ajustes.modoSesion) });
     }
     return estadoParaInterfaz({ ...r, instalados });
-  }));
-
-  // «Usar la del escuadrón»: el piloto tiene otra versión puesta por su cuenta (p. ej. otro AH-6).
-  // Se descarga la nuestra y, ya descargada, la suya se guarda en «versiones anteriores»
-  // o, si el piloto eligió no guardar copia (guardar === false), se borra.
-  ipcMain.handle('usar-version-escuadron', (_e, id, guardar = true) => enCola(async () => {
-    if (dcsAbierto) throw new Error('Cierra DCS antes de cambiar de versión.');
-    if (!manifest.listo || !manifest.mods.some((m) => m.id === id)) return estadoParaInterfaz();
-    if (!(await gestor.pedirReemplazo(id, guardar !== false))) return estadoParaInterfaz();
-    return estadoParaInterfaz(await sincronizar());
   }));
 
   ipcMain.handle('abrir-ubicacion', async (_e, id) => {

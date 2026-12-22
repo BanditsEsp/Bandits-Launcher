@@ -51,10 +51,11 @@ async function confirmar({ titulo, texto, aceptar = 'Aceptar', peligro = false, 
 }
 $('dialogo-confirmar').addEventListener('click', (e) => { if (e.target.id === 'dialogo-confirmar') e.target.close(); });
 
-// Tras «Usar la del escuadrón»: qué ha pasado con la versión del piloto. No se cierra solo.
+// Tras cambiar una skin o mod que el piloto puso a mano por la del escuadrón: qué ha pasado con
+// la suya. No se cierra solo.
 function avisarApartado({ nombre, donde, borrada }) {
   const a = el('div', 'aviso info fijo');
-  const texto = borrada ? `${nombre}: ya tienes la del escuadrón. La tuya se ha borrado, como elegiste.`
+  const texto = borrada ? `${nombre}: ya tienes la del escuadrón. La vieja se ha borrado.`
     : `${nombre}: ya tienes la del escuadrón. La tuya está guardada en ${donde || 'Bandits Launcher - versiones anteriores'}.`;
   a.append(el('span', null, texto));
   if (!borrada) {
@@ -296,11 +297,12 @@ function crearTarjeta(m) {
     derecha.appendChild(abrir);
   } else if (m.seleccionado && (m.versionLocal || m.propio) && !m.alDia && !m.externo && !progresoPorMod[m.id]) {
     // Versión nueva (del escuadrón o del autor del mod): se actualiza con un botón, sin esperar a «Actualizar todo».
-    // También las que el piloto puso a mano: la nueva reemplaza a la suya.
+    // También las que el piloto puso a mano: la nueva reemplaza a la suya. La etiqueta
+    // «Actualización» va con el botón (en la ficha de skin sale sobre la foto).
     const actualizar = el('button', 'btn-primario', 'Actualizar');
     actualizar.disabled = ocupado || estado.dcsAbierto;
     actualizar.addEventListener('click', () => accion(() => launcher.seleccionar(m.id, true), `Actualizando ${m.nombre}…`));
-    derecha.appendChild(actualizar);
+    derecha.append(el('span', `etiqueta ${clase}`, txt), actualizar);
   } else {
     derecha.appendChild(el('span', `etiqueta ${clase}`, txt));
   }
@@ -629,6 +631,7 @@ function pintar() {
   $('aviso-dcs-texto').textContent = estado.dcsNueva ? `DCS ${estado.dcsNueva} disponible` : `DCS ${estado.dcsLocal || ''}`;
   $('btn-actualizar-dcs').classList.toggle('oculto-total', !estado.dcsNueva);
   $('btn-actualizar-dcs').disabled = ocupado || estado.dcsAbierto;
+  pintarAvisoActualizaciones();
   for (const b of $$('.btn-actualizar')) b.disabled = ocupado || estado.dcsAbierto;
   for (const b of $$('.btn-refrescar')) b.disabled = ocupado;
   pintarActualizacion();
@@ -642,6 +645,28 @@ function pintar() {
     else mostrarEstado(false);
   }
 }
+
+// Skins y mods que el piloto ya tiene (descargados o puestos a mano) con versión nueva publicada.
+// Las de la carpeta de DCS (externas) no se pueden tocar y no cuentan.
+const porActualizar = () => estado.mods.filter((m) => m.seleccionado && !m.alDia && !m.externo
+  && (m.versionLocal || m.propio) && m.categoria !== 'dependencia');
+
+// Inicio: «Actualización disponible: <skin>» (o «N skins por actualizar») con su botón.
+function pintarAvisoActualizaciones() {
+  const lista = porActualizar();
+  $('aviso-skins').classList.toggle('oculto', !lista.length);
+  if (!lista.length) return;
+  const skins = lista.filter((m) => m.tipo === 'livery').length;
+  const mods = lista.length - skins;
+  const cuenta = (n, uno, varios) => (n ? `${n} ${n === 1 ? uno : varios}` : '');
+  $('aviso-skins-texto').textContent = lista.length === 1
+    ? `Actualización disponible: ${lista[0].nombre}`
+    : `${[cuenta(skins, 'skin', 'skins'), cuenta(mods, 'mod', 'mods')].filter(Boolean).join(' y ')} por actualizar`;
+  $('aviso-skins').title = lista.map((m) => m.nombre).join('\n');
+  $('btn-actualizar-skins').disabled = ocupado || estado.dcsAbierto;
+}
+$('btn-actualizar-skins').addEventListener('click', () => accion(() => launcher.sincronizar(), 'Actualizando skins y mods…'));
+$('btn-ver-skins').addEventListener('click', () => irA(porActualizar().some((m) => m.tipo === 'livery') ? 'skins' : 'mods'));
 
 async function accion(fn, textoInicio) {
   if (ocupado) return;

@@ -201,7 +201,7 @@ function fichaMod(m, fila) {
   if (inter) cab.append(inter);
 
   const cuerpo = el('div', 'tm-cuerpo');
-  for (const n of texto.querySelectorAll('.mod-desc, .hg-otra-version, .hg-autor')) cuerpo.append(n);
+  for (const n of texto.querySelectorAll('.mod-desc, .hg-autor')) cuerpo.append(n);
 
   // El estado: la misma .etiqueta (actualizarEtiqueta la cambia durante la descarga), con un
   // punto de su color; las versiones, debajo y en pequeño.
@@ -296,7 +296,8 @@ function lineaVersiones(m) {
     }
     parte(`Última: ${textoVersion(m.version)}`);
   } else if (m.propio && m.seleccionado && !m.alDia) {
-    parte('La tienes por tu cuenta', 'viejo');
+    // Puesta a mano y vieja o distinta: «Actualizar» la cambia por la del escuadrón.
+    parte(m.propio.igual ? 'La tienes por tu cuenta' : 'Tienes otra versión', 'viejo');
     parte(`Nueva: ${textoVersion(m.version)}`, 'nueva');
   } else if (m.propio && !m.propio.igual) {
     parte('Tienes otra versión', 'viejo');
@@ -327,32 +328,6 @@ function decorarTarjeta(m, fila, info) {
   }
   else if (m.origen?.tipo === 'drive') etiquetas.append(el('span', 'hg-etiqueta origen', 'Google Drive'));
   info.append(etiquetas, lineaVersiones(m));
-
-  // Tiene otra versión puesta por su cuenta (p. ej. otro AH-6): puede cambiarla por la del
-  // escuadrón. La suya se guarda en «versiones anteriores» o se borra (gestor-mods.js): el ajuste
-  // «Guardar copia de mis versiones antiguas» decide cuál sale como botón principal.
-  // Con versión nueva publicada ya sale «Actualizar» en la tarjeta: este botón sobraría.
-  if (m.propio && !m.propio.igual && m.alDia && !progresoPorMod[m.id]) {
-    const aviso = el('div', 'hg-otra-version'); // la línea de versiones ya dice cuál es la del escuadrón
-    const cambiar = el('button', 'btn-primario', 'Usar la del escuadrón');
-    cambiar.disabled = ocupado || estado.dcsAbierto;
-    cambiar.addEventListener('click', async () => {
-      const copia = estado.ajustes?.guardarCopias !== false;
-      const guardar = ['guardar', 'Cambiar y guardar copia'];
-      const borrar = ['borrar', 'Cambiar sin copia'];
-      const r = await elegir({
-        titulo: `¿Cambiar tu «${m.nombre}» por la del escuadrón?`,
-        texto: 'Se descarga la versión del escuadrón y, cuando esté lista, se quita la tuya.\n\n'
-          + '· Guardar copia: la tuya pasa a Saved Games\\DCS\\Bandits Launcher - versiones anteriores (DCS no la carga). Para volver a ella, cópiala otra vez a su carpeta.\n'
-          + '· Sin copia: la tuya se borra del PC y no se puede recuperar.\n\n'
-          + `Tienes puesto en Ajustes ${copia ? 'guardar copia' : 'no guardar copia'}; puedes cambiarlo allí.`,
-        botones: [['no', 'Cancelar', 'btn-texto'], [...(copia ? borrar : guardar), 'btn-contorno'], [...(copia ? guardar : borrar), 'btn-primario']],
-      });
-      if (r === 'guardar' || r === 'borrar') accion(() => launcher.usarVersionEscuadron(m.id, r === 'guardar'), `Descargando ${m.nombre}…`);
-    });
-    aviso.append(cambiar);
-    info.append(aviso);
-  }
 
   // Mods y dependencias: su primera imagen como icono, entera y sin desplegar galería.
   // Las skins llevan la foto arriba, en formato ficha (fichaSkin).

@@ -377,7 +377,9 @@ function publicar(version, extra = []) {
     const obtenerLista = async (m) => listas[m.id];
     const r = await gd.sincronizar([viper, vfa, sap, civil], { savedGames: sg, obtenerLista });
     assert.strictEqual(r.detectados.length, 3, r.detectados.join(' | '));
-    assert.deepStrictEqual(r.errores, [], 'no intenta descargar las que ya tiene');
+    // La igual no se descarga; las distintas (vfa, sap) se actualizan. Aquí la URL no responde:
+    // fallan las dos y cada una se queda con la suya.
+    assert.strictEqual(r.errores.length, 2, 'solo intenta descargar las que no son iguales a la publicada');
     assert.deepStrictEqual(gd.entrada('viper').propio, { piezas: ['Liveries/F-16C_50/Viper Bandits'], igual: true, version: '1' });
     assert.deepStrictEqual(gd.entrada('vfa').propio, { piezas: ['Liveries/FA-18C_hornet/VFA 88 Angry-Badgers CAG'], igual: false, version: '1' }, 'otra versión y otro nombre');
     assert.deepStrictEqual(gd.entrada('sap').propio.piezas, ['Mods/tech/SAM Sites Asset Pack'], 'por el id de su entry.lua');
@@ -412,8 +414,8 @@ function publicar(version, extra = []) {
   paso('skins y mods que el piloto ya tiene: se reconocen, no se descargan y se pueden desactivar');
 
   {
-    // Tiene otro AH-6 puesto por su cuenta y elige el del escuadrón: se descarga el nuestro y,
-    // solo cuando está descargado, el suyo se aparta a «versiones anteriores» (nunca se borra).
+    // Tiene otro AH-6 puesto por su cuenta: no está al día y se actualiza como los demás. Se
+    // descarga el nuestro y, solo cuando está descargado, el suyo se aparta a «versiones anteriores».
     const sg = path.join(raiz, 'SG3', 'DCS');
     const suyo = path.join(sg, 'Mods', 'aircraft', 'AH-6', 'entry.lua');
     fs.mkdirSync(path.dirname(suyo), { recursive: true });
@@ -424,16 +426,13 @@ function publicar(version, extra = []) {
     const obtenerLista = async () => ({ version: '0.3', archivos: [['Mods/aircraft/AH-6/entry.lua', 48, 'a'.repeat(20)]] });
     const ga = new GestorMods({ dirDatos: path.join(raiz, 'datos-ah6') });
     await ga.cargar();
-    await ga.sincronizar([ah6], { savedGames: sg, obtenerLista });
-    assert.deepStrictEqual(ga.entrada('ah6').propio, { piezas: ['Mods/aircraft/AH-6'], igual: false, version: '0.3' }, 'la reconoce como otra versión');
-
-    // Si la descarga falla, se queda con la suya y no se reintenta sola.
-    await ga.pedirReemplazo('ah6');
+    // Si la descarga falla, se queda con la suya (se vuelve a intentar en la próxima).
     const fallo = await ga.sincronizar([{ ...ah6, url: `${base}/releases/no-existe.zip` }], { savedGames: sg, obtenerLista });
     assert.strictEqual(fallo.errores.length, 1);
-    assert.ok(ga.entrada('ah6').propio && !ga.entrada('ah6').reemplazar && existe(suyo), 'con error, sigue la suya');
+    assert.deepStrictEqual(ga.entrada('ah6').propio, { piezas: ['Mods/aircraft/AH-6'], igual: false, version: '0.3' }, 'la reconoce como otra versión');
+    assert.ok(!ga.entrada('ah6').reemplazar && existe(suyo), 'con error, sigue la suya');
+    assert.strictEqual(ga.alDia('ah6', ah6), false, 'otra versión: le sale «Actualización»');
 
-    assert.strictEqual(await ga.pedirReemplazo('ah6'), true);
     const r = await ga.sincronizar([ah6], { savedGames: sg, obtenerLista });
     await ga.aplicarSeleccion(sg);
     const guardada = path.join(sg, 'Bandits Launcher - versiones anteriores', 'Mods', 'aircraft', 'AH-6');
@@ -443,24 +442,21 @@ function publicar(version, extra = []) {
     assert.ok(!ga.entrada('ah6').propio && ga.entrada('ah6').activo && ga.entrada('ah6').version === '0.3');
     await ga.detectar([ah6], { savedGames: sg, obtenerLista });
     assert.ok(!ga.entrada('ah6').propio, 'no vuelve a tomarla por suya');
-    assert.strictEqual(await ga.pedirReemplazo('ah6'), false, 'ya no hay nada que cambiar');
 
-    // Sin copia: el piloto elige no guardarla y la suya se borra (no va a «versiones anteriores»).
+    // Sin copia (Ajustes › Guardar copia, apagado): la suya se borra (no va a «versiones anteriores»).
     const sg4 = path.join(raiz, 'SG4', 'DCS');
     const suyo4 = path.join(sg4, 'Mods', 'aircraft', 'AH-6', 'entry.lua');
     fs.mkdirSync(path.dirname(suyo4), { recursive: true });
     fs.writeFileSync(suyo4, 'declare_plugin("AH-6") -- la mía, v0.2');
     const gb = new GestorMods({ dirDatos: path.join(raiz, 'datos-ah6-borrar') });
     await gb.cargar();
-    await gb.sincronizar([ah6], { savedGames: sg4, obtenerLista });
-    assert.strictEqual(await gb.pedirReemplazo('ah6', false), true);
-    const rb = await gb.sincronizar([ah6], { savedGames: sg4, obtenerLista });
+    const rb = await gb.sincronizar([ah6], { savedGames: sg4, obtenerLista, guardarCopias: false });
     await gb.aplicarSeleccion(sg4);
     assert.deepStrictEqual(rb.apartados, [{ nombre: 'AH-6', donde: null, borrada: true }]);
     assert.ok(!existe(path.join(sg4, 'Bandits Launcher - versiones anteriores')), 'sin copia');
     assert.ok(/v0\.3/.test(fs.readFileSync(suyo4, 'utf8')), 'en DCS, la del escuadrón');
   }
-  paso('otra versión del piloto (AH-6): se cambia por la del escuadrón y la suya se guarda o se borra, según elija');
+  paso('otra versión del piloto (AH-6): se cambia sola por la del escuadrón y la suya se guarda o se borra, según Ajustes');
 
   {
     // La skin del escuadrón ya la tenía puesta a mano (se tomó por suya) y el escuadrón publica
@@ -517,6 +513,23 @@ function publicar(version, extra = []) {
     const r7 = await gs.sincronizar([v2], { savedGames: sg7, obtenerLista: lista(v2) });
     assert.deepStrictEqual(r7.apartados, []);
     assert.ok(gs.entrada('qh').propio && !gs.entrada('qh').version, 'desactivada: sigue la suya, sin descargar');
+
+    // Caso real (22-dic): tenía la vieja puesta a mano y el launcher la vio por primera vez con la
+    // nueva ya publicada. No es igual a la publicada: no cuenta como al día y se reemplaza.
+    const sg8 = path.join(raiz, 'SG8', 'DCS');
+    const suya8 = path.join(sg8, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(suya8), { recursive: true });
+    fs.writeFileSync(suya8, 'v1 del escuadron');
+    const gv = new GestorMods({ dirDatos: path.join(raiz, 'datos-qh8') });
+    await gv.cargar();
+    await gv.detectar([v2], { savedGames: sg8, obtenerLista: lista(v2) });
+    assert.strictEqual(gv.entrada('qh').propio.igual, false);
+    assert.strictEqual(gv.alDia('qh', v2), false, 'la vieja no cuenta como al día: «Actualización»');
+    const r8 = await gv.sincronizar([v2], { savedGames: sg8, obtenerLista: lista(v2), guardarCopias: false });
+    await gv.aplicarSeleccion(sg8);
+    assert.deepStrictEqual(r8.apartados, [{ nombre: 'Quebrantahuesos', donde: null, borrada: true }], 'sin copia: la vieja se borra');
+    assert.strictEqual(fs.readFileSync(suya8, 'utf8'), 'v2 del escuadron, nueva', 'en DCS, la nueva');
+    assert.ok(gv.alDia('qh', v2), 'y ya está al día');
   }
   paso('skin del escuadrón puesta a mano: con versión nueva sale «Actualización» y la nueva reemplaza a la vieja');
 

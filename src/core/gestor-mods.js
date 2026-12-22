@@ -419,7 +419,7 @@ class GestorMods {
     return piezasDe(mod.destino, archivos.map((a) => a.split(path.sep).join('/')));
   }
 
-  async sincronizar(mods, { savedGames, sitiosDcs, obtenerLista, onProgreso = () => {} } = {}) {
+  async sincronizar(mods, { savedGames, sitiosDcs, obtenerLista, guardarCopias = true, onProgreso = () => {} } = {}) {
     const ids = new Set(mods.map((m) => m.id));
     const errores = [];
     let cancelado = false;
@@ -446,9 +446,12 @@ class GestorMods {
       const e = (this.estado.mods[mod.id] ||= { seleccionado: false, decidido: false, activo: false, version: null });
       e.destino = mod.destino;
       e.tipo = mod.tipo;
-      // Puesta a mano y el escuadrón ha publicado otra versión: se actualiza como las demás.
-      // Si era la del escuadrón, la vieja se borra; si era otra suya, se guarda una copia.
-      if (e.propio && !e.reemplazar && e.seleccionado && !this.alDia(mod.id, mod)) e.reemplazar = e.propio.igual ? 'borrar' : true;
+      // Puesta a mano y no es la que publica ahora el escuadrón: se actualiza como las demás.
+      // Si era una nuestra, la vieja se borra; si era otra suya, se guarda copia (salvo que en
+      // Ajustes haya quitado «Guardar copia de mis versiones antiguas»).
+      if (e.propio && !e.reemplazar && e.seleccionado && !this.alDia(mod.id, mod)) {
+        e.reemplazar = e.propio.igual || guardarCopias === false ? 'borrar' : true;
+      }
       // Ya la tiene el piloto: no se descarga, salvo que haya que cambiar la suya por la nuestra.
       if (e.externo || (e.propio && !e.reemplazar)) continue;
       const enAlmacen = e.version && (await existe(this.carpetaAlmacen(mod.id, e.version)));
@@ -467,7 +470,7 @@ class GestorMods {
         if (estabaActivo && savedGames) await this.activar(mod.id, savedGames);
         onProgreso({ id: mod.id, fase: 'listo' });
       } catch (err) {
-        delete e.reemplazar; // cancelado o con error: sigue con la suya y no se reintenta solo
+        delete e.reemplazar; // cancelado o con error: sigue con la suya hasta la próxima vez
         if (signal.aborted) {
           cancelado = true;
           onProgreso({ id: mod.id, fase: 'nada' });
@@ -490,31 +493,21 @@ class GestorMods {
     }
   }
 
-  // ¿Tiene el piloto la versión que publica ahora el escuadrón? Las que puso él a mano cuentan
-  // como al día solo frente a la versión con la que se compararon: si el escuadrón publica otra,
-  // le sale «Actualización» igual que a las que descargó el launcher. Las de la carpeta de DCS
+  // ¿Tiene el piloto la versión que publica ahora el escuadrón? Las que puso él a mano solo
+  // cuentan como al día si son iguales (mismos archivos y tamaños) a la publicada cuando se
+  // compararon y el escuadrón no ha publicado otra después. Una vieja o distinta no lo está y le
+  // sale «Actualización» igual que a las que descargó el launcher. Las de la carpeta de DCS
   // (externas) no se pueden tocar y no se actualizan.
   alDia(id, mod) {
     const e = this.entrada(id) || {};
     if (e.externo) return true;
-    if (e.propio) return e.propio.version === mod.version;
+    if (e.propio) return Boolean(e.propio.igual) && e.propio.version === mod.version;
     return e.version === mod.version;
   }
 
-  // El piloto tiene otra versión puesta por su cuenta y quiere la del escuadrón: se descarga en la
-  // próxima sincronización y, ya descargada, la suya se aparta (apartarPropio). Con guardar = false
-  // el piloto ha elegido no guardar copia: la suya se borra.
-  async pedirReemplazo(id, guardar = true) {
-    const e = this.entrada(id);
-    if (!e?.propio) return false;
-    Object.assign(e, { reemplazar: guardar ? true : 'borrar', seleccionado: true, decidido: true });
-    await this.guardar();
-    return true;
-  }
-
   // Mueve la versión del piloto (esté activa o desactivada) a Saved Games\DCS\Bandits Launcher -
-  // versiones anteriores, con las mismas carpetas. Si ya hay una copia, numera. Solo borra si el
-  // piloto lo eligió al pulsar «Usar la del escuadrón» (reemplazar === 'borrar').
+  // versiones anteriores, con las mismas carpetas. Si ya hay una copia, numera. Si era una nuestra,
+  // o en Ajustes no quiere copias (reemplazar === 'borrar'), se borra.
   async apartarPropio(mod, savedGames) {
     const e = this.entrada(mod.id);
     const borrar = e.reemplazar === 'borrar';
