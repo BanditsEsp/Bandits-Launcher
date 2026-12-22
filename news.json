@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.2.5",
+      "titulo": "Borrar cualquier skin o mod desde su ficha",
+      "fecha": "22 dic 2026 · v2.2.5",
+      "texto": "El icono de borrar sale ya en todas las skins y mods, también en las que pusiste a mano antes de tener el launcher o están en la carpeta de DCS. Al borrarla queda sin instalar y, si la vuelves a activar con su interruptor, se descarga la versión actual del escuadrón."
+    },
+    {
       "version": "2.2.4",
       "titulo": "Detecta las skins viejas aunque pesen lo mismo",
       "fecha": "22 dic 2026 · v2.2.4",
@@ -11,12 +17,6 @@
       "titulo": "Aviso de skins por actualizar en Inicio",
       "fecha": "22 dic 2026 · v2.2.3",
       "texto": "Si una skin o un mod que tienes no es la versión que publica ahora el escuadrón, te sale en Inicio («Actualización disponible») y en su ficha, con el botón «Actualizar». Vale también para las que pusiste a mano, aunque fueran una versión tuya: el launcher las cambia por la del escuadrón. Si la tuya era otra versión, se guarda una copia en «versiones anteriores» (puedes quitarlo en Ajustes)."
-    },
-    {
-      "version": "2.2.2",
-      "titulo": "Las skins que pusiste a mano también se actualizan",
-      "fecha": "22 dic 2026 · v2.2.2",
-      "texto": "Si ya tenías una skin del escuadrón puesta por tu cuenta, ahora también te sale «Actualización» cuando el escuadrón publica una nueva (como la 161th c.16-95). Al actualizar, la nueva sustituye a la vieja; si la tuya era otra versión retocada, se guarda una copia en «versiones anteriores»."
     }
   ]
 }

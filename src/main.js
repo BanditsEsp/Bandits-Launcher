@@ -527,6 +527,17 @@ function registrarIpc() {
     return estadoParaInterfaz();
   }));
 
+  // El icono de borrar de una ficha: también lo que el piloto puso a mano o está en la carpeta de DCS.
+  ipcMain.handle('borrar-del-pc', (_e, id) => enCola(async () => {
+    if (dcsAbierto) return estadoParaInterfaz({ errores: ['Cierra DCS antes de borrar.'] });
+    try {
+      await gestor.borrarDelPc(id, ajustes.savedGames);
+    } catch (err) {
+      return estadoParaInterfaz({ errores: [err.message] });
+    }
+    return estadoParaInterfaz();
+  }));
+
   ipcMain.handle('desactivar-todo', () => enCola(async () => {
     if (!dcsAbierto) await gestor.desactivarTodos();
     return estadoParaInterfaz();

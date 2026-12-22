@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('launcher', {
   buscarActualizacion: () => ipcRenderer.invoke('buscar-actualizacion'),
   abrirInstalador: (id) => ipcRenderer.invoke('abrir-instalador', id),
   borrar: (ids) => ipcRenderer.invoke('borrar', ids),
+  borrarDelPc: (id) => ipcRenderer.invoke('borrar-del-pc', id),
   repararDcs: () => ipcRenderer.invoke('reparar-dcs'),
   actualizarDcs: () => ipcRenderer.invoke('actualizar-dcs'),
   novedadesDcs: () => ipcRenderer.invoke('novedades-dcs'),

@@ -427,8 +427,24 @@ function publicar(version, extra = []) {
     await gd.restaurarPropios(sg);
     assert.ok(existe(path.join(sg, 'Liveries', 'FA-18C_hornet', 'VFA 88 Angry-Badgers CAG', 'casco.dds')), 'restaurar la devuelve a su sitio');
     await gd.borrarDescarga('viper');
-    assert.ok(existe(path.join(sg, 'Liveries', 'F-16C_50', 'Viper Bandits', 'notas-mias.txt')), 'borrar nunca toca lo del piloto');
+    assert.ok(existe(path.join(sg, 'Liveries', 'F-16C_50', 'Viper Bandits', 'notas-mias.txt')), 'borrar lo descargado (o «no usadas») nunca toca lo del piloto');
     assert.strictEqual(await gd.ubicacion(viper, sg), path.join(sg, 'Liveries', 'F-16C_50', 'Viper Bandits'));
+
+    // Pero el icono de borrar de su ficha sí: borra su carpeta (esté activa o desactivada) y
+    // queda como no instalada, para poner la del escuadrón con el interruptor (22-dic).
+    await gd.seleccionar('vfa', false);
+    await gd.moverPropio('vfa', sg);
+    await gd.borrarDelPc('viper', sg);
+    await gd.borrarDelPc('vfa', sg);
+    assert.ok(!existe(path.join(sg, 'Liveries', 'F-16C_50', 'Viper Bandits')), 'la suya, borrada');
+    assert.ok(!existe(path.join(sg, 'Bandits Launcher - desactivados', 'Liveries', 'FA-18C_hornet', 'VFA 88 Angry-Badgers CAG')), 'también desactivada');
+    assert.ok(existe(path.join(sg, 'Liveries', 'F-16C_50')), 'solo su carpeta, no la del avión');
+    for (const id of ['viper', 'vfa']) {
+      const e = gd.entrada(id);
+      assert.ok(!e.propio && !e.version && e.seleccionado === false && e.decidido, `${id}: queda sin instalar`);
+    }
+    await gd.detectar([viper, vfa], { savedGames: sg, obtenerLista });
+    assert.ok(!gd.entrada('viper').propio, 'no vuelve a salir como suya');
     fs.rmSync(path.join(sg, 'Mods'), { recursive: true });
     await gd.detectar([sap], { savedGames: sg, obtenerLista });
     assert.strictEqual(gd.entrada('sap').propio, undefined, 'si la quita del PC, deja de contar como instalada');
@@ -639,6 +655,11 @@ function publicar(version, extra = []) {
     const r2 = await gc.sincronizar(mods, { savedGames: sg, sitiosDcs: sitios, obtenerLista: async () => null });
     assert.strictEqual(gc.entrada('vfa-88').externo, undefined, 'si la quitan de CoreMods la gestiona el launcher');
     assert.strictEqual(r2.errores.length, 1, 'y la intenta descargar');
+
+    // El icono de borrar de su ficha también la quita de la carpeta de DCS.
+    await gc.borrarDelPc('bhelma', sg);
+    assert.ok(!existe(enBazar) && existe(path.join(dcs, 'Bazar', 'Liveries', 'UH-1H')), 'solo su carpeta');
+    assert.ok(!gc.entrada('bhelma').externo && gc.entrada('bhelma').seleccionado === false);
   }
   paso('skins y mods en la carpeta de DCS (CoreMods, Bazar, Mods): se reconocen y no se tocan');
 

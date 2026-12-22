@@ -306,14 +306,19 @@ function crearTarjeta(m) {
   } else {
     derecha.appendChild(el('span', `etiqueta ${clase}`, txt));
   }
-  if (m.versionLocal && !m.externo && !progresoPorMod[m.id]) {
+  // Borrar del PC, venga de donde venga: lo descargado, lo que el piloto puso a mano o lo que está
+  // en la carpeta de DCS. Luego la del escuadrón se instala con el interruptor.
+  if ((m.versionLocal || m.propio || m.externo) && !progresoPorMod[m.id]) {
     const borrar = el('button', 'btn-borrar');
     borrar.title = 'Borrar del PC';
     borrar.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
     borrar.disabled = ocupado || estado.dcsAbierto;
     borrar.addEventListener('click', async () => {
-      if (!(await confirmar({ titulo: `¿Borrar «${m.nombre}» del PC?`, texto: 'Se puede volver a instalar activando su interruptor.', aceptar: 'Borrar', peligro: true }))) return;
-      accion(() => launcher.borrar(m.id));
+      const texto = m.propio ? 'La pusiste tú a mano: se borra su carpeta de Saved Games\\DCS y no se puede recuperar. La del escuadrón se instala activando su interruptor.'
+        : m.externo ? 'Está en la carpeta de instalación de DCS: se borra de allí y no se puede recuperar. La del escuadrón se instala activando su interruptor.'
+          : 'Se puede volver a instalar activando su interruptor.';
+      if (!(await confirmar({ titulo: `¿Borrar «${m.nombre}» del PC?`, texto, aceptar: 'Borrar', peligro: true }))) return;
+      accion(() => launcher.borrarDelPc(m.id));
     });
     derecha.appendChild(borrar);
   }

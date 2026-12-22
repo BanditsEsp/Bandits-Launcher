@@ -552,6 +552,41 @@ class GestorMods {
     await this.guardar();
   }
 
+  // El icono de borrar de su ficha: además de lo descargado por el launcher, borra lo que puso el
+  // piloto a mano en Saved Games (activo o desactivado) o lo que está en la carpeta de DCS. Queda
+  // sin instalar y la del escuadrón se pone con su interruptor. Solo carpetas o archivos de esa
+  // skin o mod: nunca una ruta vacía, con «..» o de un solo nivel (como Liveries entera).
+  async borrarDelPc(id, savedGames) {
+    const e = this.entrada(id);
+    if (!e) return;
+    const segura = (rel) => {
+      const partes = String(rel || '').split(/[\\/]/).filter(Boolean);
+      return partes.length >= 2 && !partes.includes('..');
+    };
+    if (e.propio && savedGames) {
+      for (const rel of e.propio.piezas.filter(segura)) {
+        for (const base of [savedGames, path.join(savedGames, CARPETA_DESACTIVADOS)]) {
+          await fsp.rm(path.join(base, rel), { recursive: true, force: true });
+        }
+      }
+      delete e.propio;
+      delete e.reemplazar;
+    }
+    if (Array.isArray(e.externo)) {
+      for (const abs of e.externo.filter((a) => path.isAbsolute(a) && segura(a))) {
+        try {
+          await fsp.rm(abs, { recursive: true, force: true });
+        } catch (err) {
+          if (err.code === 'EPERM' || err.code === 'EACCES') throw new Error(`No hay permiso para borrar en la carpeta de DCS. Bórrala a mano: ${abs}`);
+          throw err;
+        }
+      }
+      delete e.externo;
+    }
+    this.log(`Borrado del PC: ${id}`);
+    await this.borrarDescarga(id);
+  }
+
   async borrarDescarga(id) {
     const e = this.entrada(id);
     if (e?.propio || e?.externo) return; // son archivos del piloto: el launcher nunca los borra
