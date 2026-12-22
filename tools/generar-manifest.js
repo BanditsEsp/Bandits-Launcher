@@ -275,9 +275,24 @@ function versionDe(asset) {
 const API_HANGAR = (process.env.HANGAR_API || 'https://banditsesp.com/api/hangar/pipeline').replace(/\/$/, '');
 const TOKEN_HANGAR = process.env.HANGAR_PIPELINE_TOKEN;
 
+// La web puede contestar 429 (su límite de peticiones) o 502/503/504 un momento (p. ej. mientras
+// se despliega). Se espera lo que pida Retry-After (o 10, 20, 40 s; nunca más de 60) y se
+// reintenta. Tras el último intento se devuelve esa respuesta tal cual.
+async function pedirConReintentos(url, opciones = {}, { intentos = 4, esperar = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  for (let i = 1; ; i++) {
+    const res = await fetch(url, opciones);
+    if (i >= intentos || ![429, 502, 503, 504].includes(res.status)) return res;
+    const pide = Number(res.headers.get('retry-after'));
+    const segundos = Math.min(60, pide > 0 ? pide : 10 * 2 ** (i - 1));
+    console.log(`La web contesta HTTP ${res.status}: reintento en ${segundos} s (${i}/${intentos - 1})`);
+    await res.text(); // se lee la respuesta para liberar la conexión
+    await esperar(segundos * 1000);
+  }
+}
+
 async function web(ruta = '', opciones = {}) {
   if (!TOKEN_HANGAR) throw new Error('Falta HANGAR_PIPELINE_TOKEN (secreto del repositorio)');
-  const res = await fetch(`${API_HANGAR}${ruta}`, {
+  const res = await pedirConReintentos(`${API_HANGAR}${ruta}`, {
     ...opciones,
     headers: { Authorization: `Bearer ${TOKEN_HANGAR}`, Accept: 'application/json', 'Content-Type': 'application/json', ...(opciones.headers || {}) },
   });
@@ -744,4 +759,4 @@ if (require.main === module) {
   main().catch((err) => { console.error(err); process.exit(1); });
 }
 
-module.exports = { planificar, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide, idDrive, nombreDeCabecera };
+module.exports = { planificar, pedirConReintentos, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide, idDrive, nombreDeCabecera };

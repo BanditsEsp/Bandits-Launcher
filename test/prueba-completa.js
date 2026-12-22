@@ -8,7 +8,7 @@ const archiver = require('archiver');
 const { GestorMods, hashArchivo } = require('../src/core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = require('../src/core/repositorio');
 const { separarArgumentos } = require('../src/core/lanzador');
-const { planificar } = require('../tools/generar-manifest');
+const { planificar, pedirConReintentos } = require('../tools/generar-manifest');
 const opcionesDcs = require('../src/core/opciones-dcs');
 
 const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'prueba-launcher-'));
@@ -212,6 +212,35 @@ function publicar(version, extra = []) {
   assert.strictEqual(caso('c.zip', { 'Halcon/DESCRIPTION.LUA': '{"uh1_main", 0, "x", false};' }).copias[0].destino, 'Liveries/UH-1H/Halcon');
   assert.throws(() => caso('s.zip', { 'Bandits/description.lua': 'livery = {}' }), /no se reconoce el avión/);
   paso('GitHub deduce el avión y ordena skins sueltas, carpetas y mods (y rechaza Config/)');
+
+  {
+    // La web puede contestar 429 (límite de peticiones) o 503 un momento: la Action espera
+    // (lo que diga Retry-After) y reintenta, en vez de fallar con la skin ya subida (22-dic).
+    let veces = 0;
+    const limite = http.createServer((req, res) => {
+      veces++;
+      if (req.url === '/siempre' || veces <= 2) {
+        res.writeHead(429, { 'Retry-After': '3', 'Content-Type': 'application/json' });
+        return res.end('{"message":"Too Many Attempts."}');
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"ok":true}');
+    });
+    await new Promise((r) => limite.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${limite.address().port}`;
+    const esperas = [];
+    const esperar = async (ms) => { esperas.push(ms); };
+    const bien = await pedirConReintentos(`${url}/`, {}, { esperar });
+    assert.strictEqual(bien.status, 200);
+    assert.deepStrictEqual(await bien.json(), { ok: true });
+    assert.deepStrictEqual(esperas, [3000, 3000], 'espera lo que pide Retry-After');
+    esperas.length = 0;
+    const mal = await pedirConReintentos(`${url}/siempre`, {}, { esperar, intentos: 3 });
+    assert.strictEqual(mal.status, 429, 'tras los intentos devuelve el último error');
+    assert.strictEqual(esperas.length, 2);
+    limite.close();
+  }
+  paso('Action: si la web contesta 429 o 503, espera y reintenta');
 
   const zipRaiz = path.join(repo, '_zips', 'raiz.zip');
   zipMinimo(zipRaiz, 'Kneeboard/F-16C_50/01.png', 'x');
