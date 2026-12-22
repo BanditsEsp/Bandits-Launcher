@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.2.2",
+      "titulo": "Las skins que pusiste a mano también se actualizan",
+      "fecha": "22 dic 2026 · v2.2.2",
+      "texto": "Si ya tenías una skin del escuadrón puesta por tu cuenta, ahora también te sale «Actualización» cuando el escuadrón publica una nueva (como la 161th c.16-95). Al actualizar, la nueva sustituye a la vieja; si la tuya era otra versión retocada, se guarda una copia en «versiones anteriores»."
+    },
+    {
       "version": "2.2.1",
       "titulo": "Mods siempre en su última versión",
       "fecha": "18 dic 2026 · v2.2.1",
@@ -11,12 +17,6 @@
       "titulo": "Solo las 20 fotos más nuevas",
       "fecha": "17 dic 2026 · v2.1.3",
       "texto": "El fondo de Inicio ya solo pasa las 20 fotos más recientes de la galería. Cuando alguien sube una nueva, aparece al momento y la más antigua de las 20 deja de salir."
-    },
-    {
-      "version": "2.1.2",
-      "titulo": "Cualificaciones bien encajadas",
-      "fecha": "17 dic 2026 · v2.1.2",
-      "texto": "En Cualificaciones, el botón «Ver el historial en tu perfil» ya cabe dentro de su recuadro y desaparece la barra que salía abajo para mover la página de lado."
     }
   ]
 }

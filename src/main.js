@@ -151,10 +151,10 @@ function estadoParaInterfaz(extra = {}) {
       seleccionado: decidido && e.seleccionado !== false,
       activo: Boolean(e.activo),
       externo: Boolean(e.externo),
-      // «Igual» solo frente a la versión con la que se comparó (las detectadas antes de la 1.9.2 no la guardan).
-      propio: e.propio ? { igual: Boolean(e.propio.igual) && (!e.propio.version || e.propio.version === m.version) } : null,
+      // «Igual»: era la del escuadrón cuando se comparó. Si después se publica otra, alDia lo dice.
+      propio: e.propio ? { igual: Boolean(e.propio.igual) } : null,
       versionLocal: e.version || null,
-      alDia: Boolean(e.propio || e.externo) || e.version === m.version,
+      alDia: gestor.alDia(m.id, m),
       versionPc: versionesPc[m.id] || null,
     };
   });

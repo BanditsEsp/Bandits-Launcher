@@ -446,7 +446,10 @@ class GestorMods {
       const e = (this.estado.mods[mod.id] ||= { seleccionado: false, decidido: false, activo: false, version: null });
       e.destino = mod.destino;
       e.tipo = mod.tipo;
-      // Ya la tiene el piloto: no se descarga, salvo que haya pedido cambiar la suya por la nuestra.
+      // Puesta a mano y el escuadrón ha publicado otra versión: se actualiza como las demás.
+      // Si era la del escuadrón, la vieja se borra; si era otra suya, se guarda una copia.
+      if (e.propio && !e.reemplazar && e.seleccionado && !this.alDia(mod.id, mod)) e.reemplazar = e.propio.igual ? 'borrar' : true;
+      // Ya la tiene el piloto: no se descarga, salvo que haya que cambiar la suya por la nuestra.
       if (e.externo || (e.propio && !e.reemplazar)) continue;
       const enAlmacen = e.version && (await existe(this.carpetaAlmacen(mod.id, e.version)));
       if (!e.seleccionado || (enAlmacen && e.version === mod.version)) continue;
@@ -485,6 +488,17 @@ class GestorMods {
       else if (e.seleccionado && e.version) await this.activar(id, savedGames);
       else await this.desactivar(id);
     }
+  }
+
+  // ¿Tiene el piloto la versión que publica ahora el escuadrón? Las que puso él a mano cuentan
+  // como al día solo frente a la versión con la que se compararon: si el escuadrón publica otra,
+  // le sale «Actualización» igual que a las que descargó el launcher. Las de la carpeta de DCS
+  // (externas) no se pueden tocar y no se actualizan.
+  alDia(id, mod) {
+    const e = this.entrada(id) || {};
+    if (e.externo) return true;
+    if (e.propio) return e.propio.version === mod.version;
+    return e.version === mod.version;
   }
 
   // El piloto tiene otra versión puesta por su cuenta y quiere la del escuadrón: se descarga en la

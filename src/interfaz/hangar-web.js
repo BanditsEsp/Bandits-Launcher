@@ -295,6 +295,9 @@ function lineaVersiones(m) {
       if (viejo) parte('Actualízalo con el instalador', 'nueva');
     }
     parte(`Última: ${textoVersion(m.version)}`);
+  } else if (m.propio && m.seleccionado && !m.alDia) {
+    parte('La tienes por tu cuenta', 'viejo');
+    parte(`Nueva: ${textoVersion(m.version)}`, 'nueva');
   } else if (m.propio && !m.propio.igual) {
     parte('Tienes otra versión', 'viejo');
     parte(`Del escuadrón: ${textoVersion(m.version)}`, 'nueva');
@@ -328,7 +331,8 @@ function decorarTarjeta(m, fila, info) {
   // Tiene otra versión puesta por su cuenta (p. ej. otro AH-6): puede cambiarla por la del
   // escuadrón. La suya se guarda en «versiones anteriores» o se borra (gestor-mods.js): el ajuste
   // «Guardar copia de mis versiones antiguas» decide cuál sale como botón principal.
-  if (m.propio && !m.propio.igual && !progresoPorMod[m.id]) {
+  // Con versión nueva publicada ya sale «Actualizar» en la tarjeta: este botón sobraría.
+  if (m.propio && !m.propio.igual && m.alDia && !progresoPorMod[m.id]) {
     const aviso = el('div', 'hg-otra-version'); // la línea de versiones ya dice cuál es la del escuadrón
     const cambiar = el('button', 'btn-primario', 'Usar la del escuadrón');
     cambiar.disabled = ocupado || estado.dcsAbierto;

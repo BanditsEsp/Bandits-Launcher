@@ -192,6 +192,7 @@ function etiquetaMod(m) {
   if (p && p.fase === 'comprobando') return ['Comprobando…', 'pendiente'];
   if (p && p.fase !== 'listo' && p.fase !== 'detectado') return [p.fase === 'descomprimiendo' ? 'Descomprimiendo…' : 'Descargando…', 'pendiente'];
   if (m.externo) return ['En la carpeta de DCS', 'activo'];
+  if (m.propio && m.seleccionado && !m.alDia) return ['Actualización', 'pendiente'];
   if (m.propio) return m.seleccionado ? [m.propio.igual ? 'Tuya · activa' : 'Tuya · otra versión', 'activo'] : ['Tuya · desactivada', ''];
   if (!m.seleccionado) return m.versionLocal ? ['Desactivada', ''] : ['No instalada', ''];
   if (m.tipo === 'instalador') return m.versionLocal ? (m.alDia ? ['Descargado', 'listo'] : ['Actualización', 'pendiente']) : ['Sin descargar', 'pendiente'];
@@ -293,8 +294,9 @@ function crearTarjeta(m) {
       try { await launcher.abrirInstalador(m.id); } catch (err) { avisar(limpiarError(err)); }
     });
     derecha.appendChild(abrir);
-  } else if (m.seleccionado && m.versionLocal && !m.alDia && !m.externo && !m.propio && !progresoPorMod[m.id]) {
+  } else if (m.seleccionado && (m.versionLocal || m.propio) && !m.alDia && !m.externo && !progresoPorMod[m.id]) {
     // Versión nueva (del escuadrón o del autor del mod): se actualiza con un botón, sin esperar a «Actualizar todo».
+    // También las que el piloto puso a mano: la nueva reemplaza a la suya.
     const actualizar = el('button', 'btn-primario', 'Actualizar');
     actualizar.disabled = ocupado || estado.dcsAbierto;
     actualizar.addEventListener('click', () => accion(() => launcher.seleccionar(m.id, true), `Actualizando ${m.nombre}…`));

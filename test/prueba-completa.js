@@ -463,6 +463,64 @@ function publicar(version, extra = []) {
   paso('otra versión del piloto (AH-6): se cambia por la del escuadrón y la suya se guarda o se borra, según elija');
 
   {
+    // La skin del escuadrón ya la tenía puesta a mano (se tomó por suya) y el escuadrón publica
+    // otra versión: le sale «Actualización» y al actualizar la nueva reemplaza a la vieja.
+    const sg = path.join(raiz, 'SG5', 'DCS');
+    const rel = 'Liveries/FA-18C_hornet/Quebrantahuesos/description.lua';
+    const suya = path.join(sg, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(suya), { recursive: true });
+    fs.writeFileSync(suya, 'v1 del escuadron');
+    zipMinimo(path.join(repo, '_zips', 'qh2.zip'), rel, 'v2 del escuadron, nueva');
+    const v1 = { id: 'qh', nombre: 'Quebrantahuesos', tipo: 'livery', destino: '.', version: '1', url: `${base}/releases/qh1.zip`, sha256: null, muestra: { ruta: rel, tamano: 16 } };
+    const v2 = { ...v1, version: '2', url: `${base}/releases/qh2.zip`, muestra: { ruta: rel, tamano: 23 } };
+    const lista = (m) => async () => ({ version: m.version, archivos: [[rel, m.muestra.tamano, 'a'.repeat(20)]] });
+    const gq = new GestorMods({ dirDatos: path.join(raiz, 'datos-qh') });
+    await gq.cargar();
+    await gq.sincronizar([v1], { savedGames: sg, obtenerLista: lista(v1) });
+    assert.deepStrictEqual(gq.entrada('qh').propio, { piezas: ['Liveries/FA-18C_hornet/Quebrantahuesos'], igual: true, version: '1' });
+    assert.strictEqual(gq.alDia('qh', v1), true, 'con la misma versión, al día');
+
+    assert.strictEqual(gq.alDia('qh', v2), false, 'versión nueva del escuadrón: «Actualización»');
+    const r = await gq.sincronizar([v2], { savedGames: sg, obtenerLista: lista(v2) });
+    await gq.aplicarSeleccion(sg);
+    assert.deepStrictEqual(r.errores, []);
+    assert.deepStrictEqual(r.apartados, [{ nombre: 'Quebrantahuesos', donde: null, borrada: true }], 'era la del escuadrón: la vieja se borra');
+    assert.strictEqual(fs.readFileSync(suya, 'utf8'), 'v2 del escuadron, nueva', 'en DCS, la nueva');
+    assert.ok(!existe(path.join(sg, 'Bandits Launcher - versiones anteriores')));
+    assert.ok(!gq.entrada('qh').propio && gq.entrada('qh').version === '2' && gq.alDia('qh', v2), 'ya la lleva el launcher y está al día');
+
+    // Si la suya era otra versión distinta (no la del escuadrón), se guarda copia antes de reemplazarla.
+    const sg6 = path.join(raiz, 'SG6', 'DCS');
+    const suya6 = path.join(sg6, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(suya6), { recursive: true });
+    fs.writeFileSync(suya6, 'la mía, retocada a mano');
+    const gr = new GestorMods({ dirDatos: path.join(raiz, 'datos-qh6') });
+    await gr.cargar();
+    await gr.sincronizar([v1], { savedGames: sg6, obtenerLista: lista(v1) });
+    assert.strictEqual(gr.entrada('qh').propio.igual, false);
+    const r6 = await gr.sincronizar([v2], { savedGames: sg6, obtenerLista: lista(v2) });
+    await gr.aplicarSeleccion(sg6);
+    const copia = path.join(sg6, 'Bandits Launcher - versiones anteriores', 'Liveries', 'FA-18C_hornet', 'Quebrantahuesos');
+    assert.deepStrictEqual(r6.apartados, [{ nombre: 'Quebrantahuesos', donde: copia, borrada: false }]);
+    assert.strictEqual(fs.readFileSync(path.join(copia, 'description.lua'), 'utf8'), 'la mía, retocada a mano');
+    assert.strictEqual(fs.readFileSync(suya6, 'utf8'), 'v2 del escuadron, nueva');
+
+    // Desactivada por el piloto: no se toca.
+    const sg7 = path.join(raiz, 'SG7', 'DCS');
+    fs.mkdirSync(path.dirname(path.join(sg7, ...rel.split('/'))), { recursive: true });
+    fs.writeFileSync(path.join(sg7, ...rel.split('/')), 'v1 del escuadron');
+    const gs = new GestorMods({ dirDatos: path.join(raiz, 'datos-qh7') });
+    await gs.cargar();
+    await gs.sincronizar([v1], { savedGames: sg7, obtenerLista: lista(v1) });
+    await gs.seleccionar('qh', false);
+    await gs.moverPropio('qh', sg7);
+    const r7 = await gs.sincronizar([v2], { savedGames: sg7, obtenerLista: lista(v2) });
+    assert.deepStrictEqual(r7.apartados, []);
+    assert.ok(gs.entrada('qh').propio && !gs.entrada('qh').version, 'desactivada: sigue la suya, sin descargar');
+  }
+  paso('skin del escuadrón puesta a mano: con versión nueva sale «Actualización» y la nueva reemplaza a la vieja');
+
+  {
     // En la carpeta de DCS (CoreMods, Bazar, Mods): se reconocen pero el launcher no las toca.
     const dcs = path.join(raiz, 'DCS World');
     const sg = path.join(raiz, 'SG3', 'DCS');
