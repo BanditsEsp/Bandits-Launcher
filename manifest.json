@@ -341,6 +341,26 @@
       }
     },
     {
+      "id": "vf-182-f-14b",
+      "nombre": "VF-182 F-14B",
+      "tipo": "livery",
+      "avion": "F-14 Tomcat",
+      "avionCarpeta": "F-14B",
+      "destino": ".",
+      "version": "2026.12.22.1543",
+      "actualizado": "2026-12-22T15:43:57Z",
+      "origen": "VF-182.F-14B.zip",
+      "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/vf-182-f-14b.zip",
+      "sha256": "957f0597931d042a97d4618ff874efb42770a528d74d93f67e26407b8cb6c7f2",
+      "tamano": 48983798,
+      "descripcion": "",
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Liveries/F-14B/VF-182 F-14B/HB_F14_EXT_01.dds",
+        "tamano": 22369776
+      }
+    },
+    {
       "id": "vf-182-f-14bu",
       "nombre": "VF-182 F-14B(U)",
       "tipo": "livery",
