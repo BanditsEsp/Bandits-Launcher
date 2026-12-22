@@ -17,7 +17,7 @@
   "vfa-88-angry-badgers-low-vis": "[\"archivo\",\"VFA-88.Angry.Badgers.Low.Vis.rar\",null,null,null,null,false,null,null,null]",
   "f-16v-pobit": "[\"github\",null,null,null,\"Jonitane/F16V-PoBit-Downloads\",\"POBIT_F16V-*.zip\",true,\"F16V-PoBit/F16V-PoBit.exe\",null,null]",
   "srs": "[\"github\",null,null,null,\"ciribob/DCS-SimpleRadioStandalone\",\"SRS-AutoUpdater.exe\",true,\"SRS-AutoUpdater.exe\",null,null]",
-  "tacview": "[\"drive\",null,null,\"https://drive.google.com/file/d/1k0Yf_08NMF1-LsLgoDyT-67zM8VCH32u/view\",null,null,true,\"TacviewSetup.exe\",null,null]",
+  "tacview": "[\"url\",null,\"1318216368-1793647585000\",\"https://drive.google.com/file/d/1k0Yf_08NMF1-LsLgoDyT-67zM8VCH32u/view\",null,null,true,\"TacviewSetup.exe\",null,null]",
   "mod-bandits": "[\"archivo\",\"TF51_Bandits_Modpack.zip\",null,null,null,null,false,null,null,null]",
   "bheltra-vii-453": "[\"archivo\",\"BHELTRA.VII.453.zip\",null,null,null,null,false,null,\"CH-47F\",null]",
   "cobras-low-vis": "[\"archivo\",\"VF-182.CAG.F-14B.U.zip\",null,null,null,null,false,null,null,null]",

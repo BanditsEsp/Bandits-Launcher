@@ -470,7 +470,7 @@
       "sha256": "ee8518653651cfb33ad6b41bccc336d832859e00d459ab755ad45eadfb9885d4",
       "tamano": 1315423675,
       "descripcion": "Para revisar tus vuelos después de cada misión.",
-      "obligatorio": true,
+      "obligatorio": false,
       "ejecutable": "TacviewSetup.exe"
     }
   ]
