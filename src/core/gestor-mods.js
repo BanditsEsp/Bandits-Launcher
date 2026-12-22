@@ -285,14 +285,21 @@ class GestorMods {
       if (!real) return null;
       reales.push([pieza, real]);
     }
-    let igual = archivos.length > 0;
-    for (const [rel, tam] of archivos) {
+    // «Nuestra»: están todos los archivos del escuadrón y con el mismo tamaño, así que es una
+    // versión del escuadrón (quizá vieja). «Igual»: además, cada archivo tiene la misma huella
+    // (sha256) que en la lista. Solo el tamaño no basta: las .dds de la misma resolución pesan
+    // siempre lo mismo aunque cambie el dibujo (la 161th c.16-95 del 22-dic).
+    let nuestra = archivos.length > 0;
+    let igual = nuestra;
+    for (const [rel, tam, huella] of archivos) {
       const completo = mod.destino === '.' ? rel : `${mod.destino}/${rel}`;
       const par = reales.find(([pieza]) => completo === pieza || completo.startsWith(`${pieza}/`));
-      const st = par && (await fsp.stat(path.join(base, par[1] + completo.slice(par[0].length))).catch(() => null));
-      if (!st?.isFile() || st.size !== tam) { igual = false; break; }
+      const abs = par && path.join(base, par[1] + completo.slice(par[0].length));
+      const st = abs && (await fsp.stat(abs).catch(() => null));
+      if (!st?.isFile() || st.size !== tam) { nuestra = igual = false; break; }
+      if (igual && (!huella || !(await hashArchivo(abs)).startsWith(huella))) igual = false;
     }
-    return { piezas: reales.map(([, real]) => real), igual };
+    return { piezas: reales.map(([, real]) => real), igual, nuestra };
   }
 
   // ¿Sigue en el PC lo que se encontró (activado o en la carpeta de desactivados)?
@@ -313,6 +320,12 @@ class GestorMods {
   async detectar(mods, { savedGames, sitiosDcs = [], obtenerLista, onProgreso = () => {} } = {}) {
     const encontrados = [];
     const indices = new Map();
+    // Las que la 2.2.3 dio por iguales solo por el tamaño (sin «nuestra») se olvidan para volver a
+    // compararlas, ahora también por huella. Solo las activas: las desactivadas no están en su sitio.
+    for (const mod of mods) {
+      const x = this.estado.mods[mod.id];
+      if (x?.propio?.igual && x.propio.nuestra === undefined && x.seleccionado) delete x.propio;
+    }
     // Cada carpeta es de una sola skin o mod (si dos entradas apuntan a la misma, se queda la primera).
     const usadas = new Set(Object.values(this.estado.mods).flatMap((x) => (x.propio ? x.propio.piezas.map((p) => path.join(savedGames || '', p)) : Array.isArray(x.externo) ? x.externo : [])));
     const indiceDe = async (base) => {
@@ -447,10 +460,10 @@ class GestorMods {
       e.destino = mod.destino;
       e.tipo = mod.tipo;
       // Puesta a mano y no es la que publica ahora el escuadrón: se actualiza como las demás.
-      // Si era una nuestra, la vieja se borra; si era otra suya, se guarda copia (salvo que en
-      // Ajustes haya quitado «Guardar copia de mis versiones antiguas»).
+      // Si era una versión nuestra (vieja), se borra; si era otra suya, se guarda copia (salvo
+      // que en Ajustes haya quitado «Guardar copia de mis versiones antiguas»).
       if (e.propio && !e.reemplazar && e.seleccionado && !this.alDia(mod.id, mod)) {
-        e.reemplazar = e.propio.igual || guardarCopias === false ? 'borrar' : true;
+        e.reemplazar = e.propio.igual || e.propio.nuestra || guardarCopias === false ? 'borrar' : true;
       }
       // Ya la tiene el piloto: no se descarga, salvo que haya que cambiar la suya por la nuestra.
       if (e.externo || (e.propio && !e.reemplazar)) continue;
@@ -494,7 +507,7 @@ class GestorMods {
   }
 
   // ¿Tiene el piloto la versión que publica ahora el escuadrón? Las que puso él a mano solo
-  // cuentan como al día si son iguales (mismos archivos y tamaños) a la publicada cuando se
+  // cuentan como al día si son iguales (mismos archivos, tamaños y huellas) a la publicada cuando se
   // compararon y el escuadrón no ha publicado otra después. Una vieja o distinta no lo está y le
   // sale «Actualización» igual que a las que descargó el launcher. Las de la carpeta de DCS
   // (externas) no se pueden tocar y no se actualizan.

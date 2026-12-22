@@ -297,7 +297,7 @@ function lineaVersiones(m) {
     parte(`Última: ${textoVersion(m.version)}`);
   } else if (m.propio && m.seleccionado && !m.alDia) {
     // Puesta a mano y vieja o distinta: «Actualizar» la cambia por la del escuadrón.
-    parte(m.propio.igual ? 'La tienes por tu cuenta' : 'Tienes otra versión', 'viejo');
+    parte(m.propio.igual ? 'La tienes por tu cuenta' : m.propio.nuestra ? 'Tienes una versión anterior' : 'Tienes otra versión', 'viejo');
     parte(`Nueva: ${textoVersion(m.version)}`, 'nueva');
   } else if (m.propio && !m.propio.igual) {
     parte('Tienes otra versión', 'viejo');

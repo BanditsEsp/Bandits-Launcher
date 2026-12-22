@@ -4,6 +4,9 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { execFileSync } = require('child_process');
+const { createHash } = require('crypto');
+// La huella de cada archivo en las listas del catálogo: los 20 primeros caracteres de su sha256.
+const huella = (contenido) => createHash('sha256').update(contenido).digest('hex').slice(0, 20);
 const archiver = require('archiver');
 const { GestorMods, hashArchivo } = require('../src/core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = require('../src/core/repositorio');
@@ -396,7 +399,7 @@ function publicar(version, extra = []) {
     const sap = { ...viper, id: 'sap', nombre: 'SAMSitesAssetPack', tipo: 'mod', muestra: { ruta: 'Mods/tech/2SAP/entry.lua', tamano: 47 } };
     const civil = { ...viper, id: 'civil', nombre: 'Civil Aircraft Mod', tipo: 'mod', muestra: { ruta: 'Mods/tech/Civil Aircraft Mod/entry.lua', tamano: 10 } };
     const listas = {
-      viper: { version: '1', archivos: [['Liveries/F-16C_50/Viper Bandits/description.lua', 23, 'a'.repeat(20)], ['Liveries/F-16C_50/Viper Bandits/fuselaje.dds', 200000, 'a'.repeat(20)]] },
+      viper: { version: '1', archivos: [['Liveries/F-16C_50/Viper Bandits/description.lua', 23, huella('name = "Viper Bandits"\n')], ['Liveries/F-16C_50/Viper Bandits/fuselaje.dds', 200000, huella(Buffer.alloc(200000, 3))]] },
       vfa: lista('vfa', ['Liveries/FA-18C_hornet/VFA-88 Angry Badgers CAG/casco.dds']),
       sap: lista('sap', ['Mods/tech/2SAP/entry.lua']),
       civil: lista('civil', ['Mods/tech/Civil Aircraft Mod/entry.lua']),
@@ -409,8 +412,8 @@ function publicar(version, extra = []) {
     // La igual no se descarga; las distintas (vfa, sap) se actualizan. Aquí la URL no responde:
     // fallan las dos y cada una se queda con la suya.
     assert.strictEqual(r.errores.length, 2, 'solo intenta descargar las que no son iguales a la publicada');
-    assert.deepStrictEqual(gd.entrada('viper').propio, { piezas: ['Liveries/F-16C_50/Viper Bandits'], igual: true, version: '1' });
-    assert.deepStrictEqual(gd.entrada('vfa').propio, { piezas: ['Liveries/FA-18C_hornet/VFA 88 Angry-Badgers CAG'], igual: false, version: '1' }, 'otra versión y otro nombre');
+    assert.deepStrictEqual(gd.entrada('viper').propio, { piezas: ['Liveries/F-16C_50/Viper Bandits'], igual: true, nuestra: true, version: '1' });
+    assert.deepStrictEqual(gd.entrada('vfa').propio, { piezas: ['Liveries/FA-18C_hornet/VFA 88 Angry-Badgers CAG'], igual: false, nuestra: false, version: '1' }, 'otra versión y otro nombre');
     assert.deepStrictEqual(gd.entrada('sap').propio.piezas, ['Mods/tech/SAM Sites Asset Pack'], 'por el id de su entry.lua');
     assert.strictEqual(gd.entrada('civil').propio, undefined, 'la que no tiene sigue pendiente');
     assert.ok(!existe(path.join(raiz, 'datos-det', 'almacen', 'viper')), 'no copia nada al almacén');
@@ -458,7 +461,7 @@ function publicar(version, extra = []) {
     // Si la descarga falla, se queda con la suya (se vuelve a intentar en la próxima).
     const fallo = await ga.sincronizar([{ ...ah6, url: `${base}/releases/no-existe.zip` }], { savedGames: sg, obtenerLista });
     assert.strictEqual(fallo.errores.length, 1);
-    assert.deepStrictEqual(ga.entrada('ah6').propio, { piezas: ['Mods/aircraft/AH-6'], igual: false, version: '0.3' }, 'la reconoce como otra versión');
+    assert.deepStrictEqual(ga.entrada('ah6').propio, { piezas: ['Mods/aircraft/AH-6'], igual: false, nuestra: false, version: '0.3' }, 'la reconoce como otra versión');
     assert.ok(!ga.entrada('ah6').reemplazar && existe(suyo), 'con error, sigue la suya');
     assert.strictEqual(ga.alDia('ah6', ah6), false, 'otra versión: le sale «Actualización»');
 
@@ -498,11 +501,12 @@ function publicar(version, extra = []) {
     zipMinimo(path.join(repo, '_zips', 'qh2.zip'), rel, 'v2 del escuadron, nueva');
     const v1 = { id: 'qh', nombre: 'Quebrantahuesos', tipo: 'livery', destino: '.', version: '1', url: `${base}/releases/qh1.zip`, sha256: null, muestra: { ruta: rel, tamano: 16 } };
     const v2 = { ...v1, version: '2', url: `${base}/releases/qh2.zip`, muestra: { ruta: rel, tamano: 23 } };
-    const lista = (m) => async () => ({ version: m.version, archivos: [[rel, m.muestra.tamano, 'a'.repeat(20)]] });
+    const contenidos = { 1: 'v1 del escuadron', 2: 'v2 del escuadron, nueva' };
+    const lista = (m) => async () => ({ version: m.version, archivos: [[rel, m.muestra.tamano, huella(contenidos[m.version])]] });
     const gq = new GestorMods({ dirDatos: path.join(raiz, 'datos-qh') });
     await gq.cargar();
     await gq.sincronizar([v1], { savedGames: sg, obtenerLista: lista(v1) });
-    assert.deepStrictEqual(gq.entrada('qh').propio, { piezas: ['Liveries/FA-18C_hornet/Quebrantahuesos'], igual: true, version: '1' });
+    assert.deepStrictEqual(gq.entrada('qh').propio, { piezas: ['Liveries/FA-18C_hornet/Quebrantahuesos'], igual: true, nuestra: true, version: '1' });
     assert.strictEqual(gq.alDia('qh', v1), true, 'con la misma versión, al día');
 
     assert.strictEqual(gq.alDia('qh', v2), false, 'versión nueva del escuadrón: «Actualización»');
@@ -559,6 +563,43 @@ function publicar(version, extra = []) {
     assert.deepStrictEqual(r8.apartados, [{ nombre: 'Quebrantahuesos', donde: null, borrada: true }], 'sin copia: la vieja se borra');
     assert.strictEqual(fs.readFileSync(suya8, 'utf8'), 'v2 del escuadron, nueva', 'en DCS, la nueva');
     assert.ok(gv.alDia('qh', v2), 'y ya está al día');
+
+    // Caso real (22-dic, 2.2.3): la vieja pesa EXACTAMENTE lo mismo que la nueva (las .dds de la
+    // misma resolución siempre pesan igual; solo cambió el dibujo de una). Con solo los tamaños
+    // se tomaba por igual y por al día. Ahora se comparan las huellas: no es igual, sale
+    // «Actualización» y, como es una versión nuestra (mismos archivos y tamaños), la vieja se borra.
+    const sg9 = path.join(raiz, 'SG9', 'DCS');
+    const suya9 = path.join(sg9, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(suya9), { recursive: true });
+    fs.writeFileSync(suya9, 'v0 del escuadron, vieja'); // mismo tamaño que la v2, otro contenido
+    const gh = new GestorMods({ dirDatos: path.join(raiz, 'datos-qh9') });
+    await gh.cargar();
+    await gh.detectar([v2], { savedGames: sg9, obtenerLista: lista(v2) });
+    assert.strictEqual(gh.entrada('qh').propio.igual, false, 'mismo tamaño pero otro contenido: no es igual');
+    assert.strictEqual(gh.alDia('qh', v2), false, '«Actualización»');
+    const r9 = await gh.sincronizar([v2], { savedGames: sg9, obtenerLista: lista(v2) });
+    await gh.aplicarSeleccion(sg9);
+    assert.deepStrictEqual(r9.apartados, [{ nombre: 'Quebrantahuesos', donde: null, borrada: true }], 'versión vieja nuestra: se borra');
+    assert.strictEqual(fs.readFileSync(suya9, 'utf8'), 'v2 del escuadron, nueva');
+    assert.ok(!existe(path.join(sg9, 'Bandits Launcher - versiones anteriores')), 'sin copia');
+
+    // Y las que la 2.2.3 ya dio por iguales solo por el tamaño se vuelven a comprobar una vez.
+    const sg10 = path.join(raiz, 'SG10', 'DCS');
+    const suya10 = path.join(sg10, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(suya10), { recursive: true });
+    fs.writeFileSync(suya10, 'v0 del escuadron');
+    const datos10 = path.join(raiz, 'datos-qh10');
+    fs.mkdirSync(datos10, { recursive: true });
+    fs.writeFileSync(path.join(datos10, 'estado.json'), JSON.stringify({ mods: { qh: {
+      seleccionado: true, decidido: true, activo: false, version: null, destino: '.', tipo: 'livery',
+      propio: { piezas: ['Liveries/FA-18C_hornet/Quebrantahuesos'], igual: true, version: '1' },
+    } } }));
+    const gk = new GestorMods({ dirDatos: datos10 });
+    await gk.cargar();
+    assert.strictEqual(gk.alDia('qh', v1), true, 'así quedó con la 2.2.3');
+    await gk.detectar([v1], { savedGames: sg10, obtenerLista: lista(v1) });
+    assert.strictEqual(gk.entrada('qh').propio.igual, false, 'comprobada otra vez, ahora por huella');
+    assert.strictEqual(gk.alDia('qh', v1), false, 'ahora sí: «Actualización»');
   }
   paso('skin del escuadrón puesta a mano: con versión nueva sale «Actualización» y la nueva reemplaza a la vieja');
 

@@ -152,7 +152,7 @@ function estadoParaInterfaz(extra = {}) {
       activo: Boolean(e.activo),
       externo: Boolean(e.externo),
       // «Igual»: era la del escuadrón cuando se comparó. Si después se publica otra, alDia lo dice.
-      propio: e.propio ? { igual: Boolean(e.propio.igual) } : null,
+      propio: e.propio ? { igual: Boolean(e.propio.igual), nuestra: Boolean(e.propio.nuestra) } : null,
       versionLocal: e.version || null,
       alDia: gestor.alDia(m.id, m),
       versionPc: versionesPc[m.id] || null,

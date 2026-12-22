@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.2.4",
+      "titulo": "Detecta las skins viejas aunque pesen lo mismo",
+      "fecha": "22 dic 2026 · v2.2.4",
+      "texto": "Al comparar una skin que pusiste a mano con la del escuadrón, el launcher ahora mira también el contenido de cada archivo, no solo su tamaño (las texturas pesan lo mismo aunque cambie el dibujo). Si tienes una versión anterior, como la 161th c.16-95, te sale «Actualización» en Inicio y en su ficha, y al actualizar la vieja se sustituye por la nueva."
+    },
+    {
       "version": "2.2.3",
       "titulo": "Aviso de skins por actualizar en Inicio",
       "fecha": "22 dic 2026 · v2.2.3",
@@ -11,12 +17,6 @@
       "titulo": "Las skins que pusiste a mano también se actualizan",
       "fecha": "22 dic 2026 · v2.2.2",
       "texto": "Si ya tenías una skin del escuadrón puesta por tu cuenta, ahora también te sale «Actualización» cuando el escuadrón publica una nueva (como la 161th c.16-95). Al actualizar, la nueva sustituye a la vieja; si la tuya era otra versión retocada, se guarda una copia en «versiones anteriores»."
-    },
-    {
-      "version": "2.2.1",
-      "titulo": "Mods siempre en su última versión",
-      "fecha": "18 dic 2026 · v2.2.1",
-      "texto": "Los mods de fuera (como el AH-6) van siempre en la última versión de su autor: en cuanto saca una nueva, os sale a todos. Cada mod con versión nueva tiene ahora su propio botón «Actualizar» en Mods, sin esperar a «Actualizar todo»."
     }
   ]
 }
