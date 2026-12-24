@@ -26,9 +26,9 @@ function registrarHangar({ cuenta, mods }) {
 
   // «Entrar a la voz». El bot mueve a quien ya está en un canal; a quien no, se le abre ese canal en Discord.
   ipcMain.handle('hangar-entrar-voz', conError(async (_e, servidor, canal) => {
-    const { resultado } = await cuenta.entrarVoz(String(canal));
+    const { resultado, invitacion } = await cuenta.entrarVoz(String(canal));
     if (resultado === 'abrir') {
-      const url = enlaceCanal(servidor, canal, Boolean(app.getApplicationNameForProtocol('discord://')));
+      const url = enlaceCanal(servidor, canal, invitacion, Boolean(app.getApplicationNameForProtocol('discord://')));
       if (!url) return { resultado: 'sin-canal' };
       await shell.openExternal(url);
     }

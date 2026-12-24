@@ -969,15 +969,21 @@ function publicar(version, extra = []) {
     assert.deepStrictEqual(await otraVez.entrarVoz('111111111111111111'), { version: 1, resultado: 'movido' });
     assert.strictEqual(canalPedido, '111111111111111111');
     await assert.rejects(new Cuenta({ web: urlWeb, dirDatos: dirCuenta, cifrado, abrirNavegador: () => {} }).entrarVoz('1'), (e) => e.codigo === 'sin-sesion');
-    assert.strictEqual(enlaceCanal('222222222222222222', '111111111111111111', true), 'discord://-/channels/222222222222222222/111111111111111111');
-    assert.strictEqual(enlaceCanal('222222222222222222', '111111111111111111', false), 'https://discord.com/channels/222222222222222222/111111111111111111');
-    assert.strictEqual(enlaceCanal('222222222222222222', '1/../../x', true), null, 'solo identificadores de Discord');
+    assert.strictEqual(enlaceCanal('222222222222222222', '111111111111111111', 'aBc-123', true), 'discord://-/invite/aBc-123', 'con invitación se entra en el canal');
+    assert.strictEqual(enlaceCanal('222222222222222222', '111111111111111111', 'aBc-123', false), 'https://discord.gg/aBc-123');
+    assert.strictEqual(enlaceCanal('222222222222222222', '111111111111111111', '../x', true), 'discord://-/channels/222222222222222222/111111111111111111', 'solo códigos de invitación');
+    assert.strictEqual(enlaceCanal('222222222222222222', '111111111111111111', null, true), 'discord://-/channels/222222222222222222/111111111111111111');
+    assert.strictEqual(enlaceCanal('222222222222222222', '111111111111111111', undefined, false), 'https://discord.com/channels/222222222222222222/111111111111111111');
+    assert.strictEqual(enlaceCanal('222222222222222222', '1/../../x', null, true), null, 'solo identificadores de Discord');
     assert.deepStrictEqual(imagenesSala(null), []);
     assert.deepStrictEqual(imagenesSala({
       pilotos: [{ avatar: 'a', icono: 'i' }, { avatar: 'a', icono: null }],
       categorias: [{ actividades: [{ grupos: [{ pilotos: [{ avatar: 'b' }] }] }, { grupos: [] }] }],
       voz: { canales: [{ gente: [{ avatar: 'c' }] }] },
     }), ['a', 'i', 'b', 'c']);
+    // La barra lateral no puede volver a tener alto fijo: en los portátiles, Ajustes se quedaba fuera de la pantalla.
+    const cssBarra = fs.readFileSync(path.join(__dirname, '../src/interfaz/estilos.css'), 'utf8');
+    assert.match(cssBarra, /\.rail-btn \{[^}]*flex: 0 1 62px; min-height: 0;/, 'los botones de la barra encogen');
     paso('servidor: entrar a la voz con la sesión, enlace de Discord e imágenes de la sala');
 
     // Hangar: de la web y solo con sesión; sin sesión, bloqueado y SIN sincronizar.

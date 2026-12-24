@@ -8,6 +8,7 @@
 
 const CADA_MS = 15 * 1000;
 const ICONO_VOZ = '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg>';
+const ICONO_VOZ_CANDADO = '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15 15a4 4 0 0 1 0 4"/><rect x="14.5" y="6" width="7" height="5.5" rx="1" fill="currentColor"/><path d="M16 6V4.7a2 2 0 0 1 4 0V6"/></svg>';
 
 let servidorActual = null;
 let cargandoServidor = false;
@@ -52,13 +53,16 @@ function vaciarSala(contenido) {
 
 function montarSala() {
   const p = {};
-  for (const [nombre, clase] of [['aviso', 'sv-aviso'], ['tira', 'sv-tira'], ['mapa', 'sv-mapa'], ['voz', 'sv-panel sv-voz'],
-    ['vuelan', 'sv-panel sv-vuelan'], ['actividades', 'sv-panel sv-actividades'], ['conexion', 'sv-panel']]) p[nombre] = el('section', clase);
+  for (const [nombre, clase] of [['aviso', 'sv-aviso'], ['tira', 'sv-tira'], ['conexion', 'sv-conexion'], ['mapa', 'sv-mapa'], ['voz', 'sv-panel sv-voz'],
+    ['vuelan', 'sv-panel sv-vuelan'], ['actividades', 'sv-panel sv-actividades']]) p[nombre] = el('section', clase);
   const lado = el('div', 'sv-lado');
   lado.append(p.voz, p.vuelan);
   const arriba = el('div', 'sv-arriba');
-  arriba.append(p.mapa, lado);
-  $('sv-contenido').replaceChildren(p.aviso, p.tira, arriba, p.actividades, p.conexion);
+  // Las actividades, debajo del mapa: así la columna de la gente puede crecer sin empujarlas fuera de la pantalla.
+  const principal = el('div', 'sv-principal');
+  principal.append(p.mapa, p.actividades);
+  arriba.append(principal, lado);
+  $('sv-contenido').replaceChildren(p.aviso, p.tira, p.conexion, arriba);
   $('vista-servidor').classList.add('con-sala');
   partesSala = p;
   firmasSala = {};
@@ -112,7 +116,7 @@ function tiraSala({ s, sala, reinicio }) {
   if (s.estado?.enLinea) {
     dato('Hora en misión', sala.reloj);
     for (const m of sala.meteo || []) {
-      if (m.etiqueta === 'Viento') dato('Viento', [m.valor, m.detalle].filter(Boolean).join(' '));
+      if (m.etiqueta === 'Viento') dato('Viento', [m.valor.replace(/^\D+/, ''), m.detalle?.split(' · ').pop()].filter(Boolean).join(' '), [m.valor, m.detalle].filter(Boolean).join(' '));
       if (m.etiqueta === 'QNH') dato('QNH', m.valor, m.detalle);
       if (m.etiqueta === 'Visibilidad') dato('Visibilidad', m.valor);
     }
@@ -170,42 +174,36 @@ function cabeceraVoz(titulo, texto) {
   return cab;
 }
 
+function filaCanal(canal, caja, texto) {
+  const icono = el('i');
+  icono.innerHTML = canal.privado ? ICONO_VOZ_CANDADO : ICONO_VOZ;
+  caja.append(icono, el('span', null, canal.nombreDiscord || canal.nombre), el('em', null, texto));
+  return caja;
+}
+
 function vozSala({ voz }) {
   if (!voz) return cabeceraVoz('Voz de Discord', 'Ahora no se puede ver quién hay.');
   const invitado = canalInvitado(voz);
   if (!invitado) return cabeceraVoz('Voz de Discord', 'Tu cuenta no tiene canales de voz disponibles.');
-  const conGente = voz.canales.filter((c) => c.gente.length);
-  const vacios = voz.canales.filter((c) => !c.gente.length);
-  const total = conGente.reduce((n, c) => n + c.gente.length, 0);
-
-  const partes = [conGente.length
+  const total = voz.canales.reduce((n, c) => n + c.gente.length, 0);
+  const partes = [total
     ? cabeceraVoz(total === 1 ? 'Hay 1 en voz' : `Hay ${total} en voz`, voz.miCanal ? 'Ya estás dentro.' : 'Entra y vuela con ellos.')
     : cabeceraVoz('No hay nadie en voz', 'Entra tú: los demás te verán aquí y se animarán.')];
 
-  for (const c of conGente) {
-    const caja = el('div', 'sv-canal');
-    const cab = el('div', 'sv-canal-cab');
-    cab.append(el('strong', null, c.nombre));
-    if (c.id === voz.miCanal) cab.append(el('span', 'sv-aqui', 'Estás aquí'));
-    else cab.append(botonVoz(voz, c, 'Entrar', c === invitado ? 'sv-entrar' : 'sv-entrar suave'));
-    const lista = el('ul');
+  // Los canales, con el mismo nombre y el mismo candado que en Discord; debajo de cada uno, su gente.
+  const lista = el('ul', 'sv-canales');
+  for (const c of voz.canales) {
+    const li = el('li', c.gente.length ? 'con-gente' : null);
+    li.append(c.id === voz.miCanal ? filaCanal(c, el('div', 'sv-canal aqui'), 'Estás aquí') : filaCanal(c, botonVoz(voz, c, '', c === invitado ? 'sv-canal invitado' : 'sv-canal'), 'Entrar'));
     for (const p of c.gente) {
-      const li = el('li');
-      li.append(imagen('sv-cara', p.avatar), el('b', null, p.nombre));
-      if (p.volando) li.append(el('span', null, 'En el servidor'));
-      lista.append(li);
+      const persona = el('div', 'sv-persona');
+      persona.append(imagen('sv-cara', p.avatar), el('b', null, p.nombre));
+      if (p.volando) persona.append(el('span', null, 'En el servidor'));
+      li.append(persona);
     }
-    caja.append(cab, lista);
-    partes.push(caja);
+    lista.append(li);
   }
-  if (!conGente.length) partes.push(botonVoz(voz, invitado, `Entrar en ${invitado.nombre}`, 'sv-entrar ancho'));
-  const otros = vacios.filter((c) => conGente.length || c !== invitado);
-  if (otros.length) {
-    const caja = el('div', 'sv-vacios');
-    caja.append(el('span', null, 'Vacíos:'));
-    for (const c of otros) caja.append(c.id === voz.miCanal ? el('span', null, c.nombre) : botonVoz(voz, c, c.nombre, ''));
-    partes.push(caja);
-  }
+  partes.push(lista);
   return partes;
 }
 
@@ -226,10 +224,20 @@ async function entrarVoz(voz, canal) {
   if (r.error) return avisar(r.error);
   if (r.resultado === 'movido') avisar(`Ya estás en ${canal.nombre}`, 'info');
   else if (r.resultado === 'dentro') avisar(`Ya estabas en ${canal.nombre}`, 'info');
-  else if (r.resultado === 'abrir') avisar(`Discord se abre en ${canal.nombre}: pulsa el canal para entrar`, 'info');
+  else if (r.resultado === 'abrir') avisar(`Discord se abre: acepta la invitación a ${canal.nombre} y estás dentro`, 'info');
   else avisar('Ese canal ya no está disponible.');
-  setTimeout(cargarServidor, 1500);
-  return null;
+  // Al abrir Discord falta el clic del piloto: se mira varias veces para que se vea dentro en cuanto entre.
+  for (const ms of r.resultado === 'abrir' ? [4000, 8000, 13000] : [1500]) setTimeout(() => { if (salaALaVista()) cargarServidor(); }, ms);
+  return r.resultado;
+}
+
+// Hasta 30 s a que el piloto acepte en Discord: si DCS arrancase ya, le taparía la invitación.
+async function esperarVoz() {
+  for (let i = 0; i < 10; i++) {
+    await new Promise((sigue) => setTimeout(sigue, 3000));
+    const r = await hangarWeb.servidor();
+    if (r.servidor?.sala?.voz?.enVoz) return;
+  }
 }
 
 // ── Quién vuela y qué se puede volar ────────────────────────────────────────
@@ -296,52 +304,34 @@ function actividadesSala({ abierto, categorias, apoyo }) {
 
 // ── Datos de conexión ───────────────────────────────────────────────────────
 
-function campoCopiable(etiqueta, valor, secreto = false) {
-  const f = el('div', 'sv-campo');
-  f.append(el('span', 'sv-campo-etiqueta', etiqueta));
-  const fila = el('div', 'sv-campo-fila');
-  f.append(fila);
-  if (!valor) {
-    fila.append(el('span', 'sv-campo-valor vacio', secreto ? 'Sin contraseña' : 'Pendiente: pregunta al mando'));
-    return f;
-  }
-  const puntos = '•'.repeat(Math.min(12, valor.length));
-  const v = el('span', 'sv-campo-valor', secreto ? puntos : valor);
-  fila.append(v);
-  if (secreto) {
-    const ver = el('button', 'btn-icono');
-    ver.innerHTML = ICONO_OJO;
-    ver.title = 'Mostrar';
-    ver.addEventListener('click', () => {
-      const mostrar = v.textContent !== valor;
-      v.textContent = mostrar ? valor : puntos;
-      ver.title = mostrar ? 'Ocultar' : 'Mostrar';
-      ver.classList.toggle('activo', mostrar);
-    });
-    fila.append(ver);
-  }
-  const copiar = el('button', 'btn-icono');
-  copiar.innerHTML = ICONO_COPIAR;
-  copiar.title = 'Copiar';
-  copiar.addEventListener('click', async () => {
+// Un dato para entrar: se ve entero y se copia pulsándolo.
+function datoCopiable(etiqueta, valor) {
+  const b = el('button', 'sv-dato');
+  const texto = el('span');
+  texto.append(el('small', null, etiqueta), el('strong', null, valor));
+  const icono = el('i');
+  icono.innerHTML = ICONO_COPIAR;
+  b.append(texto, icono);
+  b.title = `Copiar: ${etiqueta.toLowerCase()}`;
+  b.addEventListener('click', async () => {
     await hangarWeb.copiar(valor);
-    copiar.classList.add('copiado');
-    setTimeout(() => copiar.classList.remove('copiado'), 1200);
-    avisar(`${etiqueta} copiada`, 'info');
+    b.classList.add('copiado');
+    setTimeout(() => b.classList.remove('copiado'), 1200);
+    avisar(`${etiqueta}: copiado`, 'info');
   });
-  fila.append(copiar);
-  return f;
+  return b;
 }
 
 function conexionSala(s) {
-  const d = el('details', 'sv-conexion');
-  d.append(el('summary', null, 'Datos de conexión'));
-  const campos = el('div', 'sv-campos');
-  campos.append(campoCopiable('Dirección', s.direccion), campoCopiable('Contraseña', s.contrasena, true));
-  if (s.srs) campos.append(campoCopiable('Dirección SRS', s.srs.direccion), campoCopiable('Contraseña SRS', s.srs.contrasena, true));
-  d.append(campos, el('p', 'nota', 'En DCS: Multijugador, «Conectar por IP», pega la dirección y la contraseña y elige tu plaza.'));
-  if (s.notas) d.append(el('p', 'sv-notas', s.notas));
-  return d;
+  const datos = [['Dirección del servidor', s.direccion], ['Contraseña', s.contrasena], ['SRS (radio)', s.srs?.direccion], ['Contraseña de SRS', s.srs?.contrasena]].filter(([, v]) => v);
+  const partes = [];
+  if (datos.length) {
+    const fila = el('div', 'sv-datos');
+    fila.append(...datos.map(([etiqueta, valor]) => datoCopiable(etiqueta, valor)));
+    partes.push(fila);
+  }
+  if (s.notas) partes.push(el('p', 'sv-notas', s.notas));
+  return partes;
 }
 
 // ── «Volar» ─────────────────────────────────────────────────────────────────
@@ -355,7 +345,10 @@ async function volarAlServidor() {
   if (canal || !srsAbierto) {
     const eleccion = await invitarVoz(canal, srsAbierto);
     if (!eleccion) return;
-    if (eleccion === 'voz') await entrarVoz(voz, canal);
+    if (eleccion === 'voz' && (await entrarVoz(voz, canal)) === 'abrir') {
+      avisar('DCS arranca en cuanto entres en el canal, o en 30 segundos', 'info');
+      await esperarVoz();
+    }
   }
   if (servidorActual?.contrasena) {
     await hangarWeb.copiar(servidorActual.contrasena);

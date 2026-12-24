@@ -30,17 +30,20 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 .rail {
   position: fixed; left: 0; top: 0; bottom: 0; width: 76px; z-index: 5;
-  display: flex; flex-direction: column; align-items: center; padding: 16px 0;
+  display: flex; flex-direction: column; align-items: center; padding: clamp(8px, 2vh, 22px) 0 10px;
   background: rgba(8, 13, 28, 0.82); border-right: 1px solid var(--borde); backdrop-filter: blur(10px);
 }
-.rail-emblema { width: 46px; height: 46px; border-radius: 50%; margin-bottom: 22px; }
-.rail-grupo { display: flex; flex-direction: column; gap: 6px; width: 100%; }
-.rail-abajo { margin-top: auto; }
+/* Todos los botones se ven siempre, sin desplazarse, en cualquier pantalla: se reparten el alto de la ventana. Cada uno
+   mide 62 px y, si no caben, encogen todos por igual; añadir otro botón no obliga a tocar nada. */
+.rail-emblema { flex: none; width: clamp(28px, 5.6vh, 46px); height: clamp(28px, 5.6vh, 46px); border-radius: 50%; margin-bottom: clamp(4px, 2vh, 22px); }
+.rail-grupo { display: contents; }
+.rail-abajo > :first-child { margin-top: auto; }
 .rail-btn {
-  position: relative; background: none; border: 0; width: 100%; padding: 10px 0 8px;
-  display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--texto-suave);
+  position: relative; flex: 0 1 62px; min-height: 0; background: none; border: 0; width: 100%; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(1px, 0.5vh, 4px); color: var(--texto-suave);
 }
-.rail-btn span { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+.rail-btn span { font-size: clamp(8.5px, 1.25vh, 10px); line-height: 1.2; letter-spacing: 0.1em; text-transform: uppercase; }
+.rail-btn svg { flex: none; width: clamp(17px, 2.8vh, 22px); height: clamp(17px, 2.8vh, 22px); }
 .rail-btn:hover { color: var(--texto-fuerte); }
 .rail-btn.activo { color: var(--acento); }
 .rail-btn.activo::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--acento); }
@@ -243,7 +246,6 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .botones-ventana svg { width: 11px; height: 11px; stroke-width: 1.3; }
 .botones-ventana button:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 .botones-ventana .cerrar:hover { background: #e81123; }
-.rail { padding-top: 22px; }
 
 /* Skins por avión */
 #lista-skins { display: block; }
@@ -447,16 +449,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); ou
 .proximamente p { margin: 4px 0 0; color: var(--texto-suave); line-height: 1.55; }
 @keyframes latido-azul { 0%, 100% { box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.3) inset, 0 0 22px rgba(59, 130, 246, 0.2); } 50% { box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.5) inset, 0 0 40px rgba(59, 130, 246, 0.45); } }
 
-/* Barra lateral compacta cuando la ventana es baja: con 10 botones no cabían a 600 px de alto. */
-@media (max-height: 760px) {
-  .rail { padding-top: 14px; padding-bottom: 10px; }
-  .rail-emblema { width: 36px; height: 36px; margin-bottom: 10px; }
-  .rail-grupo { gap: 2px; }
-  .rail-btn { padding: 6px 0 4px; gap: 2px; }
-  .rail-btn svg { width: 20px; height: 20px; }
-  .rail-btn span { font-size: 9px; }
-  .rail-btn.con-aviso::after { top: 4px; }
-}
+/* Pantallas muy bajas (portátiles con el escalado de Windows al 200 %): solo los iconos; el nombre sale al pasar el ratón. */
+@media (max-height: 520px) { .rail-btn span { display: none; } }
 
 /* Ajustes › «Borrar mis skins puestas a mano»: la lista del diálogo de confirmación. */
 .lista-copias { list-style: none; margin: 12px 0 4px; padding: 0; max-height: 45vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }

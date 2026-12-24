@@ -1,6 +1,6 @@
 /* Vista «Perfil» (perfil.js). Mismas variables que el resto del launcher (tema.css). */
 
-.rail-avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; border: 1px solid var(--borde-fuerte); }
+.rail-avatar { flex: none; width: clamp(20px, 3.2vh, 26px); height: clamp(20px, 3.2vh, 26px); border-radius: 50%; object-fit: cover; border: 1px solid var(--borde-fuerte); }
 .rail-btn.activo .rail-avatar { border-color: var(--acento); box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.25); }
 
 .pf-img-oculta { visibility: hidden; }

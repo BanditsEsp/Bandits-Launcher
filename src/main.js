@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, screen } = require('electron');
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
@@ -682,11 +682,13 @@ function registrarIpc() {
 }
 
 function crearVentana() {
+  // Nunca más grande que la pantalla: con el escalado de Windows, un portátil puede tener menos de 740 px de alto.
+  const { width: anchoPantalla, height: altoPantalla } = screen.getPrimaryDisplay().workAreaSize;
   ventana = new BrowserWindow({
-    width: 1180,
-    height: 740,
-    minWidth: 900,
-    minHeight: 600,
+    width: Math.min(1180, anchoPantalla),
+    height: Math.min(740, altoPantalla),
+    minWidth: Math.min(900, anchoPantalla),
+    minHeight: Math.min(480, altoPantalla),
     backgroundColor: '#0f172e',
     frame: false,
     title: config.nombreEscuadron,

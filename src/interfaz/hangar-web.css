@@ -200,7 +200,6 @@ body.arrancando .saludo { animation: entrar 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.
 .hg-foto-mini:hover, .hg-foto-mini.activa { opacity: 1; border-color: var(--acento); }
 
 .btn-icono.copiado { color: var(--ok); border-color: rgba(74, 222, 128, 0.5); }
-.btn-icono.activo { color: #fff; }
 
 /* ── Ajustes: la sesión ─────────────────────────────────────────────────── */
 .aj-cuenta { display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin-bottom: 20px; border-radius: 14px; background: var(--panel); border: 1px solid var(--borde); border-left: 3px solid var(--texto-suave); }
