@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="servidor.css">
   <link rel="stylesheet" href="cualificaciones.css">
   <link rel="stylesheet" href="documentacion.css">
+  <link rel="stylesheet" href="creditos.css">
 </head>
 <body>
   <div class="fondo" aria-hidden="true">
@@ -169,7 +170,7 @@
     <footer class="inicio-pie">
       <div id="version-inicio" class="credito"></div>
       <span class="inicio-pie-punto" aria-hidden="true"></span>
-      <div class="credito creditos-equipo">Desarrollado por Mario Denes y Jorge Ruiz</div>
+      <div class="credito creditos-equipo">Desarrollado por Mario (KingCobra) y Jorge (Nightfury)</div>
       <span class="inicio-pie-punto" aria-hidden="true"></span>
       <nav id="redes" class="redes" aria-label="Redes sociales del escuadrón"></nav>
     </footer>
@@ -278,6 +279,7 @@
         <h1>Ajustes</h1>
       </div>
     </header>
+    <div class="aj-columnas">
     <form id="form-ajustes" class="ajustes">
       <div id="aj-cuenta" class="aj-cuenta"></div>
       <label>Carpeta Saved Games de DCS
@@ -368,8 +370,20 @@
         <span class="espaciador"></span>
         <button type="submit" class="btn-primario">Guardar</button>
       </div>
-      <p id="aj-version" class="nota"></p>
     </form>
+
+    <!-- La lista de Colaboradores la pone creditos.js con lo que da la web. -->
+    <aside class="creditos" aria-label="Agradecimientos y créditos">
+      <h3>Gracias, Bandits</h3>
+      <p>A los que voláis cada semana y a los que entráis cuando podéis, a los que enseñáis y a los que acabáis de llegar. El escuadrón es lo que es por la gente que lo forma, y volar con vosotros es un gusto.</p>
+      <section class="cr-colaboradores">
+        <h3>Colaboradores</h3>
+        <p>Gracias también a los que habéis aportado dinero para ayudar a mantener el servidor. Se nota y se agradece mucho.</p>
+        <ul id="cr-lista" class="cr-lista oculto-total"></ul>
+      </section>
+      <p class="cr-pie"><span id="aj-version"></span> · Desarrollado por Mario (KingCobra) y Jorge (Nightfury)</p>
+    </aside>
+    </div>
   </main>
 
   <main id="vista-perfil" class="vista vista-lista">
@@ -499,5 +513,6 @@
   <script src="servidor.js"></script>
   <script src="cualificaciones.js"></script>
   <script src="documentacion.js"></script>
+  <script src="creditos.js"></script>
 </body>
 </html>

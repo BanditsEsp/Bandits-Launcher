@@ -355,7 +355,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); ou
 /* Pie de Inicio (1.9.1): versión, autores y redes, centrado abajo. */
 .inicio-pie { grid-column: 1 / -1; grid-row: 4; display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .inicio-pie .credito { margin: 0; min-height: 0; text-align: center; }
-.inicio-pie .creditos-equipo { opacity: 0.8; }
 .inicio-pie-punto { width: 4px; height: 4px; border-radius: 50%; background: var(--borde-fuerte); }
 .inicio-pie .red { width: 28px; height: 28px; }
 

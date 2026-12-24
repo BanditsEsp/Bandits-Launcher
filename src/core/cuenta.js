@@ -348,6 +348,17 @@ class Cuenta {
     }
   }
 
+  /** Para los agradecimientos de Ajustes: los pilotos con la condecoración «Colaborador» (apodo y foto). */
+  async agradecimientos() {
+    try {
+      const datos = await (await this.peticion('/api/launcher/agradecimientos')).json();
+      return (Array.isArray(datos?.colaboradores) ? datos.colaboradores : []).filter((c) => typeof c?.apodo === 'string' && c.apodo);
+    } catch (err) {
+      if (err instanceof ErrorCuenta) throw err;
+      throw new ErrorCuenta('No se puede conectar con la web del escuadrón.', 'sin-conexion');
+    }
+  }
+
   // Lo público de la web (operaciones y galería). Con sesión se manda el token para
   // que la web diga si el piloto está apuntado; sin ella, también funciona.
   async publica(ruta) {

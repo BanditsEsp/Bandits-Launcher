@@ -44,6 +44,13 @@ function registrarHangar({ cuenta, mods }) {
     return { operaciones };
   }));
 
+  // Los créditos de Ajustes: los Colaboradores, con su foto.
+  ipcMain.handle('hangar-agradecimientos', conError(async () => {
+    const colaboradores = await cuenta.agradecimientos();
+    permitir(...colaboradores.map((c) => c.avatar));
+    return { colaboradores };
+  }));
+
   // Fotos, parches e iconos del catálogo: se permiten al pintar el hangar.
   ipcMain.handle('hangar-permitir-imagenes', () => {
     for (const m of mods()) permitir(...m.imagenes, m.parche, m.iconoAvion, m.fuerza?.logo);

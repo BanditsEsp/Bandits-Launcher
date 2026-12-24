@@ -771,7 +771,7 @@ function rellenarAjustes() {
   $('aj-auto').checked = a.autoActualizar;
   $('aj-saltar').checked = a.saltarLauncherDcs !== false;
   $('aj-discord').checked = a.discord !== false;
-  $('aj-version').textContent = `Launcher v${versionCorta(estado.version)} · Desarrollado por Mario Denes y Jorge Ruiz`;
+  $('aj-version').textContent = `Launcher v${versionCorta(estado.version)}`;
 }
 // Rutas de Ajustes: el icono del campo se pone verde si la ruta existe y ámbar si no.
 const RUTAS = { 'aj-saved': 'carpeta', 'aj-exe': 'exe', 'aj-aitrack': 'exe', 'aj-opentrack': 'exe', 'aj-trackir': 'exe' };

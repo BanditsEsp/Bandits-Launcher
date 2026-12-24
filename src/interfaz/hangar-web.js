@@ -546,6 +546,7 @@ function pintarCuentaAjustes() {
   const firma = JSON.stringify([conSesion(), estado.sesion?.apodo, p?.piloto?.avatar, p?.piloto?.apodo]);
   if (firma === firmaCuenta) return;
   firmaCuenta = firma;
+  if (!conSesion()) document.dispatchEvent(new CustomEvent('sesion-cerrada')); // creditos.js
   const c = $('aj-cuenta');
   c.replaceChildren();
   c.className = `aj-cuenta ${conSesion() ? 'conectado' : 'invitado'}`;

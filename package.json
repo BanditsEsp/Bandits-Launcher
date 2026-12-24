@@ -3,7 +3,7 @@
   "productName": "Bandits Launcher",
   "version": "2.3.1",
   "description": "Launcher de Bandits Squad para DCS World",
-  "author": "Mario Denes y Jorge Ruiz",
+  "author": "Mario (KingCobra) y Jorge (Nightfury)",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",

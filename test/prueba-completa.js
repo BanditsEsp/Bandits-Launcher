@@ -919,6 +919,7 @@ function publicar(version, extra = []) {
       }
       if (u.pathname === '/api/launcher/documentacion/archivo/11') { res.writeHead(200); return res.end('%PDF sop'); }
       if (u.pathname === '/api/launcher/perfil') return json(200, { version: 1, piloto: { apodo: 'Dreig', avatar: 'https://cdn.discordapp.com/a.png' }, modulos: [{ nombre: 'F-16C', icono: 'https://banditsesp.com/i.png' }] });
+      if (u.pathname === '/api/launcher/agradecimientos') return json(200, { version: 1, colaboradores: [{ apodo: 'Dreig', avatar: 'https://banditsesp.com/a/1.png' }, { avatar: 'https://banditsesp.com/a/2.png' }, null] });
       if (u.pathname === '/api/launcher/logout') { peticionesLogout++; return json(204); }
       json(404);
     });
@@ -963,6 +964,11 @@ function publicar(version, extra = []) {
     assert.deepStrictEqual([...urlsDeImagenes(perfil)], ['https://cdn.discordapp.com/a.png', 'https://banditsesp.com/i.png']);
     assert.ok(urlsDeImagenes({ cualificaciones: { evaluaciones: [{ evaluadorAvatar: 'https://cdn.discordapp.com/e.png' }] } }).has('https://cdn.discordapp.com/e.png'), 'la foto del evaluador también');
     paso('perfil con el token y solo sus imágenes permitidas');
+
+    // Los créditos de Ajustes: la lista de Colaboradores sale siempre de la web.
+    assert.deepStrictEqual(await otraVez.agradecimientos(), [{ apodo: 'Dreig', avatar: 'https://banditsesp.com/a/1.png' }], 'sin las filas sin apodo');
+    await assert.rejects(new Cuenta({ web: urlWeb, dirDatos: dirCuenta, cifrado, abrirNavegador: () => {} }).agradecimientos(), (e) => e.codigo === 'sin-sesion');
+    paso('agradecimientos: Colaboradores, solo con sesión');
 
     // La sala de «Servidor»: entrar a la voz y el enlace que se abre en Discord.
     const { imagenesSala, enlaceCanal } = require('../src/core/sala');

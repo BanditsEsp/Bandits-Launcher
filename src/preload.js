@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('launcher', {
     entrarVoz: (servidor, canal) => ipcRenderer.invoke('hangar-entrar-voz', servidor, canal),
     srsAbierto: () => ipcRenderer.invoke('hangar-srs-abierto'),
     operaciones: () => ipcRenderer.invoke('hangar-operaciones'),
+    agradecimientos: () => ipcRenderer.invoke('hangar-agradecimientos'),
     permitirImagenes: () => ipcRenderer.invoke('hangar-permitir-imagenes'),
     abrirOrigen: (id) => ipcRenderer.invoke('hangar-abrir-origen', id),
     copiar: (texto) => ipcRenderer.invoke('copiar', texto),
