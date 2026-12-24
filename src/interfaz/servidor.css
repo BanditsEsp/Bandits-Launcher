@@ -108,6 +108,7 @@
 .dialogo-voz .sv-entrar { flex: 1; padding: 12px; }
 
 @media (max-width: 1080px) {
+  .sv-nombre h2 { font-size: 15px; white-space: normal; }
   .sv-tira dl { gap: 16px; }
   .sv-tira dd { font-size: 14px; }
   .sv-volar { padding: 13px 24px; }

@@ -34,7 +34,8 @@ async function cargarServidor() {
       return;
     }
     servidorActual = r.servidor;
-    pintarSala(r.servidor);
+    // Si mientras tanto se ha salido de la vista no se pinta: volvería a crear el mapa, escondido y preguntando a la web.
+    if (vistaActual === 'servidor') pintarSala(r.servidor);
   } finally {
     cargandoServidor = false;
   }
