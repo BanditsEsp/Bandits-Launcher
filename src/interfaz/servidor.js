@@ -136,7 +136,8 @@ function mapaSala({ abierto, url, ver }) {
   ampliar.addEventListener('click', () => {
     ampliar.textContent = partesSala.mapa.classList.toggle('ampliado') ? 'Reducir mapa' : 'Ampliar mapa';
   });
-  return [marco, ampliar];
+  // Detrás del marco: se ve hasta que la página llega y lo tapa.
+  return [el('p', 'pf-vacio', 'Cargando el mapa…'), marco, ampliar];
 }
 
 // ── Voz de Discord ──────────────────────────────────────────────────────────
