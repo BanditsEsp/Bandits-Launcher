@@ -69,6 +69,8 @@ contextBridge.exposeInMainWorld('launcher', {
   },
   hangar: {
     servidor: () => ipcRenderer.invoke('hangar-servidor'),
+    entrarVoz: (servidor, canal) => ipcRenderer.invoke('hangar-entrar-voz', servidor, canal),
+    srsAbierto: () => ipcRenderer.invoke('hangar-srs-abierto'),
     operaciones: () => ipcRenderer.invoke('hangar-operaciones'),
     permitirImagenes: () => ipcRenderer.invoke('hangar-permitir-imagenes'),
     abrirOrigen: (id) => ipcRenderer.invoke('hangar-abrir-origen', id),

@@ -2,8 +2,10 @@
 // próximas operaciones y abrir la página del autor de un mod. Va aparte de main.js,
 // como cuenta-ipc.js: en main.js solo hay una llamada a registrarHangar().
 
-const { ipcMain, shell, clipboard } = require('electron');
+const { app, ipcMain, shell, clipboard } = require('electron');
 const { conError } = require('./cuenta-ipc');
+const { enEjecucion } = require('./core/lanzador');
+const { imagenesSala, enlaceCanal } = require('./core/sala');
 
 const urlHttps = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : null);
 
@@ -18,9 +20,22 @@ function registrarHangar({ cuenta, mods }) {
 
   ipcMain.handle('hangar-servidor', conError(async () => {
     const servidor = await cuenta.servidor();
-    permitir(servidor?.iconoMapa);
+    permitir(servidor?.iconoMapa, ...imagenesSala(servidor?.sala));
     return { servidor };
   }));
+
+  // «Entrar a la voz». El bot mueve a quien ya está en un canal; a quien no, se le abre ese canal en Discord.
+  ipcMain.handle('hangar-entrar-voz', conError(async (_e, servidor, canal) => {
+    const { resultado } = await cuenta.entrarVoz(String(canal));
+    if (resultado === 'abrir') {
+      const url = enlaceCanal(servidor, canal, Boolean(app.getApplicationNameForProtocol('discord://')));
+      if (!url) return { resultado: 'sin-canal' };
+      await shell.openExternal(url);
+    }
+    return { resultado };
+  }));
+
+  ipcMain.handle('hangar-srs-abierto', () => enEjecucion('SR-ClientRadio.exe'));
 
   ipcMain.handle('hangar-operaciones', conError(async () => {
     const datos = await cuenta.operaciones();

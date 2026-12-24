@@ -1,5 +1,5 @@
 // Lo que sale de la web del escuadrón además del perfil: el saludo de Inicio, las
-// próximas operaciones, la vista «Servidor», el bloqueo sin sesión, la sesión en
+// próximas operaciones, el bloqueo sin sesión, la sesión en
 // Ajustes y, en cada skin o mod, sus fotos, su etiqueta y sus versiones.
 //
 // Usa las utilidades de app.js ($, el, estado, avisar, irA, accion) y de perfil.js
@@ -538,147 +538,6 @@ function pintarOperaciones() {
 
 $('op-todas').addEventListener('click', () => estado?.web && launcher.cuenta.abrirWeb(`${estado.web.replace(/\/$/, '')}/operations`));
 
-// ── Vista «Servidor» ────────────────────────────────────────────────────────
-
-let servidorActual = null;
-let cargandoServidor = false;
-
-async function cargarServidor() {
-  const c = $('sv-contenido');
-  $('sv-refrescar').classList.toggle('oculto-total', !conSesion());
-  if (!conSesion()) {
-    servidorActual = null;
-    return c.replaceChildren(panelBloqueo('servidor'));
-  }
-  if (cargandoServidor) return;
-  cargandoServidor = true;
-  if (!servidorActual) c.replaceChildren(el('p', 'pf-vacio', 'Preguntando al servidor…'));
-  try {
-    const r = await hangarWeb.servidor();
-    if (r.error) {
-      if (r.codigo === 'sin-sesion') return c.replaceChildren(panelBloqueo('servidor'));
-      if (!servidorActual) c.replaceChildren(el('p', 'pf-vacio', r.error));
-      else avisar(r.error);
-      return;
-    }
-    servidorActual = r.servidor;
-    pintarVistaServidor(r.servidor);
-  } finally {
-    cargandoServidor = false;
-  }
-}
-
-function campoCopiable(etiqueta, valor, secreto = false) {
-  const f = el('div', 'sv-campo');
-  f.append(el('span', 'sv-campo-etiqueta', etiqueta));
-  const fila = el('div', 'sv-campo-fila');
-  if (!valor) {
-    fila.append(el('span', 'sv-campo-valor vacio', secreto ? 'Sin contraseña' : 'Pendiente: pregunta al mando'));
-    f.append(fila);
-    return f;
-  }
-  const v = el('span', 'sv-campo-valor', secreto ? '•'.repeat(Math.min(12, valor.length)) : valor);
-  fila.append(v);
-  if (secreto) {
-    const ver = el('button', 'btn-icono');
-    ver.innerHTML = ICONO_OJO;
-    ver.title = 'Mostrar';
-    ver.addEventListener('click', () => {
-      const oculto = v.textContent !== valor;
-      v.textContent = oculto ? valor : '•'.repeat(Math.min(12, valor.length));
-      ver.title = oculto ? 'Ocultar' : 'Mostrar';
-      ver.classList.toggle('activo', oculto);
-    });
-    fila.append(ver);
-  }
-  const copiar = el('button', 'btn-icono');
-  copiar.innerHTML = ICONO_COPIAR;
-  copiar.title = 'Copiar';
-  copiar.addEventListener('click', async () => {
-    await hangarWeb.copiar(valor);
-    copiar.classList.add('copiado');
-    setTimeout(() => copiar.classList.remove('copiado'), 1200);
-    avisar(`${etiqueta} copiada`, 'info');
-  });
-  fila.append(copiar);
-  f.append(fila);
-  return f;
-}
-
-function pintarVistaServidor(s) {
-  const c = $('sv-contenido');
-  // Al repintar (volver a la vista, refresco de cada minuto, «Actualizar») no se repite la animación.
-  const rejilla = el('div', `sv-rejilla${c.querySelector('.sv-rejilla') ? ' sin-animar' : ''}`);
-  c.replaceChildren();
-
-  // Estado
-  const est = el('section', `sv-panel sv-estado estado-${s.estado?.clave || 'unknown'}`);
-  const cab = el('div', 'sv-estado-cab');
-  cab.append(el('span', 'sv-luz'), el('span', 'sv-estado-texto', s.estado?.texto || 'Sin datos'));
-  est.append(cab, el('h2', 'sv-nombre', s.nombre || 'Servidor del escuadrón'));
-  if (s.subtitulo) est.append(el('p', 'sv-subtitulo', s.subtitulo));
-  const datos = el('div', 'sv-datos');
-  const dato = (etiqueta, valor, extra) => {
-    const d = el('div', 'sv-dato');
-    d.append(el('span', 'sv-dato-etiqueta', etiqueta));
-    const v = el('span', 'sv-dato-valor');
-    if (extra) v.append(extra);
-    v.append(el('span', null, valor ?? '—'));
-    d.append(v);
-    datos.append(d);
-  };
-  dato('Misión', s.mision || '—');
-  const icono = s.iconoMapa ? imagen('sv-mapa-icono', s.iconoMapa) : null;
-  dato('Mapa', s.mapa || '—', icono);
-  dato('Jugadores', s.maxJugadores ? `${s.jugadores ?? 0} / ${s.maxJugadores}` : String(s.jugadores ?? '—'));
-  dato('En marcha', s.enMarchaDesde ? `desde hace ${cuentaHacia(s.enMarchaDesde)}` : '—');
-  est.append(datos);
-  if (s.maxJugadores) {
-    const barra = el('div', 'sv-ocupacion');
-    const relleno = el('div', 'sv-ocupacion-relleno');
-    relleno.style.width = `${Math.min(100, Math.round(((s.jugadores || 0) / s.maxJugadores) * 100))}%`;
-    barra.append(relleno);
-    est.append(barra);
-  }
-  if (s.leido) est.append(el('p', 'nota', `Datos de hace ${cuentaHacia(s.leido)}`));
-  rejilla.append(est);
-
-  // Cómo conectarse
-  const con = el('section', 'sv-panel sv-conexion');
-  con.append(el('div', 'kicker', 'Cómo conectarse'));
-  con.append(campoCopiable('Dirección', s.direccion), campoCopiable('Contraseña', s.contrasena, true));
-  if (s.srs) {
-    con.append(el('div', 'kicker sv-srs', 'Radio (SRS)'));
-    con.append(campoCopiable('Dirección SRS', s.srs.direccion), campoCopiable('Contraseña SRS', s.srs.contrasena, true));
-  }
-  const pasos = el('ol', 'sv-pasos');
-  for (const p of [
-    'Lanza DCS desde aquí: así llevas las skins y los mods del escuadrón.',
-    'En DCS, entra en Multijugador y pulsa «Conectar por IP».',
-    'Pega la dirección y la contraseña, y elige tu plaza.',
-  ]) pasos.append(el('li', null, p));
-  con.append(pasos);
-  if (s.notas) con.append(el('p', 'sv-notas', s.notas));
-  const lanzar = el('button', 'btn-primario sv-lanzar', estado.dcsAbierto ? 'DCS en marcha' : 'Lanzar DCS');
-  lanzar.disabled = ocupado || estado.dcsAbierto;
-  lanzar.addEventListener('click', lanzarDcs);
-  con.append(lanzar);
-  rejilla.append(con);
-
-  c.append(rejilla);
-}
-
-// «3 h», «12 min», «2 d»: cuánto hace de una fecha.
-function cuentaHacia(iso) {
-  const min = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
-  if (min < 60) return `${min} min`;
-  if (min < 1440) return `${Math.floor(min / 60)} h ${min % 60} min`;
-  return `${Math.floor(min / 1440)} d ${Math.floor((min % 1440) / 60)} h`;
-}
-
-$('sv-refrescar').addEventListener('click', cargarServidor);
-document.addEventListener('vista', (e) => { if (e.detail === 'servidor') cargarServidor(); });
-
 // ── Ajustes: la sesión ──────────────────────────────────────────────────────
 
 let firmaCuenta = '';
@@ -868,17 +727,17 @@ function pintarHangarWeb() {
     const habia = sesionAnterior !== null;
     sesionAnterior = conSesion();
     if (habia) cargarOperaciones();
-    if (vistaActual === 'servidor') cargarServidor();
+    if (vistaActual === 'servidor' && typeof cargarServidor === 'function') cargarServidor();
     if (habia && typeof reiniciarCualificaciones === 'function') reiniciarCualificaciones();
     if (habia && typeof reiniciarDocs === 'function') reiniciarDocs();
   }
+  if (typeof repintarSala === 'function') repintarSala();
 }
 
 cargarOperaciones();
 setInterval(cargarOperaciones, 5 * 60 * 1000);
 setInterval(() => {
   actualizarCuentas();
-  if (vistaActual === 'servidor' && conSesion()) cargarServidor();
 }, 60 * 1000);
 
 // app.js puede haber pintado antes de que este archivo se cargara (la respuesta del

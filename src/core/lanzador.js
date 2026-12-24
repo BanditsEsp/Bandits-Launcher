@@ -139,6 +139,6 @@ async function ultimaVersionDcs() {
 }
 
 module.exports = {
-  lanzarDcs, argumentosDcs, dcsEnEjecucion, abrirPrograma, separarArgumentos, reparacionDcs, abrirUpdater, ordenDesinstalar, lanzarDesinstalacion,
+  lanzarDcs, argumentosDcs, enEjecucion, dcsEnEjecucion, abrirPrograma, separarArgumentos, reparacionDcs, abrirUpdater, ordenDesinstalar, lanzarDesinstalacion,
   compararVersiones, versionDcsLocal, versionMasNueva, ultimaVersionDcs, CHANGELOG_DCS,
 };

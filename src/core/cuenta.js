@@ -335,6 +335,19 @@ class Cuenta {
     }
   }
 
+  /** Pide entrar en un canal de voz de Discord: 'movido', 'dentro', 'abrir' (no estaba en voz) o 'sin-canal'. */
+  async entrarVoz(canal) {
+    try {
+      const res = await this.peticion('/api/launcher/voz', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ canal }),
+      });
+      return await res.json();
+    } catch (err) {
+      if (err instanceof ErrorCuenta) throw err;
+      throw new ErrorCuenta('No se puede conectar con la web del escuadrón.', 'sin-conexion');
+    }
+  }
+
   // Lo público de la web (operaciones y galería). Con sesión se manda el token para
   // que la web diga si el piloto está apuntado; sin ella, también funciona.
   async publica(ruta) {

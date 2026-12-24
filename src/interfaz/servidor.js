@@ -1,0 +1,408 @@
+// Vista «Servidor»: la sala de operaciones. Qué se está volando ahora (el mapa de la web, quién vuela y las actividades de
+// la misión), quién está en la voz de Discord y el botón «Volar».
+//
+// Los datos llegan de la web cada 15 s mientras la vista está abierta. El armazón se monta una vez y luego se repinta solo la
+// parte que haya cambiado: así ni el mapa se recarga ni nada parpadea. Todo el texto entra con textContent.
+// Usa app.js ($, el, estado, avisar, accion, ocupado, modoVr), perfil.js (imagen) y hangar-web.js (hangarWeb, conSesion,
+// panelBloqueo, avisoAntesDeLanzar y los iconos).
+
+const CADA_MS = 15 * 1000;
+const ICONO_VOZ = '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg>';
+
+let servidorActual = null;
+let cargandoServidor = false;
+let partesSala = null; // las partes del armazón ya montado
+let firmasSala = {}; // lo último que se pintó en cada parte
+
+// ── Datos ───────────────────────────────────────────────────────────────────
+
+async function cargarServidor() {
+  $('sv-refrescar').classList.toggle('oculto-total', !conSesion());
+  if (!conSesion()) {
+    servidorActual = null;
+    return vaciarSala(panelBloqueo('servidor'));
+  }
+  if (cargandoServidor) return;
+  cargandoServidor = true;
+  if (!servidorActual) vaciarSala(el('p', 'pf-vacio', 'Preguntando al servidor…'));
+  try {
+    const r = await hangarWeb.servidor();
+    if (r.error) {
+      if (r.codigo === 'sin-sesion') return vaciarSala(panelBloqueo('servidor'));
+      if (!servidorActual) vaciarSala(el('p', 'pf-vacio', r.error));
+      else pintarParte('aviso', r.error, avisoSala);
+      return;
+    }
+    servidorActual = r.servidor;
+    pintarSala(r.servidor);
+  } finally {
+    cargandoServidor = false;
+  }
+}
+
+function vaciarSala(contenido) {
+  partesSala = null;
+  firmasSala = {};
+  $('vista-servidor').classList.remove('con-sala');
+  $('sv-contenido').replaceChildren(contenido);
+}
+
+// ── Armazón ─────────────────────────────────────────────────────────────────
+
+function montarSala() {
+  const p = {};
+  for (const [nombre, clase] of [['aviso', 'sv-aviso'], ['tira', 'sv-tira'], ['mapa', 'sv-mapa'], ['voz', 'sv-panel sv-voz'],
+    ['vuelan', 'sv-panel sv-vuelan'], ['actividades', 'sv-panel sv-actividades'], ['conexion', 'sv-panel']]) p[nombre] = el('section', clase);
+  const lado = el('div', 'sv-lado');
+  lado.append(p.voz, p.vuelan);
+  const arriba = el('div', 'sv-arriba');
+  arriba.append(p.mapa, lado);
+  $('sv-contenido').replaceChildren(p.aviso, p.tira, arriba, p.actividades, p.conexion);
+  $('vista-servidor').classList.add('con-sala');
+  partesSala = p;
+  firmasSala = {};
+}
+
+// Repinta una parte solo si sus datos han cambiado.
+function pintarParte(nombre, datos, pintar) {
+  const firma = JSON.stringify(datos ?? null);
+  if (!partesSala || firmasSala[nombre] === firma) return;
+  firmasSala[nombre] = firma;
+  partesSala[nombre].replaceChildren(...[].concat(pintar(datos)).filter(Boolean));
+}
+
+function pintarSala(s) {
+  if (!partesSala) montarSala();
+  const sala = s.sala || {};
+  const abierto = Boolean(s.estado?.enLinea);
+  pintarParte('aviso', s.fuente === 'live' ? null : 'El servidor no contesta ahora: esto es lo último que se sabe.', avisoSala);
+  pintarParte('tira', { s: { ...s, leido: null, sala: null }, sala: { reloj: sala.reloj, meteo: sala.meteo }, reinicio: reinicioEn(sala.reinicio), dcs: estado.dcsAbierto, ocupado }, tiraSala);
+  pintarParte('mapa', { abierto, url: sala.mapa, ver: !estado.dcsAbierto }, mapaSala);
+  pintarParte('voz', { voz: sala.voz }, vozSala);
+  pintarParte('vuelan', { abierto, pilotos: sala.pilotos || [] }, vuelanSala);
+  pintarParte('actividades', { abierto, categorias: sala.categorias || [], apoyo: sala.apoyo || [] }, actividadesSala);
+  pintarParte('conexion', { d: s.direccion, c: s.contrasena, srs: s.srs, n: s.notas }, () => conexionSala(s));
+}
+
+const avisoSala = (texto) => (texto ? el('p', null, texto) : []);
+
+// ── Arriba: estado, hora, meteo y «Volar» ───────────────────────────────────
+
+function reinicioEn(iso) {
+  if (!iso) return null;
+  const min = Math.max(0, Math.round((new Date(iso) - Date.now()) / 60000));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
+function tiraSala({ s, sala, reinicio }) {
+  const luz = el('span', `sv-luz luz-${s.estado?.clave || 'unknown'}`);
+  const nombre = el('div', 'sv-nombre');
+  const mision = String(s.mision || '').replace(/_/g, ' ').trim();
+  nombre.append(el('h2', null, mision || s.nombre || 'Servidor del escuadrón'));
+  nombre.append(el('p', null, [s.estado?.texto || 'Sin datos', s.estado?.enLinea && reinicio ? `se reinicia en ${reinicio} si no hay nadie dentro` : null].filter(Boolean).join(', ')));
+  const datos = el('dl');
+  const dato = (titulo, valor, detalle) => {
+    if (!valor) return;
+    const d = el('div');
+    d.append(el('dt', null, titulo), el('dd', null, valor));
+    if (detalle) d.title = detalle;
+    datos.append(d);
+  };
+  if (s.estado?.enLinea) {
+    dato('Hora en misión', sala.reloj);
+    for (const m of sala.meteo || []) {
+      if (m.etiqueta === 'Viento') dato('Viento', [m.valor, m.detalle].filter(Boolean).join(' '));
+      if (m.etiqueta === 'QNH') dato('QNH', m.valor, m.detalle);
+      if (m.etiqueta === 'Visibilidad') dato('Visibilidad', m.valor);
+    }
+    dato('Dentro', s.maxJugadores ? `${s.jugadores ?? 0} de ${s.maxJugadores}` : String(s.jugadores ?? 0));
+  }
+  const volar = el('button', 'btn-primario sv-volar', estado.dcsAbierto ? 'DCS en marcha' : 'Volar');
+  volar.disabled = ocupado || estado.dcsAbierto;
+  volar.addEventListener('click', () => volarAlServidor());
+  return [luz, nombre, datos, volar];
+}
+
+// ── Mapa: la página de la web preparada para incrustarse ────────────────────
+
+function mapaSala({ abierto, url, ver }) {
+  if (!abierto || !url) return el('p', 'pf-vacio', abierto ? 'El mapa no está disponible ahora.' : 'El servidor está apagado. Cuando arranque, aquí verás lo que se vuela.');
+  if (!ver) return el('p', 'pf-vacio', 'El mapa se para mientras vuelas, para no quitarle nada a DCS.');
+  const marco = el('iframe');
+  marco.src = url;
+  marco.title = 'Mapa en directo';
+  marco.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+  const ampliar = el('button', 'btn-contorno sv-ampliar', 'Ampliar mapa');
+  ampliar.addEventListener('click', () => {
+    ampliar.textContent = partesSala.mapa.classList.toggle('ampliado') ? 'Reducir mapa' : 'Ampliar mapa';
+  });
+  return [marco, ampliar];
+}
+
+// ── Voz de Discord ──────────────────────────────────────────────────────────
+
+function gente(personas, max = 6) {
+  const fila = el('div', 'sv-caras');
+  for (const p of personas.slice(0, max)) {
+    const cara = imagen('sv-cara', p.avatar, p.nombre);
+    cara.title = p.nombre;
+    fila.append(cara);
+  }
+  if (personas.length > max) fila.append(el('span', 'sv-mas', `+${personas.length - max}`));
+  return fila;
+}
+
+// El canal al que se invita: el que más gente tiene; si están vacíos, uno de entrenamiento.
+function canalInvitado(voz) {
+  const canales = voz?.canales || [];
+  return canales.find((c) => c.gente.length) || canales.find((c) => /^entrenamiento/i.test(c.nombre)) || canales[0] || null;
+}
+
+function cabeceraVoz(titulo, texto) {
+  const cab = el('header');
+  const icono = el('span', 'sv-voz-icono');
+  icono.innerHTML = ICONO_VOZ;
+  const t = el('div');
+  t.append(el('h3', null, titulo), el('p', null, texto));
+  cab.append(icono, t);
+  return cab;
+}
+
+function vozSala({ voz }) {
+  if (!voz) return cabeceraVoz('Voz de Discord', 'Ahora no se puede ver quién hay.');
+  const invitado = canalInvitado(voz);
+  if (!invitado) return cabeceraVoz('Voz de Discord', 'Tu cuenta no tiene canales de voz disponibles.');
+  const conGente = voz.canales.filter((c) => c.gente.length);
+  const vacios = voz.canales.filter((c) => !c.gente.length);
+  const total = conGente.reduce((n, c) => n + c.gente.length, 0);
+
+  const partes = [conGente.length
+    ? cabeceraVoz(total === 1 ? 'Hay 1 en voz' : `Hay ${total} en voz`, voz.miCanal ? 'Ya estás dentro.' : 'Entra y vuela con ellos.')
+    : cabeceraVoz('No hay nadie en voz', 'Entra tú: los demás te verán aquí y se animarán.')];
+
+  for (const c of conGente) {
+    const caja = el('div', 'sv-canal');
+    const cab = el('div', 'sv-canal-cab');
+    cab.append(el('strong', null, c.nombre));
+    if (c.id === voz.miCanal) cab.append(el('span', 'sv-aqui', 'Estás aquí'));
+    else cab.append(botonVoz(voz, c, 'Entrar', c === invitado ? 'sv-entrar' : 'sv-entrar suave'));
+    const lista = el('ul');
+    for (const p of c.gente) {
+      const li = el('li');
+      li.append(imagen('sv-cara', p.avatar), el('b', null, p.nombre));
+      if (p.volando) li.append(el('span', null, 'En el servidor'));
+      lista.append(li);
+    }
+    caja.append(cab, lista);
+    partes.push(caja);
+  }
+  if (!conGente.length) partes.push(botonVoz(voz, invitado, `Entrar en ${invitado.nombre}`, 'sv-entrar ancho'));
+  const otros = vacios.filter((c) => conGente.length || c !== invitado);
+  if (otros.length) {
+    const caja = el('div', 'sv-vacios');
+    caja.append(el('span', null, 'Vacíos:'));
+    for (const c of otros) caja.append(c.id === voz.miCanal ? el('span', null, c.nombre) : botonVoz(voz, c, c.nombre, ''));
+    partes.push(caja);
+  }
+  return partes;
+}
+
+function botonVoz(voz, canal, texto, clase) {
+  const b = el('button', clase, texto);
+  b.title = `Entrar en ${canal.nombre}`;
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    await entrarVoz(voz, canal);
+    b.disabled = false;
+  });
+  return b;
+}
+
+// Si ya estás en voz, el bot te mueve. Si no, Discord solo deja abrirte el canal: allí pulsas tú para entrar.
+async function entrarVoz(voz, canal) {
+  const r = await hangarWeb.entrarVoz(voz.servidor, canal.id);
+  if (r.error) return avisar(r.error);
+  if (r.resultado === 'movido') avisar(`Ya estás en ${canal.nombre}`, 'info');
+  else if (r.resultado === 'dentro') avisar(`Ya estabas en ${canal.nombre}`, 'info');
+  else if (r.resultado === 'abrir') avisar(`Discord se abre en ${canal.nombre}: pulsa el canal para entrar`, 'info');
+  else avisar('Ese canal ya no está disponible.');
+  setTimeout(cargarServidor, 1500);
+  return null;
+}
+
+// ── Quién vuela y qué se puede volar ────────────────────────────────────────
+
+function vuelanSala({ abierto, pilotos }) {
+  const titulo = el('h3', null, pilotos.length ? `En el servidor (${pilotos.length})` : 'En el servidor');
+  if (!pilotos.length) return [titulo, el('p', 'sv-nadie', abierto ? 'No hay nadie ahora. Buen momento para empezar algo.' : 'El servidor está apagado.')];
+  const lista = el('ul');
+  for (const p of pilotos) {
+    const li = el('li');
+    const t = el('div');
+    t.append(el('b', null, p.nombre), el('span', null, p.volando ? p.actividad || 'Sin tarea' : 'Eligiendo plaza'));
+    li.append(imagen('sv-cara', p.avatar), t);
+    if (p.avion) {
+      if (p.icono) li.append(imagen('sv-avion', p.icono));
+      li.append(el('em', null, p.avion));
+    }
+    if (p.minutos != null) li.title = `${p.nombre}: ${p.minutos} min en el servidor`;
+    lista.append(li);
+  }
+  return [titulo, lista];
+}
+
+function tarjetaActividad(a) {
+  const t = el('div', `sv-act ${a.estado}`);
+  t.append(el('b', null, a.nombre));
+  if (a.estado === 'libre') {
+    t.append(el('span', null, 'Libre'));
+    return t;
+  }
+  for (const g of a.grupos) {
+    const plazas = g.plazas ? `${g.ocupadas} de ${g.plazas} plazas` : `${g.ocupadas} dentro`;
+    const caja = el('div', 'sv-grupo');
+    if (g.nombre !== a.nombre) caja.append(el('p', null, g.nombre));
+    if (g.detalle) caja.append(el('p', null, g.detalle));
+    caja.append(el('span', null, `En marcha, ${plazas}`), gente(g.pilotos, 8));
+    t.append(caja);
+  }
+  return t;
+}
+
+function actividadesSala({ abierto, categorias, apoyo }) {
+  const cab = el('header');
+  cab.append(el('h3', null, 'Qué se puede volar'));
+  const apoyos = apoyo.map((x) => [x.nombre, x.zona, x.frecuencia, x.tacan && `TACAN ${x.tacan}`].filter(Boolean).join(' '));
+  if (apoyos.length) {
+    const p = el('p', null, `En el aire: ${apoyos.slice(0, 3).join(', ')}${apoyos.length > 3 ? ` y ${apoyos.length - 3} más` : ''}`);
+    p.title = apoyos.join('\n');
+    cab.append(p);
+  }
+  if (!categorias.length) return [cab, el('p', 'sv-nadie', abierto ? 'La misión aún no ha mandado sus actividades.' : 'Se verán cuando el servidor esté encendido.')];
+  const rejilla = el('div', 'sv-categorias');
+  for (const c of categorias) {
+    const col = el('div');
+    col.append(el('h4', null, c.nombre));
+    const orden = [...c.actividades.filter((a) => a.estado === 'marcha'), ...c.actividades.filter((a) => a.estado === 'libre')];
+    for (const a of orden) col.append(tarjetaActividad(a));
+    const pendientes = c.actividades.filter((a) => a.estado === 'preparacion').map((a) => a.nombre);
+    if (pendientes.length) col.append(el('p', 'sv-pendientes', `En preparación: ${pendientes.join(', ')}`));
+    rejilla.append(col);
+  }
+  return [cab, rejilla];
+}
+
+// ── Datos de conexión ───────────────────────────────────────────────────────
+
+function campoCopiable(etiqueta, valor, secreto = false) {
+  const f = el('div', 'sv-campo');
+  f.append(el('span', 'sv-campo-etiqueta', etiqueta));
+  const fila = el('div', 'sv-campo-fila');
+  f.append(fila);
+  if (!valor) {
+    fila.append(el('span', 'sv-campo-valor vacio', secreto ? 'Sin contraseña' : 'Pendiente: pregunta al mando'));
+    return f;
+  }
+  const puntos = '•'.repeat(Math.min(12, valor.length));
+  const v = el('span', 'sv-campo-valor', secreto ? puntos : valor);
+  fila.append(v);
+  if (secreto) {
+    const ver = el('button', 'btn-icono');
+    ver.innerHTML = ICONO_OJO;
+    ver.title = 'Mostrar';
+    ver.addEventListener('click', () => {
+      const mostrar = v.textContent !== valor;
+      v.textContent = mostrar ? valor : puntos;
+      ver.title = mostrar ? 'Ocultar' : 'Mostrar';
+      ver.classList.toggle('activo', mostrar);
+    });
+    fila.append(ver);
+  }
+  const copiar = el('button', 'btn-icono');
+  copiar.innerHTML = ICONO_COPIAR;
+  copiar.title = 'Copiar';
+  copiar.addEventListener('click', async () => {
+    await hangarWeb.copiar(valor);
+    copiar.classList.add('copiado');
+    setTimeout(() => copiar.classList.remove('copiado'), 1200);
+    avisar(`${etiqueta} copiada`, 'info');
+  });
+  fila.append(copiar);
+  return f;
+}
+
+function conexionSala(s) {
+  const d = el('details', 'sv-conexion');
+  d.append(el('summary', null, 'Datos de conexión'));
+  const campos = el('div', 'sv-campos');
+  campos.append(campoCopiable('Dirección', s.direccion), campoCopiable('Contraseña', s.contrasena, true));
+  if (s.srs) campos.append(campoCopiable('Dirección SRS', s.srs.direccion), campoCopiable('Contraseña SRS', s.srs.contrasena, true));
+  d.append(campos, el('p', 'nota', 'En DCS: Multijugador, «Conectar por IP», pega la dirección y la contraseña y elige tu plaza.'));
+  if (s.notas) d.append(el('p', 'sv-notas', s.notas));
+  return d;
+}
+
+// ── «Volar» ─────────────────────────────────────────────────────────────────
+
+// Primero lo obligatorio (el aviso de siempre), luego la invitación a la voz si no estás en ella, y a DCS con la contraseña ya copiada.
+async function volarAlServidor() {
+  if (!(await avisoAntesDeLanzar())) return;
+  const voz = servidorActual?.sala?.voz;
+  const canal = voz && !voz.enVoz ? canalInvitado(voz) : null;
+  const srsAbierto = await hangarWeb.srsAbierto();
+  if (canal || !srsAbierto) {
+    const eleccion = await invitarVoz(canal, srsAbierto);
+    if (!eleccion) return;
+    if (eleccion === 'voz') await entrarVoz(voz, canal);
+  }
+  if (servidorActual?.contrasena) {
+    await hangarWeb.copiar(servidorActual.contrasena);
+    avisar('Contraseña del servidor copiada', 'info');
+  }
+  accion(() => launcher.lanzar(false, modoVr || estado.ajustes?.modoVr || 'monitor'), 'Preparando mods…');
+}
+
+/** Devuelve 'voz', 'volar' o null si se cierra. */
+function invitarVoz(canal, srsAbierto) {
+  const d = $('dialogo-voz');
+  const n = canal?.gente.length || 0;
+  $('dv-titulo').textContent = !canal ? 'SRS no está abierto' : n === 0 ? 'Sé el primero en la voz' : n === 1 ? `${canal.gente[0].nombre} está en voz` : `Hay ${n} en voz ahora mismo`;
+  $('dv-caras').replaceChildren(...(n ? [gente(canal.gente, 10)] : []));
+  $('dv-texto').textContent = !canal ? 'Ábrelo antes de entrar para poder hablar por radio.'
+    : n ? `En ${canal.nombre}. Entra antes de despegar.` : `No hay nadie ahora. Si entras en ${canal.nombre}, los demás lo verán en su launcher.`;
+  $('dv-srs').textContent = canal && !srsAbierto ? 'SRS no está abierto: ábrelo antes de entrar para hablar por radio.' : '';
+  return new Promise((resolve) => {
+    const cerrar = (valor) => { d.close(); resolve(valor); };
+    const botones = [];
+    if (canal) {
+      const b = el('button', 'sv-entrar', 'Entrar a la voz y volar');
+      b.addEventListener('click', () => cerrar('voz'));
+      botones.push(b);
+    }
+    const solo = el('button', canal ? 'btn-contorno' : 'btn-primario', canal ? 'Solo volar' : 'Volar igualmente');
+    solo.addEventListener('click', () => cerrar('volar'));
+    botones.push(solo);
+    $('dv-botones').replaceChildren(...botones);
+    $('dv-cerrar').onclick = () => cerrar(null);
+    d.oncancel = () => resolve(null);
+    d.showModal();
+    botones[0].focus();
+  });
+}
+
+// ── Cuándo se pregunta ──────────────────────────────────────────────────────
+
+// Solo con la vista delante: ni en otra pestaña, ni en la bandeja, ni con DCS abierto.
+const salaALaVista = () => vistaActual === 'servidor' && !document.hidden && !estado?.dcsAbierto;
+
+$('sv-refrescar').addEventListener('click', cargarServidor);
+document.addEventListener('vista', (e) => {
+  if (e.detail === 'servidor') return cargarServidor();
+  // Al salir se quita el mapa: dentro de su marco seguiría preguntando cada 2 s.
+  if (partesSala) { partesSala.mapa.replaceChildren(); partesSala.mapa.classList.remove('ampliado'); delete firmasSala.mapa; }
+  return null;
+});
+document.addEventListener('visibilitychange', () => { if (salaALaVista()) cargarServidor(); });
+setInterval(() => { if (salaALaVista() && conSesion()) cargarServidor(); }, CADA_MS);
+// Lo llama hangar-web.js cuando cambia el estado del launcher (DCS se abre o se cierra, hay una descarga…).
+function repintarSala() { if (vistaActual === 'servidor' && partesSala && servidorActual) pintarSala(servidorActual); }

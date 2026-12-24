@@ -9,6 +9,7 @@ Launcher de DCS World para Bandits Squad.
 - SRS y Tacview: se detectan en «Programas instalados»; si no, el piloto indica dónde está su .exe
 - Docs: manuales, guías, briefings de las misiones y los documentos de las cualificaciones a las que has llegado (se publican en banditsesp.com › Admin › Documentación)
 - Piernógrafo de DCS: los del escuadrón se añaden con un botón y se mantienen al día solos; tus propias hojas (PNG o JPG) se sueltan en «Mi piernógrafo»
+- Servidor: la sala de operaciones. Mapa en directo, quién vuela y en qué, las actividades de la misión, quién está en la voz de Discord (y entrar con un botón) y «Volar», que abre DCS con la contraseña ya copiada
 - Actividad en Discord
 
 ## Descarga

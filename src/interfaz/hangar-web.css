@@ -199,41 +199,8 @@ body.arrancando .saludo { animation: entrar 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.
 .hg-foto-mini img { width: 100%; height: 100%; object-fit: cover; }
 .hg-foto-mini:hover, .hg-foto-mini.activa { opacity: 1; border-color: var(--acento); }
 
-/* ── Vista «Servidor» ───────────────────────────────────────────────────── */
-.servidor { overflow-y: auto; min-height: 0; padding-right: 8px; }
-.sv-rejilla { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.sv-panel { padding: 20px 22px; border-radius: var(--radio); background: var(--panel); border: 1px solid var(--borde); animation: aparecer 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.sv-rejilla.sin-animar .sv-panel { animation: none; }
-.sv-conexion { animation-delay: 0.08s; display: flex; flex-direction: column; gap: 12px; }
-.sv-estado-cab { display: flex; align-items: center; gap: 10px; }
-.sv-luz { width: 12px; height: 12px; border-radius: 50%; background: var(--texto-suave); }
-.estado-running .sv-luz { background: var(--ok); box-shadow: 0 0 12px var(--ok); animation: baliza 1.8s ease-in-out infinite; }
-.estado-paused .sv-luz, .estado-loading .sv-luz { background: var(--aviso); box-shadow: 0 0 10px var(--aviso); }
-.estado-offline .sv-luz, .estado-shutdown .sv-luz { background: var(--error); }
-.sv-estado-texto { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--texto-fuerte); }
-.estado-running .sv-estado-texto { color: var(--ok); }
-.sv-nombre { font-size: 20px; letter-spacing: 0.05em; margin-top: 12px; line-height: 1.25; }
-.sv-subtitulo { margin: 4px 0 0; color: var(--texto-suave); }
-.sv-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
-.sv-dato { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: rgba(8, 13, 28, 0.45); border: 1px solid var(--borde); min-width: 0; }
-.sv-dato-etiqueta { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--texto-suave); }
-.sv-dato-valor { display: flex; align-items: center; gap: 8px; color: var(--texto-fuerte); font-size: 14px; min-width: 0; }
-.sv-dato-valor span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sv-mapa-icono { width: 22px; height: 22px; object-fit: contain; flex: none; }
-.sv-ocupacion { height: 6px; border-radius: 3px; background: rgba(8, 13, 28, 0.6); overflow: hidden; margin-top: 14px; }
-.sv-ocupacion-relleno { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--acento-oscuro), var(--acento)); transition: width 0.6s; }
-.sv-campo { display: flex; flex-direction: column; gap: 6px; }
-.sv-campo-etiqueta { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--texto-suave); }
-.sv-campo-fila { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 14px; border-radius: 12px; background: rgba(5, 10, 25, 0.6); border: 1px solid var(--borde); }
-.sv-campo-valor { flex: 1; min-width: 0; font-size: 15px; letter-spacing: 0.04em; color: var(--texto-fuerte); user-select: text; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 0; }
-.sv-campo-valor.vacio { color: var(--texto-suave); font-size: 13px; font-style: italic; }
 .btn-icono.copiado { color: var(--ok); border-color: rgba(74, 222, 128, 0.5); }
 .btn-icono.activo { color: #fff; }
-.sv-srs { margin-top: 6px; }
-.sv-pasos { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; color: var(--texto); line-height: 1.45; font-size: 13px; }
-.sv-pasos li::marker { color: var(--acento); font-family: var(--fuente-titulos); }
-.sv-notas { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(96, 165, 250, 0.08); border: 1px solid var(--borde); white-space: pre-line; line-height: 1.5; user-select: text; }
-.sv-lanzar { align-self: flex-start; margin-top: 4px; padding: 12px 30px; }
 
 /* ── Ajustes: la sesión ─────────────────────────────────────────────────── */
 .aj-cuenta { display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin-bottom: 20px; border-radius: 14px; background: var(--panel); border: 1px solid var(--borde); border-left: 3px solid var(--texto-suave); }
@@ -323,7 +290,6 @@ button.pf-medalla:hover { background: var(--acento-suave); border-color: var(--b
 .credito-foto .cf-texto { order: -1; }
 
 @media (max-width: 1100px) {
-  .sv-rejilla { grid-template-columns: 1fr; }
   .saludo-anillo { width: 84px; height: 84px; }
   .saludo-avatar { width: 72px; height: 72px; }
 }

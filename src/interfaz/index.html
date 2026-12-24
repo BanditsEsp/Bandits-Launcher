@@ -2,12 +2,13 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; style-src 'self'; script-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; style-src 'self'; script-src 'self'; frame-src https://banditsesp.com/operations/incrustado">
   <title>Bandits Squad</title>
   <link rel="stylesheet" href="tema.css">
   <link rel="stylesheet" href="estilos.css">
   <link rel="stylesheet" href="perfil.css">
   <link rel="stylesheet" href="hangar-web.css">
+  <link rel="stylesheet" href="servidor.css">
   <link rel="stylesheet" href="cualificaciones.css">
   <link rel="stylesheet" href="documentacion.css">
 </head>
@@ -434,6 +435,24 @@
     </div>
   </dialog>
 
+  <dialog id="dialogo-voz" class="dialogo dialogo-voz">
+    <div class="dialogo-cabecera">
+      <div>
+        <div class="kicker">Antes de despegar</div>
+        <h2 id="dv-titulo"></h2>
+      </div>
+      <button id="dv-cerrar" class="btn-flecha" title="Cerrar">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dialogo-contenido">
+      <div id="dv-caras"></div>
+      <p id="dv-texto"></p>
+      <p id="dv-srs"></p>
+      <div id="dv-botones" class="fila-botones"></div>
+    </div>
+  </dialog>
+
   <dialog id="dialogo-detalle" class="dialogo dialogo-detalle">
     <div class="dialogo-cabecera">
       <div>
@@ -477,6 +496,7 @@
   <script src="graficos.js"></script>
   <script src="perfil.js"></script>
   <script src="hangar-web.js"></script>
+  <script src="servidor.js"></script>
   <script src="cualificaciones.js"></script>
   <script src="documentacion.js"></script>
 </body>

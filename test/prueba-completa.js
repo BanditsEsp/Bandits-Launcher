@@ -868,12 +868,18 @@ function publicar(version, extra = []) {
     let peticionesLogout = 0;
     let webCaida = false;
     let peticionesDocs = 0;
+    let canalPedido = null;
     const urlWebDocs = () => urlWeb;
     const web = http.createServer(async (req, res) => {
       const u = new URL(req.url, 'http://x');
       const json = (codigo, cuerpo) => { res.writeHead(codigo, { 'Content-Type': 'application/json' }); res.end(cuerpo ? JSON.stringify(cuerpo) : ''); };
       let cuerpo = '';
       for await (const t of req) cuerpo += t;
+      if (u.pathname === '/api/launcher/voz') {
+        if (req.headers.authorization !== `Bearer ${tokenValido}`) return json(401, { error: 'sesion' });
+        canalPedido = JSON.parse(cuerpo).canal;
+        return json(200, { version: 1, resultado: 'movido' });
+      }
       if (u.pathname === '/api/launcher/token') {
         const b = JSON.parse(cuerpo);
         assert.ok(!b.code && !b.redirect_uri, 'solo state y verifier');
@@ -957,6 +963,22 @@ function publicar(version, extra = []) {
     assert.deepStrictEqual([...urlsDeImagenes(perfil)], ['https://cdn.discordapp.com/a.png', 'https://banditsesp.com/i.png']);
     assert.ok(urlsDeImagenes({ cualificaciones: { evaluaciones: [{ evaluadorAvatar: 'https://cdn.discordapp.com/e.png' }] } }).has('https://cdn.discordapp.com/e.png'), 'la foto del evaluador también');
     paso('perfil con el token y solo sus imágenes permitidas');
+
+    // La sala de «Servidor»: entrar a la voz y el enlace que se abre en Discord.
+    const { imagenesSala, enlaceCanal } = require('../src/core/sala');
+    assert.deepStrictEqual(await otraVez.entrarVoz('111111111111111111'), { version: 1, resultado: 'movido' });
+    assert.strictEqual(canalPedido, '111111111111111111');
+    await assert.rejects(new Cuenta({ web: urlWeb, dirDatos: dirCuenta, cifrado, abrirNavegador: () => {} }).entrarVoz('1'), (e) => e.codigo === 'sin-sesion');
+    assert.strictEqual(enlaceCanal('222222222222222222', '111111111111111111', true), 'discord://-/channels/222222222222222222/111111111111111111');
+    assert.strictEqual(enlaceCanal('222222222222222222', '111111111111111111', false), 'https://discord.com/channels/222222222222222222/111111111111111111');
+    assert.strictEqual(enlaceCanal('222222222222222222', '1/../../x', true), null, 'solo identificadores de Discord');
+    assert.deepStrictEqual(imagenesSala(null), []);
+    assert.deepStrictEqual(imagenesSala({
+      pilotos: [{ avatar: 'a', icono: 'i' }, { avatar: 'a', icono: null }],
+      categorias: [{ actividades: [{ grupos: [{ pilotos: [{ avatar: 'b' }] }] }, { grupos: [] }] }],
+      voz: { canales: [{ gente: [{ avatar: 'c' }] }] },
+    }), ['a', 'i', 'b', 'c']);
+    paso('servidor: entrar a la voz con la sesión, enlace de Discord e imágenes de la sala');
 
     // Hangar: de la web y solo con sesión; sin sesión, bloqueado y SIN sincronizar.
     const { leerHangar, fotosGaleria, extrasHangar, leerValores } = require('../src/core/hangar');
