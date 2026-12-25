@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.4.0",
+      "titulo": "El Panel BANDITS llega al MOD BANDITS",
+      "fecha": "25 dic 2026 · v2.4.0",
+      "texto": "El MOD BANDITS trae una ventana dentro de DCS para las misiones, el apoyo y tus preferencias: en vuelo, Ctrl+Mayús+B la abre y la cierra, y el F10 se queda solo con la radio. Está en pruebas y funciona en nuestro servidor desde la misión v1.10.0. Para que hable con la misión, DCS pide un permiso en tu archivo autoexec.cfg, que vale para todos los mods con hooks de tu PC: el launcher lo pone al instalar el mod y lo quita al desinstalarlo, sin tocar lo demás que tengas ahí."
+    },
+    {
       "version": "2.3.2",
       "titulo": "Gracias, Bandits",
       "fecha": "24 dic 2026 · v2.3.2",
@@ -11,12 +17,6 @@
       "titulo": "Entra a la voz con un clic y Ajustes siempre a la vista",
       "fecha": "24 dic 2026 · v2.3.1",
       "texto": "En pantallas pequeñas la barra de la izquierda ya cabe entera, con Ajustes incluido. En Servidor, la dirección y la contraseña están arriba y se copian al pulsarlas, los canales de voz salen como en Discord y, al darle a «Entrar», aceptas la invitación y estás dentro. Si eliges entrar a la voz al pulsar «Volar», DCS espera a que entres (30 segundos como mucho). El QNH sale ahora en pulgadas (29.92) y el mapa deja de consultar la web cuando sales de la página."
-    },
-    {
-      "version": "2.3.0",
-      "titulo": "Servidor: mira quién vuela y entra con ellos",
-      "fecha": "24 dic 2026 · v2.3.0",
-      "texto": "La página Servidor es nueva. Tienes el mapa en directo, quién está dentro y qué está volando, y las actividades de la misión: cuáles están en marcha y cuáles puedes empezar. También ves quién hay en los canales de voz de Discord y puedes entrar desde ahí. Y con «Volar» se copia la contraseña del servidor y se abre DCS; si no estás en voz o no tienes SRS abierto, te avisa antes."
     }
   ]
 }
