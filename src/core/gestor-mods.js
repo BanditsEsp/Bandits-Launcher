@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { Readable, Transform } = require('stream');
 const { pipeline } = require('stream/promises');
 const extract = require('extract-zip');
+const { GANCHO, ajustarPermiso } = require('./permiso-panel');
 
 const SUFIJO_RESPALDO = '.respaldo-launcher';
 // Aquí van las skins y mods propios del piloto mientras están desactivados (DCS no mira esta carpeta).
@@ -258,6 +259,14 @@ class GestorMods {
     e.dirsCreados = [];
     await this.guardar();
     this.log(`Desactivado ${id}`);
+    await this.permisoDelPanel(raiz);
+  }
+
+  // El permiso de DCS que necesita el panel del MOD BANDITS (permiso-panel.js). Si no se puede escribir,
+  // el mod queda puesto igual: el propio panel avisa en DCS de que le falta.
+  async permisoDelPanel(savedGames) {
+    const hecho = await ajustarPermiso(savedGames).catch((e) => `sin cambiar: ${e.message}`);
+    if (hecho) this.log(`Permiso del panel en autoexec.cfg: ${hecho}`);
   }
 
   async desactivarTodos() {
@@ -408,6 +417,7 @@ class GestorMods {
       await fsp.mkdir(path.dirname(hasta), { recursive: true });
       await fsp.rename(desde, hasta);
     }
+    if (e.propio.piezas.includes(GANCHO)) await this.permisoDelPanel(savedGames);
     this.log(`${e.seleccionado ? 'Activado' : 'Desactivado'} ${id} (propio)`);
   }
 
@@ -517,6 +527,7 @@ class GestorMods {
       else if (e.seleccionado && e.version) await this.activar(id, savedGames);
       else await this.desactivar(id);
     }
+    await this.permisoDelPanel(savedGames);
   }
 
   // ¿Tiene el piloto la versión que publica ahora el escuadrón? Las que puso él a mano solo
@@ -691,6 +702,7 @@ class GestorMods {
       }
       delete e.propio;
       delete e.reemplazar;
+      await this.permisoDelPanel(savedGames);
     }
     if (Array.isArray(e.externo)) {
       const quedan = await this.borrarRutas(e.externo.filter((a) => path.isAbsolute(a) && segura(a)));

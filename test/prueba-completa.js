@@ -13,6 +13,7 @@ const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = r
 const { separarArgumentos } = require('../src/core/lanzador');
 const { planificar, pedirConReintentos } = require('../tools/generar-manifest');
 const opcionesDcs = require('../src/core/opciones-dcs');
+const { GANCHO, ajustarPermiso } = require('../src/core/permiso-panel');
 
 const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'prueba-launcher-'));
 const repo = path.join(raiz, 'repo-skins');
@@ -144,6 +145,57 @@ function publicar(version, extra = []) {
   assert.ok(!existe(path.join(saved, 'Liveries', 'F-16C_50')));
   assert.ok(existe(path.join(saved, 'Liveries')), 'no borra carpetas que ya existían');
   paso('limpia las carpetas que creó y respeta las existentes');
+
+  {
+    // El panel del MOD BANDITS necesita un permiso de DCS en Config\autoexec.cfg: está solo mientras el mod está puesto.
+    const sg = path.join(raiz, 'permiso', 'DCS');
+    const cfg = path.join(sg, 'Config', 'autoexec.cfg');
+    const leer = () => fs.readFileSync(cfg, 'latin1');
+    const gp = new GestorMods({ dirDatos: path.join(raiz, 'permiso', 'datos') });
+    await gp.cargar();
+    const almacen = gp.carpetaAlmacen('mod-bandits', '1');
+    fs.mkdirSync(path.join(almacen, path.dirname(GANCHO)), { recursive: true });
+    fs.writeFileSync(path.join(almacen, GANCHO), '-- panel');
+    gp.estado.mods['mod-bandits'] = { seleccionado: true, version: '1', destino: '.', tipo: 'mod', activo: false };
+
+    await gp.aplicarSeleccion(sg);
+    const bloque = leer();
+    assert.match(bloque, /table\.insert\(net\.allow_unsafe_api, "userhooks"\)/);
+    assert.match(bloque, /table\.insert\(net\.allow_dostring_in, "server"\)/);
+    await gp.aplicarSeleccion(sg);
+    assert.strictEqual(leer(), bloque, 'no se repite');
+    gp.estado.mods['mod-bandits'].seleccionado = false;
+    await gp.aplicarSeleccion(sg);
+    assert.ok(!existe(cfg), 'si el archivo era solo nuestro, no queda');
+
+    // Un autoexec.cfg del piloto: se respeta byte a byte, tenga el salto de línea final o no
+    for (const suyo of ['options.graphics.maxfps = 90 -- mío: ñ\r\n', 'log.set_output("x")\nnet.allow_unsafe_api = { "gui" }\n', 'a = 1']) {
+      fs.mkdirSync(path.dirname(cfg), { recursive: true });
+      fs.writeFileSync(cfg, suyo, 'latin1');
+      gp.estado.mods['mod-bandits'].seleccionado = true;
+      await gp.aplicarSeleccion(sg);
+      assert.ok(leer().startsWith(suyo) && leer().includes('allow_dostring_in'), 'lo nuestro va detrás de lo suyo');
+      if (suyo.includes('\n')) assert.strictEqual(/[^\r]\n/.test(leer()), !suyo.includes('\r\n'), 'con sus mismos saltos de línea');
+      // lo que escriba después también se conserva
+      fs.appendFileSync(cfg, 'b = 2');
+      await gp.desactivarTodos();
+      assert.strictEqual(leer().replace(/\r?\n/g, ''), `${suyo}b = 2`.replace(/\r?\n/g, ''));
+      fs.writeFileSync(cfg, suyo, 'latin1');
+      await gp.aplicarSeleccion(sg);
+      await gp.desactivarTodos();
+      if (suyo.endsWith('\n')) assert.strictEqual(leer(), suyo);
+      fs.rmSync(cfg);
+    }
+
+    // Sin el panel no se crea nada, y si no se puede escribir el mod se instala igual
+    await ajustarPermiso(path.join(raiz, 'permiso', 'otra'));
+    assert.ok(!existe(path.join(raiz, 'permiso', 'otra')));
+    fs.mkdirSync(cfg);
+    await gp.aplicarSeleccion(sg);
+    assert.ok(existe(path.join(sg, GANCHO)), 'el mod queda puesto aunque falle el permiso');
+    await gp.desactivarTodos();
+    paso('permiso del panel del MOD BANDITS: se pone con el mod, se quita con él y respeta el autoexec.cfg del piloto');
+  }
 
   console.log('Actualizar');
   await g.aplicarSeleccion(saved);
