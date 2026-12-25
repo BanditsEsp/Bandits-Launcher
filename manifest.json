@@ -293,7 +293,7 @@
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/mod-bandits.zip",
       "sha256": "abe34315f4c0c84b3c5a291081101c2e5d64d2b54cf27642afa1696bdaf5f111",
       "tamano": 13508929,
-      "descripcion": "Actualmente solo vale para fondo de pantalla y música del menú",
+      "descripcion": "Fondo y música del menú de DCS, y el Panel BANDITS (en pruebas): en vuelo, Ctrl+Mayús+B abre una ventana con las misiones, el apoyo y tus preferencias de la Bandits Multimission Siria. Al instalarlo, el launcher añade a tu autoexec.cfg el permiso de DCS que necesita, que vale para todos los mods con hooks de tu PC. Al desinstalarlo, lo quita.",
       "obligatorio": false,
       "muestra": {
         "ruta": "Mods/tech/Bandits/Sounds/EditorMusic/MainMenuIn.ogg",
