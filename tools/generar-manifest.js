@@ -339,6 +339,19 @@ async function empaquetarInstalador(archivo, nombre, it, launcher, tmp) {
   return { url: subido.browser_download_url, sha256: sha256(zip), tamano: fs.statSync(zip).size, tipo: 'instalador', aviones: [], destino: '.', ejecutable: exe };
 }
 
+// La versión que dice el propio mod en su version.json (el MOD BANDITS lo lleva), para enseñar «v1.2.1» y no una fecha.
+// null si no lo lleva: esos se siguen versionando por la fecha en que se subieron.
+function versionPropia(dir) {
+  const archivo = listar(dir).find((a) => /^Mods\/tech\/[^/]+\/version\.json$/.test(a));
+  if (!archivo) return null;
+  try {
+    const { version } = JSON.parse(fs.readFileSync(path.join(dir, ...archivo.split('/')), 'utf8').replace(/^\uFEFF/, ''));
+    return /^\d+(\.\d+){1,3}$/.test(version) ? version : null;
+  } catch {
+    return null;
+  }
+}
+
 // Skins y mods que se copian a Saved Games: se reordenan en un zip con la estructura de DCS.
 async function empaquetarCopia(archivo, nombre, it, launcher, tmp) {
   const extraido = path.join(tmp, 'x');
@@ -348,10 +361,13 @@ async function empaquetarCopia(archivo, nombre, it, launcher, tmp) {
     throw new Error('no se pudo abrir el archivo');
   }
   const plan = planificar(extraido, nombre, { avion: it.avion || undefined });
+  const propia = plan.tipo === 'mod' ? versionPropia(extraido) : null;
+  // Con el mismo número, los pilotos no lo descargarían. Se mira antes de subirlo.
+  if (propia && propia === it.versionPublicada) throw new Error(`ya está publicada la ${propia}: sube el número en version.json`);
   const zip = path.join(tmp, `${it.id}.zip`);
   fabricarZip(extraido, plan, zip);
   const subido = await subirAsset(launcher, zip, `${it.id}.zip`);
-  return { url: subido.browser_download_url, sha256: sha256(zip), tamano: fs.statSync(zip).size, tipo: plan.tipo, aviones: plan.aviones, destino: '.', ejecutable: null };
+  return { url: subido.browser_download_url, sha256: sha256(zip), tamano: fs.statSync(zip).size, tipo: plan.tipo, aviones: plan.aviones, destino: '.', ejecutable: null, versionPropia: propia };
 }
 
 const empaquetar = (archivo, nombre, it, launcher, tmp) => (it.instalador
@@ -390,9 +406,10 @@ async function desdeArchivo(it, origen, launcher, previo) {
   try {
     const archivo = path.join(tmp, asset.name);
     await descargar(asset, archivo);
-    const d = await empaquetar(archivo, asset.name, it, launcher, tmp);
     // La versión solo cambia si se vuelve a subir el archivo: así no se descarga todo otra vez sin motivo.
-    const version = previo && previo.origen === asset.name && previo.subido === asset.updated_at ? previo.version : versionDe(asset);
+    const elMismo = previo && previo.origen === asset.name && previo.subido === asset.updated_at;
+    const d = await empaquetar(archivo, asset.name, { ...it, versionPublicada: elMismo ? null : previo?.version }, launcher, tmp);
+    const version = elMismo ? previo.version : d.versionPropia || versionDe(asset);
     anota(`✔ ${it.nombre}: ${d.tipo === 'livery' ? `skin de ${d.aviones.join(', ')}` : d.tipo}`);
     return aBuild({ ...d, version }, { actualizado: asset.updated_at, subido: asset.updated_at, origen: asset.name, cfgAvion: huellaCfg });
   } finally {
@@ -759,4 +776,4 @@ if (require.main === module) {
   main().catch((err) => { console.error(err); process.exit(1); });
 }
 
-module.exports = { planificar, pedirConReintentos, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide, idDrive, nombreDeCabecera };
+module.exports = { planificar, versionPropia, pedirConReintentos, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide, idDrive, nombreDeCabecera };

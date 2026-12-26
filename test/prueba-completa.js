@@ -11,7 +11,7 @@ const archiver = require('archiver');
 const { GestorMods, hashArchivo } = require('../src/core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = require('../src/core/repositorio');
 const { separarArgumentos } = require('../src/core/lanzador');
-const { planificar, pedirConReintentos } = require('../tools/generar-manifest');
+const { planificar, pedirConReintentos, versionPropia } = require('../tools/generar-manifest');
 const opcionesDcs = require('../src/core/opciones-dcs');
 const { GANCHO, ajustarPermiso } = require('../src/core/permiso-panel');
 
@@ -267,6 +267,19 @@ function publicar(version, extra = []) {
   assert.strictEqual(caso('c.zip', { 'Halcon/DESCRIPTION.LUA': '{"uh1_main", 0, "x", false};' }).copias[0].destino, 'Liveries/UH-1H/Halcon');
   assert.throws(() => caso('s.zip', { 'Bandits/description.lua': 'livery = {}' }), /no se reconoce el avión/);
   paso('GitHub deduce el avión y ordena skins sueltas, carpetas y mods (y rechaza Config/)');
+
+  {
+    const version = (texto) => {
+      const d = fs.mkdtempSync(path.join(raiz, 'version-'));
+      fs.mkdirSync(path.join(d, 'Mods', 'tech', 'Bandits'), { recursive: true });
+      if (texto !== null) fs.writeFileSync(path.join(d, 'Mods', 'tech', 'Bandits', 'version.json'), texto);
+      return versionPropia(d);
+    };
+    assert.strictEqual(version('{"version": "1.2.1"}'), '1.2.1');
+    assert.strictEqual(version('\uFEFF{"version": "1.3"}'), '1.3');
+    for (const mala of [null, '{', '{}', '{"version": "nueva"}', '{"version": "../1"}']) assert.strictEqual(version(mala), null, String(mala));
+    paso('el mod que lleva su version.json sale con su número, no con la fecha');
+  }
 
   {
     // La web puede contestar 429 (límite de peticiones) o 503 un momento: la Action espera
