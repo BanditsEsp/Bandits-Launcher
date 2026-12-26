@@ -427,11 +427,24 @@ async function estadoDrive(idD) {
   return { total, nombre, modificado, version: `${total}${modificado ? `-${new Date(modificado).getTime()}` : ''}` };
 }
 
-// La última versión del autor (etiqueta de la release de GitHub o versión del archivo de Drive).
-async function versionAutor(it) {
-  if (it.origen === 'github') return (await api(`/repos/${it.github}/releases/latest`))?.tag_name ?? null;
+// El archivo de la release del autor que se reparte.
+const archivoDe = (release, it) => release.assets.find((a) => (it.archivo ? coincide(a.name, it.archivo) : /\.(zip|rar|7z|exe)$/i.test(a.name)));
+
+// Un autor puede volver a subir su archivo sin cambiar el número de versión (PoBit v3.5.1, 25-dic): con la huella vieja, a
+// los pilotos les sale «descarga dañada». GitHub da la huella de cada archivo. Solo importa en los que se descargan
+// directamente de su repositorio: de los demás se reparte nuestra copia.
+const sigueIgual = (build, asset) => build.url !== asset.browser_download_url || !asset.digest || asset.digest === `sha256:${build.sha256}`;
+
+// ¿Ha sacado el autor otra versión, o ha cambiado el archivo de la que hay? (GitHub o Drive)
+async function hayNueva(it) {
+  if (it.origen === 'github') {
+    const release = await api(`/repos/${it.github}/releases/latest`);
+    if (!release) return false;
+    const asset = archivoDe(release, it);
+    return release.tag_name !== it.build?.version || Boolean(asset && it.build?.sha256 && !sigueIgual(it.build, asset));
+  }
   const idD = idDrive(it.url || '');
-  return idD ? (await estadoDrive(idD)).version : null;
+  return Boolean(idD) && (await estadoDrive(idD)).version !== it.build?.version;
 }
 
 // Releases de GitHub o un archivo de Google Drive, siempre en la última versión del autor.
@@ -445,14 +458,15 @@ async function desdeExterno(it, launcher, previo) {
       const ultima = await api(`/repos/${it.github}/releases/latest`);
       if (!ultima) throw new Error(`no hay releases en ${it.github}`);
       const rel = ultima;
-      const asset = rel.assets.find((a) => (it.archivo ? coincide(a.name, it.archivo) : /\.(zip|rar|7z|exe)$/i.test(a.name)));
+      const asset = archivoDe(rel, it);
       if (!asset) throw errorCon(`no hay ningún ${it.archivo || 'zip'} en la versión ${rel.tag_name} de ${it.github}`, ultima.tag_name);
       info = { ultima: ultima.tag_name, nombre: asset.name, version: rel.tag_name, actualizado: rel.published_at || asset.updated_at, origen: `${it.github}/${asset.name}`, urlDirecta: asset.browser_download_url, tamano: asset.size };
       if (previo?.sha256 && previo.version === info.version && previo.origen === info.origen && mismoModo(previo, it)
-        && (previo.url === info.urlDirecta || preparado)) return { build: previo, ultima: info.ultima };
+        && (previo.url === info.urlDirecta || preparado) && sigueIgual(previo, asset)) return { build: previo, ultima: info.ultima };
       anota(`Descargando ${info.origen} (${(asset.size / 1048576).toFixed(0)} MB)…`);
       info.archivo = path.join(tmp, limpiarNombre(asset.name));
       await bajar(asset.browser_download_url, info.archivo);
+      if (asset.digest && asset.digest !== `sha256:${sha256(info.archivo)}`) throw errorCon('la descarga de GitHub no ha llegado bien', info.ultima);
     } else {
       const idD = idDrive(it.url || '');
       if (!idD) throw new Error('enlace de Google Drive no válido');
@@ -624,15 +638,14 @@ function hayTrabajo(items) {
   return items.filter((it) => antes[it.id] !== huella(it) && (it.subida || it.asset || it.version || it.url || it.github));
 }
 
-// Mods de GitHub o Drive cuyo autor ha sacado otra versión que la publicada: también es
+// Mods de GitHub o Drive cuyo autor ha sacado otra versión que la publicada, o ha cambiado su archivo: también es
 // trabajo, para que llegue a los pilotos en la siguiente pasada de 10 minutos.
 async function versionesNuevas(items) {
   const nuevas = [];
   for (const it of items) {
     if (it.origen !== 'github' && it.origen !== 'drive') continue;
     try {
-      const ultima = await versionAutor(it);
-      if (ultima && ultima !== it.build?.version) nuevas.push(it);
+      if (await hayNueva(it)) nuevas.push(it);
     } catch (err) {
       console.log(`No se pudo mirar la versión de ${it.id}: ${err.message || err}`);
     }
@@ -776,4 +789,4 @@ if (require.main === module) {
   main().catch((err) => { console.error(err); process.exit(1); });
 }
 
-module.exports = { planificar, versionPropia, pedirConReintentos, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide, idDrive, nombreDeCabecera };
+module.exports = { planificar, versionPropia, sigueIgual, pedirConReintentos, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide, idDrive, nombreDeCabecera };

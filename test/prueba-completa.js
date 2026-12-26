@@ -11,7 +11,7 @@ const archiver = require('archiver');
 const { GestorMods, hashArchivo } = require('../src/core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = require('../src/core/repositorio');
 const { separarArgumentos } = require('../src/core/lanzador');
-const { planificar, pedirConReintentos, versionPropia } = require('../tools/generar-manifest');
+const { planificar, pedirConReintentos, versionPropia, sigueIgual } = require('../tools/generar-manifest');
 const opcionesDcs = require('../src/core/opciones-dcs');
 const { GANCHO, ajustarPermiso } = require('../src/core/permiso-panel');
 
@@ -279,6 +279,14 @@ function publicar(version, extra = []) {
     assert.strictEqual(version('\uFEFF{"version": "1.3"}'), '1.3');
     for (const mala of [null, '{', '{}', '{"version": "nueva"}', '{"version": "../1"}']) assert.strictEqual(version(mala), null, String(mala));
     paso('el mod que lleva su version.json sale con su número, no con la fecha');
+
+    const url = 'https://github.com/autor/mod/releases/download/v1/mod.zip';
+    const build = { url, sha256: 'a'.repeat(64) };
+    assert.ok(sigueIgual(build, { browser_download_url: url, digest: `sha256:${'a'.repeat(64)}` }));
+    assert.ok(!sigueIgual(build, { browser_download_url: url, digest: `sha256:${'b'.repeat(64)}` }), 'el autor lo ha vuelto a subir');
+    assert.ok(sigueIgual(build, { browser_download_url: url, digest: null }), 'sin huella no se puede saber');
+    assert.ok(sigueIgual({ url: 'https://nuestra/copia.zip', sha256: 'c'.repeat(64) }, { browser_download_url: url, digest: `sha256:${'b'.repeat(64)}` }), 'se reparte nuestra copia');
+    paso('si el autor cambia el archivo sin cambiar la versión, el catálogo se entera');
   }
 
   {
