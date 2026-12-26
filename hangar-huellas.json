@@ -20,7 +20,7 @@
   "tacview": "[\"url\",null,\"1318216368-1793647585000\",\"https://drive.google.com/file/d/1k0Yf_08NMF1-LsLgoDyT-67zM8VCH32u/view\",null,null,true,\"TacviewSetup.exe\",null,null]",
   "mod-bandits": "[\"archivo\",\"TF51_Bandits_Modpack.zip\",null,null,null,null,false,null,null,null]",
   "bheltra-vii-453": "[\"archivo\",\"BHELTRA.VII.453.zip\",null,null,null,null,false,null,\"CH-47F\",null]",
-  "cobras-low-vis": "[\"archivo\",\"VF-182.CAG.F-14B.U.zip\",null,null,null,null,false,null,null,null]",
-  "vf-182-f-14bu": "[\"archivo\",\"VF-182.F-14B.U.zip\",null,null,null,null,false,null,null,null]",
+  "cobras-low-vis": "[\"archivo\",\"VF-182.CAG.F-14B.U.zip\",null,null,null,null,false,null,\"F-14BU\",null]",
+  "vf-182-f-14bu": "[\"archivo\",\"VF-182.F-14B.U.zip\",null,null,null,null,false,null,\"F-14BU\",null]",
   "vf-182-f-14b": "[\"archivo\",\"VF-182.F-14B.zip\",null,null,null,null,false,null,null,null]"
 }
