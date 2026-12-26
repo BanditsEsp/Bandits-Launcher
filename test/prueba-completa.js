@@ -270,6 +270,13 @@ function publicar(version, extra = []) {
   assert.strictEqual(caso('BHELTRA.VII.453.zip', { 'Description.lua': '{"uh1_main", 0, "x", false};' }).copias[0].destino, 'Liveries/UH-1H/BHELTRA VII 453');
   assert.strictEqual(caso('c.zip', { 'Halcon/DESCRIPTION.LUA': '{"uh1_main", 0, "x", false};' }).copias[0].destino, 'Liveries/UH-1H/Halcon');
   assert.throws(() => caso('s.zip', { 'Bandits/description.lua': 'livery = {}' }), /no se reconoce el avión/);
+  // El F-14B y el F-14B(U) llevan las mismas texturas; DCS busca sus skins en carpetas distintas.
+  const tomcat = '{"HB_F14_EXT_01", 0, "HB_F14_EXT_01", false};';
+  for (const [nombre, carpeta] of [['VF-182.F-14B.zip', 'F-14B/VF-182 F-14B'], ['VF-182.F-14B.U.zip', 'F-14BU/VF-182 F-14B U'],
+    ['VF-182.CAG.F-14B.U.zip', 'F-14BU/VF-182 CAG F-14B U'], ['F-14B(U) Cobras.zip', 'F-14BU/F-14B(U) Cobras'], ['f14bu_x.zip', 'F-14BU/f14bu x'],
+    ['F-14B.USS.Nimitz.zip', 'F-14B/F-14B USS Nimitz']]) {
+    assert.strictEqual(caso(nombre, { 'description.lua': tomcat }).copias[0].destino, `Liveries/${carpeta}`);
+  }
   paso('GitHub deduce el avión y ordena skins sueltas, carpetas y mods (y rechaza Config/)');
 
   {

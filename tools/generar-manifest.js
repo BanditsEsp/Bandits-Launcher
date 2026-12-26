@@ -24,6 +24,7 @@ const AVIONES = {
   'F-16C_50': 'F-16C Viper',
   'C-130J-30': 'C-130J Super Hercules',
   'F-14B': 'F-14B Tomcat',
+  'F-14BU': 'F-14B(U) Tomcat',
   'F-14A-135-GR': 'F-14A Tomcat',
   'F-15ESE': 'F-15E Strike Eagle',
   'A-10C_2': 'A-10C II',
@@ -149,8 +150,12 @@ function slug(texto) {
 
 const nombreBonito = (archivo) => archivo.replace(EXTENSIONES, '').replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-function adivinarAvion(descriptionLua) {
-  for (const [re, avion] of PISTAS) if (re.test(descriptionLua)) return avion;
+// El F-14B(U) usa las mismas texturas que el F-14B, pero para DCS es otro avión, con su propia carpeta
+// de skins (F-14BU). Solo los distingue el nombre: «F-14B(U)», «F-14BU» o «F-14B.U», como lo deja GitHub.
+const ES_F14BU = /F-?14B[\s._-]*\(?U(?![a-z])/i;
+
+function adivinarAvion(descriptionLua, nombre = '') {
+  for (const [re, avion] of PISTAS) if (re.test(descriptionLua)) return avion === 'F-14B' && ES_F14BU.test(nombre) ? 'F-14BU' : avion;
   return null;
 }
 
@@ -196,7 +201,7 @@ function planificar(dir, nombreArchivo, config = {}) {
     const avion = config.avion
       || (iLiveries >= 0 && iLiveries < partes.length - 2 ? partes[iLiveries + 1] : null)
       || (padre && AVIONES[padre] ? padre : null)
-      || adivinarAvion(lua)
+      || adivinarAvion(lua, `${nombreArchivo} ${partes.join(' ')}`)
       || padre;
     if (!avion) throw new Error('no se reconoce el avión (elige su carpeta en el panel o mete la skin en una carpeta con el nombre del avión)');
     const nombreSkin = partes.length ? partes[partes.length - 1] : nombreBonito(nombreArchivo);
@@ -409,9 +414,12 @@ async function desdeArchivo(it, origen, launcher, previo) {
     // La versión solo cambia si se vuelve a subir el archivo: así no se descarga todo otra vez sin motivo.
     const elMismo = previo && previo.origen === asset.name && previo.subido === asset.updated_at;
     const d = await empaquetar(archivo, asset.name, { ...it, versionPublicada: elMismo ? null : previo?.version }, launcher, tmp);
-    const version = elMismo ? previo.version : d.versionPropia || versionDe(asset);
+    // Si cambia de carpeta sí: los pilotos tienen que quitarla del sitio de antes.
+    const mudada = elMismo && previo.avionCarpeta !== d.aviones.join(', ');
+    const ahora = new Date().toISOString();
+    const version = mudada ? versionDe({ updated_at: ahora }) : elMismo ? previo.version : d.versionPropia || versionDe(asset);
     anota(`✔ ${it.nombre}: ${d.tipo === 'livery' ? `skin de ${d.aviones.join(', ')}` : d.tipo}`);
-    return aBuild({ ...d, version }, { actualizado: asset.updated_at, subido: asset.updated_at, origen: asset.name, cfgAvion: huellaCfg });
+    return aBuild({ ...d, version }, { actualizado: mudada ? ahora : asset.updated_at, subido: asset.updated_at, origen: asset.name, cfgAvion: huellaCfg });
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
