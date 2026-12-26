@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.5.3",
+      "titulo": "El Panel BANDITS ya se abre dentro del servidor",
+      "fecha": "26 dic 2026 · v2.5.3",
+      "texto": "Al pulsar Ctrl+Mayús+B dentro del servidor salía «Falta un permiso de DCS». No era cosa de tu PC: el panel no estaba preparado para un piloto conectado. Se ha rehecho esa parte. Abre el launcher con DCS cerrado, deja que actualice el MOD BANDITS a la 1.3.0 y entra: ya en el avión, Ctrl+Mayús+B lo abre. Hace falta la misión v1.14.0; si el servidor aún no la lleva, el panel te lo dice y sigues con el F10."
+    },
+    {
       "version": "2.5.2",
       "titulo": "El instalador de PoBit se abre como administrador",
       "fecha": "26 dic 2026 · v2.5.2",
@@ -11,12 +17,6 @@
       "titulo": "PoBit se actualiza desde su propio instalador",
       "fecha": "26 dic 2026 · v2.5.1",
       "texto": "En Mods, «Actualizar» abre el instalador de PoBit que ya tienes en vez de bajarlo entero otra vez, y se conserva su carpeta, con las copias que usa para quitar el mod de DCS. Dentro de él, pulsa «Check for updates» y después «Download and install». Además, si una descarga falla, la ficha sigue dejándote reintentarla, abrir su carpeta y borrarla."
-    },
-    {
-      "version": "2.5.0",
-      "titulo": "El launcher te dice qué se ha actualizado",
-      "fecha": "26 dic 2026 · v2.5.0",
-      "texto": "Al abrirlo, un cuadro te enseña qué skins y mods tuyos tienen versión nueva y cuál tenías antes. Si está puesta la actualización automática, ya los encuentras instalados; si no, los actualizas desde ahí. Además, con el MOD BANDITS puesto y tu sesión iniciada, el Panel BANDITS (Ctrl+Mayús+B en DCS) enseña tu foto, tu escuadrón, tus horas y tus cualificaciones."
     }
   ]
 }
