@@ -783,4 +783,4 @@ class GestorMods {
   }
 }
 
-module.exports = { GestorMods, listarArchivos, hashArchivo, piezasDe, CARPETA_DESACTIVADOS, CARPETA_ANTERIORES };
+module.exports = { GestorMods, seActualizaSolo, listarArchivos, hashArchivo, piezasDe, CARPETA_DESACTIVADOS, CARPETA_ANTERIORES };

@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, screen } = requi
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
-const { GestorMods, CARPETA_ANTERIORES } = require('./core/gestor-mods');
+const { GestorMods, seActualizaSolo, CARPETA_ANTERIORES } = require('./core/gestor-mods');
 const { obtenerNoticias, obtenerMedia, obtenerLista, validarManifest } = require('./core/repositorio');
 const { leerHangar, fotosGaleria, podarRecursos, versionesInstaladas } = require('./core/hangar');
 const { Recursos } = require('./core/recursos');
@@ -10,6 +10,7 @@ const opcionesDcs = require('./core/opciones-dcs');
 const { PresenciaDiscord } = require('./core/discord');
 const { detectarSavedGames, detectarDcsExe, sitiosDcs } = require('./core/rutas');
 const { borrarConPermisos } = require('./core/borrar-con-permisos');
+const { abrirComoAdmin } = require('./core/abrir-como-admin');
 const { avisosDeMods, marcarVistos } = require('./core/avisos-mods');
 const { PerfilPanel } = require('./core/perfil-panel');
 const { GANCHO } = require('./core/permiso-panel');
@@ -689,8 +690,12 @@ function registrarIpc() {
     if (!mod || !mod.ejecutable || !e?.version) throw new Error('Primero descárgalo.');
     const exe = path.join(gestor.carpetaAlmacen(id, e.version), ...mod.ejecutable.split('/'));
     if (!fs.existsSync(exe)) throw new Error('No se encuentra el instalador. Prueba a descargarlo de nuevo.');
-    const error = await shell.openPath(exe);
-    if (error) throw new Error(error);
+    // El de PoBit, siempre como administrador. Los de SRS y Tacview ya piden ellos los permisos.
+    if (seActualizaSolo(mod)) await abrirComoAdmin(exe, { ventana: ventana.getNativeWindowHandle().readBigUInt64LE() });
+    else {
+      const error = await shell.openPath(exe);
+      if (error) throw new Error(error);
+    }
     await gestor.abiertoInstalador(id, mod);
     return estadoParaInterfaz();
   });

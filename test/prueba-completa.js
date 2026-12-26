@@ -378,6 +378,25 @@ function publicar(version, extra = []) {
     paso('un instalador que se actualiza solo conserva su carpeta, y se abre en vez de bajarlo otra vez');
   }
   {
+    // El instalador de PoBit se abre siempre como administrador: sin permisos falla a medias.
+    const { abrirComoAdmin } = require('../src/core/abrir-como-admin');
+    const { seActualizaSolo } = require('../src/core/gestor-mods');
+    assert.ok(seActualizaSolo(inst) && !seActualizaSolo({ ...inst, categoria: 'dependencia' }), 'SRS y Tacview ya piden ellos los permisos');
+    const ordenes = [];
+    const windows = (err, salida) => (programa, args, _o, cb) => {
+      ordenes.push(Buffer.from(args.at(-1), 'base64').toString('utf16le'));
+      cb(err, salida);
+    };
+    const exe = "C:\\Users\\O'Brien\\Bandits Launcher\\F16V-PoBit.exe";
+    await abrirComoAdmin(exe, { ventana: 1234n, ejecutar: windows(null, '') });
+    assert.ok(ordenes[0].includes("$i.FileName = 'C:\\Users\\O''Brien\\Bandits Launcher\\F16V-PoBit.exe'"), 'una comilla en la ruta no rompe la orden');
+    assert.ok(ordenes[0].includes("$i.WorkingDirectory = 'C:\\Users\\O''Brien\\Bandits Launcher'"));
+    assert.ok(ordenes[0].includes("$i.Verb = 'runas'") && ordenes[0].includes('[IntPtr]1234'));
+    await assert.rejects(abrirComoAdmin(exe, { ejecutar: windows(new Error('1'), 'codigo=1223\r\n') }), /acepta el aviso de Windows/);
+    await assert.rejects(abrirComoAdmin(exe, { ejecutar: windows(new Error('1'), 'codigo=5\r\n') }), /error 5 de Windows/);
+    paso('el instalador de PoBit se abre como administrador, y si no se da permiso se dice');
+  }
+  {
     // El autor cambia su archivo después de leer el catálogo: se relee y se repite una vez.
     const zip = path.join(repo, '_zips', 'raiz.zip');
     const bueno = { ...modRaiz, id: 'resubido', sha256: createHash('sha256').update(fs.readFileSync(zip)).digest('hex'), tamano: fs.statSync(zip).size };

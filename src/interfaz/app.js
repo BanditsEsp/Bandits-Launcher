@@ -303,12 +303,12 @@ function crearTarjeta(m) {
   // Qué botones tocan lo decide tarjeta.js; aquí, qué hace cada uno.
   const botones = {
     descargar: () => boton('Descargar', 'btn-primario', instalar, `Descargando ${m.nombre}…`),
-    'abrir-instalador': () => boton('Abrir instalador', 'btn-primario', () => launcher.abrirInstalador(m.id)),
+    'abrir-instalador': () => boton('Abrir instalador', 'btn-primario', () => launcher.abrirInstalador(m.id), null, 'Se abre como administrador: Windows te pide permiso'),
     'actualizar-instalador': () => boton('Actualizar', 'btn-primario', async () => {
       const nuevo = await launcher.abrirInstalador(m.id);
       avisar(`${m.nombre} se actualiza en su instalador, que se acaba de abrir: pulsa «Check for updates» y después «Download and install».`, 'info');
       return nuevo;
-    }, null, 'Abre su instalador, que se actualiza solo y conserva sus copias'),
+    }, null, 'Abre su instalador como administrador (Windows te pide permiso): se actualiza solo y conserva sus copias'),
     entero: () => {
       const b = icono('btn-borrar btn-entero', 'Descargar entero: solo si su instalador falla o no encuentra la versión nueva. Baja el paquete completo a otra carpeta y conserva el que tienes', 'M12 4v11M7 11l5 5 5-5M5 20h14');
       b.disabled = bloqueado;
