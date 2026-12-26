@@ -21,7 +21,8 @@ const conError = (fn) => async (...args) => {
   }
 };
 
-async function registrarCuenta({ dirDatos, web, alCambiar }) {
+// alPerfil(perfil): cada vez que se lee el perfil (para el Panel BANDITS de DCS, core/perfil-panel.js).
+async function registrarCuenta({ dirDatos, web, alCambiar, alPerfil = () => {} }) {
   const origenWeb = new URL(web).origin;
   const cuenta = new Cuenta({
     web: origenWeb,
@@ -58,6 +59,7 @@ async function registrarCuenta({ dirDatos, web, alCambiar }) {
   ipcMain.handle('cuenta-perfil', conError(async () => {
     const perfil = await cuenta.perfil();
     for (const u of urlsDeImagenes(perfil)) cuenta.imagenes.add(u);
+    alPerfil(perfil);
     return { perfil };
   }));
 

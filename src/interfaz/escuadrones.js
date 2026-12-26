@@ -74,4 +74,4 @@ function iconoModulo(avion) {
   return hallado ? `modulos/${hallado[1]}.png` : null;
 }
 
-if (typeof module !== 'undefined') module.exports = { escuadronDe, nombreEscuadron, parcheEscuadron, iconoModulo, OTRAS };
+if (typeof module !== 'undefined') module.exports = { ESCUADRONES, escuadronDe, nombreEscuadron, parcheEscuadron, iconoModulo, OTRAS };

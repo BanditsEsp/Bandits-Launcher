@@ -252,7 +252,8 @@ class Cuenta {
       // Sin sesión no hay perfil que enseñar; sin conexión o con la web caída, el último.
       if (err instanceof ErrorCuenta && err.codigo === 'sin-sesion') throw err;
       try {
-        return { ...JSON.parse(await fsp.readFile(this.archivoPerfil, 'utf8')), sinConexion: true };
+        const vistoEl = (await fsp.stat(this.archivoPerfil)).mtime.toISOString();
+        return { ...JSON.parse(await fsp.readFile(this.archivoPerfil, 'utf8')), sinConexion: true, vistoEl };
       } catch {
         throw new ErrorCuenta('No se puede conectar con la web del escuadrón.', 'sin-conexion');
       }

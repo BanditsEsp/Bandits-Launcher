@@ -3,7 +3,10 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('launcher', {
   estado: () => ipcRenderer.invoke('estado'),
   refrescar: () => ipcRenderer.invoke('refrescar'),
-  sincronizar: () => ipcRenderer.invoke('sincronizar'),
+  // alAbrir: la que se hace sola al abrir el launcher (lo que cambie se le cuenta al piloto).
+  sincronizar: (alAbrir = false) => ipcRenderer.invoke('sincronizar', alAbrir),
+  avisosMods: () => ipcRenderer.invoke('avisos-mods'),
+  avisosModsVistos: (ids) => ipcRenderer.invoke('avisos-mods-vistos', ids),
   cancelar: () => ipcRenderer.invoke('cancelar'),
   desinstalar: () => ipcRenderer.invoke('desinstalar'),
   seleccionar: (id, valor) => ipcRenderer.invoke('seleccionar', id, valor),

@@ -1173,6 +1173,192 @@ function publicar(version, extra = []) {
     web.close();
   }
 
+  console.log('Avisos y perfil para el panel');
+  {
+    // El cuadro de «se ha actualizado»: qué se cuenta y cuántas veces.
+    const { avisosDeMods, marcarVistos, UN_DIA } = require('../src/core/avisos-mods');
+    const sg = path.join(raiz, 'avisos', 'DCS');
+    fs.mkdirSync(sg, { recursive: true });
+    fs.mkdirSync(path.join(repo, '_zips'), { recursive: true });
+    const version = (id, v, extra = {}) => {
+      zipMinimo(path.join(repo, '_zips', `${id}-${v}.zip`), `Liveries/F-16C_50/${id}/description.lua`, `v${v}`);
+      return { id, nombre: `Skin ${id}`, avion: 'F-16C', tipo: 'livery', categoria: 'skin', destino: '.', version: v, tamano: 10, url: `${base}/releases/${id}-${v}.zip`, ...extra };
+    };
+    const ga = new GestorMods({ dirDatos: path.join(raiz, 'avisos', 'datos') });
+    await ga.cargar();
+    const de = (mods, ahora) => avisosDeMods(mods, ga, ahora).map((a) => [a.id, a.estado, a.de, a.a]);
+    const uno = [version('uno', '1'), version('dos', '1')];
+    await ga.sincronizar(uno, { savedGames: sg });
+    await ga.seleccionar('uno', true);
+    await ga.sincronizar(uno, { savedGames: sg });
+    assert.deepStrictEqual(de(uno), [], 'recién instalada: no es una actualización, y la que no tiene no cuenta');
+
+    const nuevas = [version('uno', '2'), version('dos', '2')];
+    assert.deepStrictEqual(de(nuevas), [['uno', 'pendiente', '1', '2']], 'solo la instalada');
+    const t0 = Date.now();
+    await marcarVistos(ga, avisosDeMods(nuevas, ga, t0), { ahora: t0 });
+    assert.deepStrictEqual(de(nuevas, t0 + 1000), [], 'cerrado: no sale en cada arranque');
+    assert.deepStrictEqual(de(nuevas, t0 + UN_DIA), [['uno', 'pendiente', '1', '2']], 'sigue sin instalar al día siguiente: se recuerda');
+    await ga.sincronizar(nuevas, { savedGames: sg });
+    assert.deepStrictEqual(de(nuevas, t0 + 1000), [], 'ya se le dijo: al instalarse no se repite');
+
+    // Actualizada sola por el launcher: se cuenta una vez, también si se cerró sin verlo.
+    const terceras = [version('uno', '3'), version('dos', '3')];
+    await ga.sincronizar(terceras, { savedGames: sg });
+    const otra = new GestorMods({ dirDatos: path.join(raiz, 'avisos', 'datos') });
+    await otra.cargar();
+    const hechas = avisosDeMods(terceras, otra);
+    assert.deepStrictEqual(hechas.map((a) => [a.id, a.estado, a.de, a.a]), [['uno', 'hecha', '2', '3']], 'sobrevive a cerrar el launcher');
+    await marcarVistos(otra, hechas);
+    assert.deepStrictEqual(avisosDeMods(terceras, otra), []);
+    assert.deepStrictEqual(avisosDeMods(terceras, otra, Date.now() + 30 * UN_DIA), [], 'instalada y dicha: nunca más');
+
+    // Con DCS abierto solo se avisa de que espera: cuando se instale, sí se dice.
+    const cuartas = [version('uno', '4')];
+    await marcarVistos(otra, avisosDeMods(cuartas, otra), { dcsAbierto: true });
+    assert.deepStrictEqual(avisosDeMods(cuartas, otra), [], 'no se repite el mismo día');
+    await otra.sincronizar(cuartas, { savedGames: sg });
+    assert.deepStrictEqual(avisosDeMods(cuartas, otra).map((a) => a.estado), ['hecha']);
+
+    // Desactivada, un programa (SRS) o sin catálogo: nada.
+    await otra.seleccionar('uno', false);
+    const quintas = [version('uno', '5')];
+    assert.deepStrictEqual(avisosDeMods(quintas, otra), []);
+    await otra.seleccionar('uno', true);
+    assert.deepStrictEqual(avisosDeMods([{ ...quintas[0], categoria: 'dependencia' }], otra), []);
+    assert.deepStrictEqual(avisosDeMods([], otra), []);
+
+    // Puesta a mano y de otra versión: se avisa aunque no se sepa cuál era.
+    otra.estado.mods.uno = { seleccionado: true, decidido: true, version: null, propio: { piezas: ['x'], igual: false, version: '5' } };
+    assert.deepStrictEqual(avisosDeMods(quintas, otra).map((a) => [a.estado, a.de]), [['pendiente', null]]);
+    paso('mods actualizados: se avisa una vez por versión, y al día siguiente si sigue sin instalar');
+  }
+
+  {
+    // Los cuadros que salen solos: de uno en uno y nunca encima de otro.
+    const { ColaDeCuadros, textosCuadro, cambioDeVersion } = require('../src/interfaz/avisos-mods');
+    const orden = [];
+    let libre = false;
+    const cierres = [];
+    const cuadro = (n) => () => { orden.push(n); libre = false; return new Promise((r) => cierres.push(() => { libre = true; r(); })); };
+    const respirar = () => new Promise((r) => setTimeout(r, 5));
+    const cola = new ColaDeCuadros(() => libre);
+    cola.poner(cuadro('mods'));
+    cola.poner(cuadro('otro'));
+    await respirar();
+    assert.deepStrictEqual(orden, [], 'hay otro cuadro abierto, o el launcher se está actualizando: espera');
+    libre = true;
+    cola.revisar();
+    cola.revisar();
+    await respirar();
+    assert.deepStrictEqual(orden, ['mods'], 'solo uno aunque se avise dos veces');
+    cierres.shift()();
+    await respirar();
+    assert.deepStrictEqual(orden, ['mods', 'otro'], 'al cerrarse el primero sale el siguiente');
+    cierres.shift()();
+    await respirar();
+    cola.poner(() => { throw new Error('roto'); });
+    cola.poner(cuadro('sigue'));
+    await respirar();
+    assert.deepStrictEqual(orden, ['mods', 'otro', 'sigue'], 'uno que falla no atasca la cola');
+
+    const p = (estado, extra = {}) => ({ id: estado, nombre: 'MOD BANDITS', estado, tipo: 'mod', tamano: 1, ...extra });
+    assert.deepStrictEqual(textosCuadro([p('hecha')], {}).botones.map((b) => b[1]), ['Entendido']);
+    assert.deepStrictEqual(textosCuadro([p('hecha'), p('pendiente')], {}).botones.map((b) => b[1]), ['Más tarde', 'Actualizar ahora']);
+    const volando = textosCuadro([p('pendiente')], { dcsAbierto: true });
+    assert.deepStrictEqual(volando.botones.map((b) => b[1]), ['Entendido'], 'con DCS abierto no se ofrece instalar');
+    assert.match(volando.texto, /DCS está abierto/);
+    assert.strictEqual(cambioDeVersion('2026.12.13.1200', '2026.12.25.1831', (v) => (v.includes('.13.') ? '13 dic' : '25 dic')), '13 dic → 25 dic');
+    assert.strictEqual(cambioDeVersion(null, '2', (v) => `v${v}`), 'v2');
+    assert.strictEqual(cambioDeVersion('2026.12.25.0900', '2026.12.25.1831', () => '25 dic'), '25 dic', 'dos en el mismo día: no «25 dic → 25 dic»');
+    paso('cuadros: en cola, nunca superpuestos, y con DCS abierto no se ofrece instalar');
+  }
+
+  {
+    // Los datos del perfil que lee el Panel BANDITS dentro de DCS.
+    const { PerfilPanel, datosDelPerfil } = require('../src/core/perfil-panel');
+    const perfil = {
+      version: 2,
+      piloto: { id: 77, apodo: 'Ñandú', nombreReal: 'No Debe Salir', avatar: 'https://banditsesp.com/a.webp', situacion: { clave: 'active', texto: 'Activo' }, mando: true, perfilUrl: 'https://banditsesp.com/profile/77' },
+      cifras: { horas: 123.4 },
+      historial: [{ escuadron: 'Titans' }, { escuadron: 'BANDITS' }, { escuadron: 'Bandits' }, { escuadron: 'INVITADOS' }],
+      cualificaciones: { evaluaciones: [
+        { nombre: 'BCR 2', aeronave: { nombre: 'F-16C' }, resultado: { clave: 'repetir' } },
+        { nombre: 'BCR 1', aeronave: { nombre: 'F-16C' }, resultado: { clave: 'apto' } },
+        { nombre: 'BCR 2', aeronave: { nombre: 'F-16C' }, resultado: { clave: 'apto' } },
+        { nombre: 'BCR 1', aeronave: null, resultado: { clave: 'apto' } },
+      ] },
+    };
+    const cuando = new Date('2026-12-26T12:00:00Z');
+    assert.deepStrictEqual(datosDelPerfil(perfil, cuando), {
+      v: 1, nombre: 'Ñandú', escuadron: '117th FS "BANDITS"', escuadron_clave: 'bandits', rango: 'Mando', estado: 'Activo', horas: 123.4,
+      cualificaciones: ['BCR 1 · F-16C', 'BCR 1'], actualizado: '2026-12-26T12:00:00.000Z',
+    }, 'solo lo del contrato, sin nombre real ni ids; una repetida después no cuenta');
+    assert.deepStrictEqual(datosDelPerfil({ piloto: { apodo: 'Solo' } }, cuando), { v: 1, nombre: 'Solo', actualizado: '2026-12-26T12:00:00.000Z' }, 'lo que no se tiene se omite');
+
+    const sg = path.join(raiz, 'perfil', 'DCS');
+    const dir = path.join(sg, 'Config', 'BanditsPanel');
+    const conMod = () => { fs.mkdirSync(path.dirname(path.join(sg, GANCHO)), { recursive: true }); fs.writeFileSync(path.join(sg, GANCHO), '-- panel'); };
+    const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+    let conectado = true;
+    let falla = false;
+    const conversiones = [];
+    const panel = new PerfilPanel({
+      conectado: () => conectado,
+      leerImagen: async (u) => Buffer.from(u),
+      aPng: async (datos, modo) => { conversiones.push(modo); if (falla) throw new Error('imagen rota'); return PNG; },
+      margenMs: 200,
+    });
+    const archivos = () => (existe(dir) ? fs.readdirSync(dir).sort() : []);
+    await panel.poner(sg, perfil);
+    assert.deepStrictEqual(archivos(), [], 'sin el MOD BANDITS no se escribe nada');
+    conMod();
+    await panel.sincronizar(sg);
+    assert.deepStrictEqual(archivos(), ['avatar.png', 'escuadron.png', 'perfil.json'], 'al instalar el mod, con el perfil que ya se tenía');
+    assert.deepStrictEqual(conversiones, ['cubrir', 'encajar']);
+    const escrito = JSON.parse(fs.readFileSync(path.join(dir, 'perfil.json'), 'utf8'));
+    assert.strictEqual(escrito.nombre, 'Ñandú');
+    assert.ok(!/77|No Debe Salir|https?:/.test(JSON.stringify(escrito)), 'ni id, ni nombre real, ni enlaces');
+    assert.ok(fs.readFileSync(path.join(dir, 'avatar.png')).equals(PNG));
+    await panel.sincronizar(sg);
+    assert.strictEqual(conversiones.length, 2, 'si no cambia nada no se vuelve a convertir');
+
+    // Lo que falle se queda sin poner, sin lanzar nada: ni una imagen rota ni una que no contesta.
+    falla = true;
+    await panel.poner(sg, { ...perfil, piloto: { ...perfil.piloto, apodo: 'Otro', avatar: 'https://banditsesp.com/b.webp' } });
+    assert.deepStrictEqual(archivos(), ['escuadron.png', 'perfil.json'], 'el avatar viejo no se queda con el perfil nuevo');
+    const lento = new PerfilPanel({ conectado: () => true, leerImagen: async () => PNG, aPng: () => new Promise(() => {}), margenMs: 30 });
+    await lento.poner(sg, perfil);
+    assert.deepStrictEqual(archivos(), ['perfil.json']);
+    fs.writeFileSync(path.join(raiz, 'perfil', 'archivo'), 'no es una carpeta');
+    await lento.poner(path.join(raiz, 'perfil', 'archivo'), perfil);
+    await lento.poner('', perfil);
+
+    // Sin sesión, o sin el mod, los tres fuera; lo que guarde ahí el propio panel no se toca.
+    falla = false;
+    await panel.poner(sg, perfil);
+    fs.writeFileSync(path.join(dir, 'otro.lua'), 'del panel');
+    conectado = false;
+    await panel.sincronizar(sg);
+    assert.deepStrictEqual(archivos(), ['otro.lua']);
+    fs.rmSync(path.join(dir, 'otro.lua'));
+    conectado = true;
+    await panel.poner(sg, perfil);
+    assert.strictEqual(archivos().length, 3);
+
+    // El gestor avisa cada vez que pone o quita mods.
+    let avisos = 0;
+    const gp = new GestorMods({ dirDatos: path.join(raiz, 'perfil', 'datos'), alCambiarPanel: (donde) => { avisos++; return panel.sincronizar(donde); } });
+    await gp.cargar();
+    gp.estado.mods['mod-bandits'] = { seleccionado: true, version: null, tipo: 'mod', propio: { piezas: [GANCHO], igual: true, version: '1' } };
+    await gp.aplicarSeleccion(sg);
+    assert.ok(avisos > 0 && archivos().length === 3);
+    await gp.borrarDelPc('mod-bandits', sg);
+    await panel.listo();
+    assert.deepStrictEqual(archivos(), [], 'al quitar el mod se van');
+    paso('perfil para el panel: solo con el mod y la sesión, sin datos privados, y nada de lo que falle molesta');
+  }
+
   servidor.closeAllConnections();
   servidor.close();
   fs.rmSync(raiz, { recursive: true, force: true });

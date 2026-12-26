@@ -279,6 +279,22 @@ button.pf-medalla:hover { background: var(--acento-suave); border-color: var(--b
 .dl-no-mostrar input { width: 15px; height: 15px; accent-color: var(--acento-fuerte); }
 .dl-botones { margin-top: 16px; }
 
+/* Con muchos, se mueve la lista y no los botones. */
+.dialogo-mods { width: min(560px, 92vw); max-height: 88vh; overflow: hidden; }
+.dialogo-mods[open] { display: flex; flex-direction: column; }
+.dialogo-mods .dialogo-cabecera { flex: none; }
+.dialogo-mods .dialogo-contenido { display: flex; flex-direction: column; min-height: 0; max-height: none; overflow: hidden; }
+.dialogo-mods p { flex: none; }
+.dialogo-mods .dl-lista { flex: 0 1 auto; min-height: 58px; max-height: none; }
+.dialogo-mods .dl-botones { flex: none; }
+.am-item { flex: none; border-left-color: var(--aviso); }
+.am-item.puesto { border-left-color: var(--ok); }
+.am-emblema { width: 26px; height: 26px; object-fit: contain; flex: none; }
+.am-version { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }
+.am-version strong { font-weight: 400; font-size: 13px; color: var(--texto); }
+.am-version span { font-size: 11px; color: var(--aviso); }
+.am-item.puesto .am-version span { color: var(--ok); }
+
 /* ── Inicio: autor de la foto del fondo (arriba a la derecha, bajo la marca) ── */
 .credito-foto { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 40px; margin-top: 16px; opacity: 0; transform: translateY(6px); transition: opacity 0.5s, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .credito-foto.visible { opacity: 1; transform: none; }

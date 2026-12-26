@@ -10,6 +10,9 @@ const opcionesDcs = require('./core/opciones-dcs');
 const { PresenciaDiscord } = require('./core/discord');
 const { detectarSavedGames, detectarDcsExe, sitiosDcs } = require('./core/rutas');
 const { borrarConPermisos } = require('./core/borrar-con-permisos');
+const { avisosDeMods, marcarVistos } = require('./core/avisos-mods');
+const { PerfilPanel } = require('./core/perfil-panel');
+const { GANCHO } = require('./core/permiso-panel');
 const {
   lanzarDcs, argumentosDcs, dcsEnEjecucion, abrirPrograma, reparacionDcs, abrirUpdater, lanzarDesinstalacion,
   compararVersiones, versionDcsLocal, ultimaVersionDcs, CHANGELOG_DCS,
@@ -48,7 +51,21 @@ const hostWeb = new URL(config.web || 'https://banditsesp.com').hostname.replace
 // Las fotos del carrusel y sus autores: la web, su almacenamiento y los avatares de Discord.
 const recursos = new Recursos({ dirDatos, hostsPermitidos: [hostWeb, 'discordapp.com'] });
 if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) recursos.permitido = () => true;
-const gestor = new GestorMods({ dirDatos, log: (m) => console.log('[mods]', m), borrarConPermisos });
+// Los datos del piloto para el Panel BANDITS de DCS. Las imágenes las convierte la interfaz (perfil.js):
+// los avatares vienen en WebP y Electron solo los sabe leer en una página.
+const perfilPanel = new PerfilPanel({
+  conectado: () => Boolean(cuenta?.estado().conectado),
+  leerImagen: (url) => recursos.obtener(url),
+  aPng: async (datos, modo) => Buffer.from(await ventana.webContents.executeJavaScript(
+    `aPngCuadrado(${JSON.stringify(datos.toString('base64'))}, ${JSON.stringify(modo)})`), 'base64'),
+  log: (m) => console.log('[panel]', m),
+});
+const gestor = new GestorMods({
+  dirDatos,
+  log: (m) => console.log('[mods]', m),
+  borrarConPermisos,
+  alCambiarPanel: (savedGames) => { if (cuenta) perfilPanel.sincronizar(savedGames); },
+});
 
 let cola = Promise.resolve();
 const enCola = (fn) => (cola = cola.then(fn, fn));
@@ -210,6 +227,18 @@ async function sincronizar() {
   detectados.push(...r.detectados);
   if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
   return { errores: r.errores, cancelado: r.cancelado, apartados: r.apartados };
+}
+
+// Lo que actualiza el propio piloto con un botón ya lo sabe: no se le vuelve a contar al abrir el launcher.
+async function darPorSabidas(ids = null) {
+  const hechas = avisosDeMods(manifest.mods, gestor).filter((a) => a.estado === 'hecha' && (!ids || ids.includes(a.id)));
+  await marcarVistos(gestor, hechas);
+}
+
+// El perfil que enseña el Panel BANDITS, al día mientras el launcher está abierto.
+async function refrescarPerfilPanel() {
+  if (!cuenta?.estado().conectado || !fs.existsSync(path.join(ajustes.savedGames || '', GANCHO))) return;
+  await perfilPanel.poner(ajustes.savedGames, await cuenta.perfil());
 }
 
 // Skins y mods que el piloto ya tiene puestos por su cuenta: se dan por instalados y no se descargan.
@@ -415,7 +444,22 @@ function registrarIpc() {
     return estadoParaInterfaz();
   }));
 
-  ipcMain.handle('sincronizar', () => enCola(async () => estadoParaInterfaz(await sincronizar())));
+  ipcMain.handle('sincronizar', (_e, alAbrir = false) => enCola(async () => {
+    if (dcsAbierto || (await dcsEnEjecucion())) return estadoParaInterfaz({ errores: ['Cierra DCS antes de actualizar las skins y los mods.'] });
+    const r = await sincronizar();
+    if (alAbrir !== true) await darPorSabidas();
+    return estadoParaInterfaz(r);
+  }));
+
+  // El cuadro de skins y mods actualizados (interfaz/avisos-mods.js).
+  ipcMain.handle('avisos-mods', () => enCola(async () => ({
+    avisos: avisosDeMods(manifest.mods, gestor),
+    dcsAbierto: dcsAbierto || (await dcsEnEjecucion()),
+  })));
+  ipcMain.handle('avisos-mods-vistos', (_e, ids) => enCola(async () => {
+    const vistos = avisosDeMods(manifest.mods, gestor).filter((a) => [].concat(ids).includes(a.id));
+    await marcarVistos(gestor, vistos, { dcsAbierto: dcsAbierto || (await dcsEnEjecucion()) });
+  }));
 
   // Fuera de la cola: tiene que poder cortar la descarga que la ocupa.
   ipcMain.handle('cancelar', () => gestor.cancelar());
@@ -426,6 +470,7 @@ function registrarIpc() {
     const antes = { ...(gestor.entrada(id) || {}) };
     await gestor.seleccionar(id, valor);
     const r = valor ? await sincronizar() : { errores: [] };
+    await darPorSabidas([id]);
     if (r.cancelado && !gestor.entrada(id).version) {
       // Instalación cancelada: queda como estaba (si era nueva, vuelve a salir como nueva).
       Object.assign(gestor.entrada(id), { seleccionado: Boolean(antes.seleccionado), decidido: Boolean(antes.decidido) });
@@ -466,6 +511,7 @@ function registrarIpc() {
     const { errores, cancelado } = await sincronizar();
     if (cancelado) return estadoParaInterfaz({ errores, cancelado });
     await gestor.aplicarSeleccion(ajustes.savedGames);
+    await perfilPanel.listo();
     if (ajustes.modoSesion) {
       gestor.estado.sesionActiva = true;
       await gestor.guardar();
@@ -517,6 +563,7 @@ function registrarIpc() {
     await guardarAjustes();
     discord.activar(ajustes.discord);
     if (antes.savedGames !== ajustes.savedGames || ajustes.modoSesion) await gestor.desactivarTodos();
+    if (antes.savedGames !== ajustes.savedGames) await perfilPanel.quitar(antes.savedGames);
     if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
     return estadoParaInterfaz();
   }));
@@ -572,6 +619,7 @@ function registrarIpc() {
       if (e && !e.version && !e.propio && !e.externo) await gestor.seleccionar(id, true);
     }
     const r = await sincronizar();
+    await darPorSabidas(copias.map((c) => c.id));
     const fallidas = copias.filter((c) => c.rutas.some((x) => quedan.includes(x))).length;
     return estadoParaInterfaz({ ...r, errores: [...errores, ...(r.errores || [])], copiasBorradas: copias.length - fallidas });
   }));
@@ -667,6 +715,7 @@ function registrarIpc() {
     if (path.dirname(dirDatos) !== app.getPath('appData') || !/bandits/i.test(path.basename(dirDatos))) throw new Error('Carpeta de datos inesperada; no se borra nada.');
     await gestor.desactivarTodos();
     await gestor.restaurarPropios(ajustes.savedGames); // las del piloto que estaban desactivadas, a su sitio
+    await perfilPanel.quitar(ajustes.savedGames);
     discord.activar(false);
     lanzarDesinstalacion({ pid: process.pid, datos: dirDatos, desinstalador });
     setTimeout(() => app.exit(0), 500);
@@ -738,12 +787,15 @@ if (!app.requestSingleInstanceLock()) {
     cuenta = await registrarCuenta({
       dirDatos,
       web: (!app.isPackaged && process.env.LAUNCHER_WEB) || config.web || 'https://banditsesp.com',
+      alPerfil: (perfil) => perfilPanel.poner(ajustes.savedGames, perfil),
       alCambiar: () => enCola(async () => {
+        perfilPanel.sincronizar(ajustes.savedGames); // al salir se borra
         await refrescarRepositorio();
         await detectarEnPc();
         enviar('estado', estadoParaInterfaz());
       }),
     });
+    perfilPanel.sincronizar(ajustes.savedGames); // sin sesión no queda nada de la última vez
     registrarHangar({ cuenta, mods: () => manifest.mods });
     docs = registrarDocs({ cuenta, dirDatos, ajustes: () => ajustes, guardar: guardarAjustes, ventana: () => ventana });
     await refrescarRepositorio();
@@ -764,6 +816,7 @@ if (!app.requestSingleInstanceLock()) {
       await refrescarRepositorio();
       await detectarEnPc();
       enviar('estado', estadoParaInterfaz());
+      refrescarPerfilPanel().catch((e) => console.log('[panel]', e.message));
     }), 15 * 60 * 1000);
 
     configurarActualizador();

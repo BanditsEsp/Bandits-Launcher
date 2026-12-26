@@ -86,8 +86,10 @@ async function hashArchivo(ruta) {
 class GestorMods {
   // borrarConPermisos(rutas): borra como administrador (aviso de Windows) lo que no se deja borrar
   // sin permisos, como una skin vieja en la carpeta de DCS dentro de Archivos de programa.
-  constructor({ dirDatos, log = () => {}, borrarConPermisos = null }) {
+  // alCambiarPanel(savedGames): se llama cada vez que se ponen o se quitan mods (perfil-panel.js).
+  constructor({ dirDatos, log = () => {}, borrarConPermisos = null, alCambiarPanel = null }) {
     this.dirDatos = dirDatos;
+    this.alCambiarPanel = alCambiarPanel;
     this.borrarConPermisos = borrarConPermisos;
     this.almacen = path.join(dirDatos, 'almacen');
     this.tmp = path.join(dirDatos, 'almacen', '.tmp');
@@ -267,6 +269,7 @@ class GestorMods {
   async permisoDelPanel(savedGames) {
     const hecho = await ajustarPermiso(savedGames).catch((e) => `sin cambiar: ${e.message}`);
     if (hecho) this.log(`Permiso del panel en autoexec.cfg: ${hecho}`);
+    this.alCambiarPanel?.(savedGames); // sin esperar: no puede retrasar a los mods
   }
 
   async desactivarTodos() {
@@ -492,6 +495,9 @@ class GestorMods {
       const enAlmacen = e.version && (await existe(this.carpetaAlmacen(mod.id, e.version)));
       if (!e.seleccionado || (enAlmacen && e.version === mod.version)) continue;
       if (signal.aborted) { cancelado = true; break; }
+      // Ya tenía otra versión: es una actualización, y se le cuenta (avisos-mods.js). De una suya
+      // solo se sabe cuál era si coincidía con una del escuadrón.
+      const tenia = e.version || suya ? { de: e.version || (suya?.igual ? suya.version : null), a: mod.version } : null;
 
       try {
         await this.descargar(mod, onProgreso, signal);
@@ -501,6 +507,8 @@ class GestorMods {
         if (e.propio) apartados.push(await this.apartarPropio(mod, savedGames));
         else if (e.externo) apartados.push(await this.apartarExterno(mod, savedGames));
         e.version = mod.version;
+        if (tenia) e.actualizada = tenia;
+        else delete e.actualizada;
         await this.guardar();
         await this.borrarVersionesViejas(mod.id, mod.version);
         if (estabaActivo && savedGames) await this.activar(mod.id, savedGames);

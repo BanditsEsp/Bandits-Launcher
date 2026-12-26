@@ -691,13 +691,16 @@ function pintarAvisoActualizaciones() {
 $('btn-actualizar-skins').addEventListener('click', () => accion(() => launcher.sincronizar(), 'Actualizando skins y mods…'));
 $('btn-ver-skins').addEventListener('click', () => irA(porActualizar().some((m) => m.tipo === 'livery') ? 'skins' : 'mods'));
 
+// Devuelve lo que devuelva `fn` (el estado nuevo), o undefined si no se ha podido.
 async function accion(fn, textoInicio) {
-  if (ocupado) return;
+  if (ocupado) return undefined;
   ocupado = true;
   if (textoInicio) ponerProgreso(textoInicio, 0);
   pintar();
+  let hecho;
   try {
     const nuevo = await fn();
+    hecho = nuevo;
     if (nuevo) estado = nuevo;
     for (const e of nuevo?.errores || []) avisar(e);
     if (nuevo?.cancelado) avisar('Descarga cancelada', 'info');
@@ -715,6 +718,7 @@ async function accion(fn, textoInicio) {
     for (const k of Object.keys(progresoPorMod)) if (progresoPorMod[k].fase !== 'error') delete progresoPorMod[k];
     pintar();
   }
+  return hecho;
 }
 
 function mostrarCancelar(visible) {
@@ -1071,7 +1075,5 @@ function iniciarFondos(inicial) {
   setTimeout(() => document.body.classList.remove('arrancando'), 1600);
   cargarIdentidad();
   for (const a of estado.avisosManifest || []) console.warn('manifest:', a);
-  if (estado.ajustes.autoActualizar && estado.mods.some((m) => m.seleccionado && !m.alDia)) {
-    accion(() => launcher.sincronizar(), 'Descargando novedades del escuadrón…');
-  }
+  await ponerModsAlDia(); // avisos-mods.js
 })();

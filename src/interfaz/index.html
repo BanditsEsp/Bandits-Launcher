@@ -449,6 +449,24 @@
     </div>
   </dialog>
 
+  <!-- Skins y mods actualizados, al abrir el launcher (avisos-mods.js). -->
+  <dialog id="dialogo-mods" class="dialogo dialogo-mods" aria-labelledby="am-titulo" aria-describedby="am-texto">
+    <div class="dialogo-cabecera">
+      <div>
+        <div class="kicker">Hangar</div>
+        <h2 id="am-titulo"></h2>
+      </div>
+      <button id="am-cerrar" class="btn-flecha" title="Cerrar" aria-label="Cerrar">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="dialogo-contenido">
+      <p id="am-texto"></p>
+      <ul id="am-lista" class="dl-lista"></ul>
+      <div id="am-botones" class="fila-botones dl-botones"></div>
+    </div>
+  </dialog>
+
   <dialog id="dialogo-voz" class="dialogo dialogo-voz">
     <div class="dialogo-cabecera">
       <div>
@@ -506,6 +524,7 @@
 
   <div id="avisos" class="avisos"></div>
   <script src="escuadrones.js"></script>
+  <script src="avisos-mods.js"></script>
   <script src="app.js"></script>
   <script src="graficos.js"></script>
   <script src="perfil.js"></script>

@@ -39,6 +39,22 @@ function ponerImagen(img, url) {
   });
 }
 
+// Una imagen (en base64, de cualquier formato que lea una página) a PNG de 256×256, también en base64.
+// «cubrir» recorta lo que sobra (la foto); «encajar» la deja entera con transparencia alrededor (el
+// parche). La llama main.js para el Panel BANDITS de DCS, que solo lee PNG.
+async function aPngCuadrado(base64, modo) {
+  const LADO = 256;
+  const datos = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const img = await createImageBitmap(new Blob([datos]));
+  const escala = (modo === 'cubrir' ? Math.max : Math.min)(LADO / img.width, LADO / img.height);
+  const [ancho, alto] = [img.width * escala, img.height * escala];
+  const lienzo = Object.assign(document.createElement('canvas'), { width: LADO, height: LADO });
+  const c = lienzo.getContext('2d');
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(img, (LADO - ancho) / 2, (LADO - alto) / 2, ancho, alto);
+  return lienzo.toDataURL('image/png').split(',')[1];
+}
+
 function imagen(clase, url, alt = '') {
   const img = el('img', clase);
   img.alt = alt;
