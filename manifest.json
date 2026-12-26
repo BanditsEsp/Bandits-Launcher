@@ -433,8 +433,8 @@
       "actualizado": "2026-12-25T18:05:14Z",
       "origen": "Jonitane/F16V-PoBit-Downloads/POBIT_F16V-V3.5.1.zip",
       "url": "https://github.com/Jonitane/F16V-PoBit-Downloads/releases/download/v3.5.1/POBIT_F16V-V3.5.1.zip",
-      "sha256": "bdea2521255e1eda680b68c9fa8985793743d7873ffc636c17d110a292e5feb6",
-      "tamano": 1083088240,
+      "sha256": "728a4de0aae75db37afe272c24d9faec58355c376c747b52d4c2441b87bd0e77",
+      "tamano": 1083091473,
       "descripcion": "Se instala con su propio programa",
       "obligatorio": false,
       "ejecutable": "F16V-PoBit/F16V-PoBit.exe"
