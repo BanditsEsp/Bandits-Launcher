@@ -13,6 +13,11 @@ const CARPETA_DESACTIVADOS = 'Bandits Launcher - desactivados';
 // Y aquí, su versión cuando elige cambiarla por la del escuadrón (tampoco la mira DCS).
 const CARPETA_ANTERIORES = 'Bandits Launcher - versiones anteriores';
 
+// Un mod que trae su propio instalador (PoBit) se actualiza desde él, y guarda en su carpeta las copias con
+// las que se quita de DCS: el launcher lo descarga una vez y no lo cambia por otro. Los programas (SRS,
+// Tacview) no: su instalador es de usar y tirar.
+const seActualizaSolo = (mod) => mod.tipo === 'instalador' && mod.categoria !== 'dependencia';
+
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 
 // Piezas de una skin o mod, relativas a Saved Games\DCS: su carpeta (Liveries/<avión>/<skin>,
@@ -145,6 +150,11 @@ class GestorMods {
     const res = await fetch(mod.url, { redirect: 'follow', signal });
     if (!res.ok || !res.body) throw new Error(`Descarga fallida de ${mod.nombre} (HTTP ${res.status})`);
     const total = Number(res.headers.get('content-length')) || mod.tamano || 0;
+    // El autor ha cambiado su archivo desde que se hizo el catálogo: se sabe por el tamaño, sin bajarlo entero.
+    if (mod.sha256 && mod.tamano && total !== mod.tamano && !res.headers.get('content-encoding')) {
+      await res.body.cancel().catch(() => {});
+      throw Object.assign(new Error(`${mod.nombre}: su autor ha cambiado el archivo y el catálogo todavía no lo tiene. Vuelve a intentarlo dentro de unos minutos.`), { codigo: 'huella' });
+    }
     const hash = crypto.createHash('sha256');
     let recibido = 0;
     let ultimoAviso = 0;
@@ -163,7 +173,7 @@ class GestorMods {
     const digest = hash.digest('hex');
     if (mod.sha256 && digest !== mod.sha256) {
       await fsp.rm(zip, { force: true });
-      throw new Error(`${mod.nombre}: descarga dañada, vuelve a intentarlo.`);
+      throw Object.assign(new Error(`${mod.nombre}: descarga dañada, vuelve a intentarlo.`), { codigo: 'huella' });
     }
 
     onProgreso({ id: mod.id, fase: 'descomprimiendo' });
@@ -173,6 +183,19 @@ class GestorMods {
     await fsp.mkdir(path.dirname(final), { recursive: true });
     await fsp.rename(carpetaTmp, final);
     return final;
+  }
+
+  // Si el archivo no es el que dice el catálogo, se relee (releer) por si ya está el nuevo y se repite una vez.
+  async descargarAlDia(mod, onProgreso, signal, releer) {
+    try {
+      await this.descargar(mod, onProgreso, signal);
+      return mod;
+    } catch (err) {
+      const nuevo = err.codigo === 'huella' ? await releer?.(mod.id) : null;
+      if (!nuevo || (nuevo.sha256 === mod.sha256 && nuevo.tamano === mod.tamano)) throw err;
+      await this.descargar(nuevo, onProgreso, signal);
+      return nuevo;
+    }
   }
 
   carpetaAlmacen(id, version) {
@@ -455,7 +478,7 @@ class GestorMods {
     return piezasDe(mod.destino, archivos.map((a) => a.split(path.sep).join('/')));
   }
 
-  async sincronizar(mods, { savedGames, sitiosDcs, obtenerLista, guardarCopias = true, onProgreso = () => {} } = {}) {
+  async sincronizar(mods, { savedGames, sitiosDcs, obtenerLista, guardarCopias = true, releer = null, onProgreso = () => {} } = {}) {
     const ids = new Set(mods.map((m) => m.id));
     const errores = [];
     let cancelado = false;
@@ -478,7 +501,8 @@ class GestorMods {
       }
     }
 
-    for (const mod of mods) {
+    for (const publicado of mods) {
+      let mod = publicado;
       const e = (this.estado.mods[mod.id] ||= { seleccionado: false, decidido: false, activo: false, version: null });
       e.destino = mod.destino;
       e.tipo = mod.tipo;
@@ -493,14 +517,14 @@ class GestorMods {
       // Ya la tiene el piloto: no se descarga, salvo que haya que cambiar la suya por la nuestra.
       if ((e.externo || e.propio) && !e.reemplazar) continue;
       const enAlmacen = e.version && (await existe(this.carpetaAlmacen(mod.id, e.version)));
-      if (!e.seleccionado || (enAlmacen && e.version === mod.version)) continue;
+      if (!e.seleccionado || (enAlmacen && (e.version === mod.version || (seActualizaSolo(mod) && !e.entero)))) continue;
       if (signal.aborted) { cancelado = true; break; }
       // Ya tenía otra versión: es una actualización, y se le cuenta (avisos-mods.js). De una suya
       // solo se sabe cuál era si coincidía con una del escuadrón.
       const tenia = e.version || suya ? { de: e.version || (suya?.igual ? suya.version : null), a: mod.version } : null;
 
       try {
-        await this.descargar(mod, onProgreso, signal);
+        mod = await this.descargarAlDia(mod, onProgreso, signal, releer);
         const estabaActivo = e.activo;
         if (estabaActivo) await this.desactivar(mod.id);
         // Solo con la nuestra ya descargada se aparta la suya: si falla, se queda como estaba.
@@ -510,7 +534,7 @@ class GestorMods {
         if (tenia) e.actualizada = tenia;
         else delete e.actualizada;
         await this.guardar();
-        await this.borrarVersionesViejas(mod.id, mod.version);
+        if (!seActualizaSolo(mod)) await this.borrarVersionesViejas(mod.id, mod.version);
         if (estabaActivo && savedGames) await this.activar(mod.id, savedGames);
         onProgreso({ id: mod.id, fase: 'listo' });
       } catch (err) {
@@ -522,6 +546,8 @@ class GestorMods {
         }
         errores.push(err.message);
         onProgreso({ id: mod.id, fase: 'error', mensaje: err.message });
+      } finally {
+        delete e.entero;
       }
     }
     this.abortador = null;
@@ -545,9 +571,30 @@ class GestorMods {
   // DCS (externas); solo si no se pudieron comparar (sin lista) se dan por buenas.
   alDia(id, mod) {
     const e = this.entrada(id) || {};
+    if (seActualizaSolo(mod) && e.version) return true; // si hay otra, novedad()
     if (e.externo) return !e.externoInfo || (Boolean(e.externoInfo.igual) && e.externoInfo.version === mod.version);
     if (e.propio) return Boolean(e.propio.igual) && e.propio.version === mod.version;
     return e.version === mod.version;
+  }
+
+  // ¿Ha sacado el autor otra versión de un mod con su propio instalador? Hasta que el piloto lo abre para
+  // actualizarlo: lo que hace después dentro de él no lo sabe el launcher.
+  novedad(id, mod) {
+    const e = this.entrada(id);
+    return Boolean(seActualizaSolo(mod) && e?.version && ![e.version, e.abierta].includes(mod.version));
+  }
+
+  async abiertoInstalador(id, mod) {
+    if (!this.novedad(id, mod)) return;
+    this.entrada(id).abierta = mod.version;
+    await this.guardar();
+  }
+
+  // Bajar el paquete entero aunque ya tenga uno (el suyo está estropeado o es de los que no se actualizan):
+  // va a otra carpeta y la de antes se queda.
+  async pedirEntero(id) {
+    this.entrada(id).entero = true;
+    await this.guardar();
   }
 
   // Mueve la versión del piloto (esté activa o desactivada) a Saved Games\DCS\Bandits Launcher -

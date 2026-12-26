@@ -308,6 +308,10 @@ function lineaVersiones(m) {
   } else if (!m.versionLocal) {
     parte('Sin descargar', 'falta');
     parte(`Última: ${textoVersion(m.version)}`);
+  } else if (m.tipo === 'instalador' && m.versionLocal !== m.version) {
+    // Se actualiza desde su propio instalador: aquí solo se sabe con qué versión se descargó.
+    parte(`Descargada: ${textoVersion(m.versionLocal)}`, m.novedad ? 'viejo' : 'ok');
+    parte(m.novedad ? `Nueva: ${textoVersion(m.version)}` : 'Se actualiza desde su instalador', m.novedad ? 'nueva' : '');
   } else if (m.alDia) {
     parte(`Descargada: ${textoVersion(m.versionLocal)}`, 'ok');
     parte('Al día', 'ok');

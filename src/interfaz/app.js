@@ -198,7 +198,7 @@ function etiquetaMod(m) {
   if (m.externo) return ['En la carpeta de DCS', 'activo'];
   if (m.propio) return m.seleccionado ? [m.propio.igual ? 'Tuya · activa' : 'Tuya · otra versión', 'activo'] : ['Tuya · desactivada', ''];
   if (!m.seleccionado) return m.versionLocal ? ['Desactivada', ''] : ['No instalada', ''];
-  if (m.tipo === 'instalador') return m.versionLocal ? (m.alDia ? ['Descargado', 'listo'] : ['Actualización', 'pendiente']) : ['Sin descargar', 'pendiente'];
+  if (m.tipo === 'instalador') return m.versionLocal ? (m.novedad ? ['Actualización', 'pendiente'] : ['Descargado', 'listo']) : ['Sin descargar', 'pendiente'];
   if (!m.versionLocal) return ['Sin descargar', 'pendiente'];
   if (!m.alDia) return ['Actualización', 'pendiente'];
   if (m.activo) return ['Activo en DCS', 'activo'];
@@ -252,7 +252,7 @@ function crearTarjeta(m) {
     const [txt, clase] = progresoPorMod[m.id] ? etiquetaMod(m)
       : !m.versionPc ? ['No instalado', 'pendiente'] : viejo ? ['Actualización', 'pendiente'] : ['Instalado', 'activo'];
     acciones.append(el('span', `etiqueta ${clase}`, txt));
-    if ((!m.versionPc || viejo) && !progresoPorMod[m.id]) {
+    if ((!m.versionPc || viejo) && !enMarcha(progresoPorMod[m.id])) {
       const instalar = el('button', 'btn-primario', viejo ? 'Actualizar' : 'Instalar');
       instalar.disabled = ocupado || estado.dcsAbierto;
       instalar.addEventListener('click', () => accion(async () => {
@@ -293,61 +293,60 @@ function crearTarjeta(m) {
     derecha.append(b);
     return b;
   };
-  const enPc = Boolean(m.versionLocal || m.propio || m.externo);
   const instalar = () => launcher.seleccionar(m.id, true);
-  if (!progresoPorMod[m.id]) {
-    if (m.tipo === 'instalador') {
-      if (!m.seleccionado || !m.versionLocal) boton('Descargar', 'btn-primario', instalar, `Descargando ${m.nombre}…`);
-      else if (!m.alDia) boton('Actualizar', 'btn-primario', instalar, `Actualizando ${m.nombre}…`);
-      else {
-        const abrir = el('button', 'btn-primario', 'Abrir instalador');
-        abrir.disabled = bloqueado;
-        abrir.addEventListener('click', async () => {
-          try { await launcher.abrirInstalador(m.id); } catch (err) { avisar(limpiarError(err)); }
-        });
-        derecha.append(abrir);
-      }
-    } else if (!m.seleccionado) {
-      // Desactivada (descargada o suya, guardada fuera de DCS) o sin instalar.
-      boton(enPc ? 'Activar' : 'Instalar', 'btn-primario', instalar, `${enPc ? 'Activando' : 'Instalando'} ${m.nombre}…`,
-        m.propio ? 'Vuelve a ponerla en Saved Games\\DCS' : '');
-    } else if (!enPc) {
-      boton('Instalar', 'btn-primario', instalar, `Instalando ${m.nombre}…`);
-    } else if (!m.alDia) {
-      // Versión nueva: también si la puso el piloto a mano o está en la carpeta de DCS. La nueva
-      // reemplaza a la vieja (la de la carpeta de DCS se borra de allí, con permisos si hace falta).
-      boton('Actualizar', 'btn-primario', instalar, `Actualizando ${m.nombre}…`,
-        m.externo ? 'La vieja se borra de la carpeta de DCS y la nueva se pone en Saved Games\\DCS' : '');
-    }
-    // Quitarla de DCS sin borrarla (la de la carpeta de DCS no se puede: solo borrar).
-    if (m.seleccionado && (m.versionLocal || m.propio) && !m.externo && m.tipo !== 'instalador') {
-      boton('Desactivar', 'btn-contorno', () => launcher.seleccionar(m.id, false), null,
-        m.propio ? 'La pusiste tú: se guarda en Saved Games\\DCS\\Bandits Launcher - desactivados' : 'Se quita de DCS y se queda descargada');
-    }
-  }
-  // Borrar del PC, venga de donde venga: lo descargado, lo que el piloto puso a mano o lo que está
-  // en la carpeta de DCS. Luego la del escuadrón se instala con «Instalar».
-  if (enPc && !progresoPorMod[m.id]) {
-    const borrar = el('button', 'btn-borrar');
-    borrar.title = 'Borrar del PC';
-    borrar.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
-    borrar.disabled = bloqueado;
-    borrar.addEventListener('click', async () => {
-      const texto = m.propio ? 'La pusiste tú a mano: se borra su carpeta de Saved Games\\DCS y no se puede recuperar. La del escuadrón se pone luego con «Instalar».'
-        : m.externo ? 'Está en la carpeta de instalación de DCS: se borra de allí y no se puede recuperar (si Windows lo pide, acepta su aviso de permisos). La del escuadrón se pone luego con «Instalar».'
-          : 'Se puede volver a poner con «Instalar».';
-      if (!(await confirmar({ titulo: `¿Borrar «${m.nombre}» del PC?`, texto, aceptar: 'Borrar', peligro: true }))) return;
-      accion(() => launcher.borrarDelPc(m.id));
-    });
-    derecha.append(borrar);
-    const abrir = el('button', 'btn-borrar btn-ubicacion');
-    abrir.title = 'Abrir ubicación';
-    abrir.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
-    abrir.addEventListener('click', async () => {
-      try { await launcher.abrirUbicacion(m.id); } catch (err) { avisar(limpiarError(err)); }
-    });
-    derecha.prepend(abrir);
-  }
+  const icono = (clase, titulo, trazo) => {
+    const b = el('button', clase);
+    b.title = titulo;
+    b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${trazo}"/></svg>`;
+    return b;
+  };
+  // Qué botones tocan lo decide tarjeta.js; aquí, qué hace cada uno.
+  const botones = {
+    descargar: () => boton('Descargar', 'btn-primario', instalar, `Descargando ${m.nombre}…`),
+    'abrir-instalador': () => boton('Abrir instalador', 'btn-primario', () => launcher.abrirInstalador(m.id)),
+    'actualizar-instalador': () => boton('Actualizar', 'btn-primario', async () => {
+      const nuevo = await launcher.abrirInstalador(m.id);
+      avisar(`${m.nombre} se actualiza en su instalador, que se acaba de abrir: pulsa «Check for updates» y después «Download and install».`, 'info');
+      return nuevo;
+    }, null, 'Abre su instalador, que se actualiza solo y conserva sus copias'),
+    entero: () => {
+      const b = icono('btn-borrar btn-entero', 'Descargar entero: solo si su instalador falla o no encuentra la versión nueva. Baja el paquete completo a otra carpeta y conserva el que tienes', 'M12 4v11M7 11l5 5 5-5M5 20h14');
+      b.disabled = bloqueado;
+      b.addEventListener('click', () => accion(() => launcher.descargarEntero(m.id), `Descargando ${m.nombre}…`));
+      derecha.append(b);
+    },
+    activar: () => boton('Activar', 'btn-primario', instalar, `Activando ${m.nombre}…`, m.propio ? 'Vuelve a ponerla en Saved Games\\DCS' : ''),
+    instalar: () => boton('Instalar', 'btn-primario', instalar, `Instalando ${m.nombre}…`),
+    // Versión nueva: también si la puso el piloto a mano o está en la carpeta de DCS. La nueva
+    // reemplaza a la vieja (la de la carpeta de DCS se borra de allí, con permisos si hace falta).
+    actualizar: () => boton('Actualizar', 'btn-primario', instalar, `Actualizando ${m.nombre}…`,
+      m.externo ? 'La vieja se borra de la carpeta de DCS y la nueva se pone en Saved Games\\DCS' : ''),
+    desactivar: () => boton('Desactivar', 'btn-contorno', () => launcher.seleccionar(m.id, false), null,
+      m.propio ? 'La pusiste tú: se guarda en Saved Games\\DCS\\Bandits Launcher - desactivados' : 'Se quita de DCS y se queda descargada'),
+    // Borrar del PC, venga de donde venga: lo descargado, lo que el piloto puso a mano o lo que está
+    // en la carpeta de DCS. Luego la del escuadrón se instala con «Instalar».
+    borrar: () => {
+      const b = icono('btn-borrar', 'Borrar del PC', 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3');
+      b.disabled = bloqueado;
+      b.addEventListener('click', async () => {
+        const texto = m.propio ? 'La pusiste tú a mano: se borra su carpeta de Saved Games\\DCS y no se puede recuperar. La del escuadrón se pone luego con «Instalar».'
+          : m.externo ? 'Está en la carpeta de instalación de DCS: se borra de allí y no se puede recuperar (si Windows lo pide, acepta su aviso de permisos). La del escuadrón se pone luego con «Instalar».'
+            : m.tipo === 'instalador' ? 'Se borra su instalador, con las copias que usa para quitar el mod de DCS o recuperarlo. Si lo tienes puesto en DCS, quítalo antes desde él («Uninstall»). Se puede volver a bajar con «Descargar».'
+              : 'Se puede volver a poner con «Instalar».';
+        if (!(await confirmar({ titulo: `¿Borrar «${m.nombre}» del PC?`, texto, aceptar: 'Borrar', peligro: true }))) return;
+        accion(() => launcher.borrarDelPc(m.id));
+      });
+      derecha.append(b);
+    },
+    carpeta: () => {
+      const b = icono('btn-borrar btn-ubicacion', 'Abrir ubicación', 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z');
+      b.addEventListener('click', async () => {
+        try { await launcher.abrirUbicacion(m.id); } catch (err) { avisar(limpiarError(err)); }
+      });
+      derecha.prepend(b);
+    },
+  };
+  for (const a of accionesTarjeta(m, progresoPorMod[m.id])) botones[a]();
   fila.classList.add('con-botones');
   fila.append(info, derecha);
   return fila;
@@ -695,6 +694,7 @@ $('btn-ver-skins').addEventListener('click', () => irA(porActualizar().some((m) 
 async function accion(fn, textoInicio) {
   if (ocupado) return undefined;
   ocupado = true;
+  for (const k of Object.keys(progresoPorMod)) delete progresoPorMod[k]; // los errores de la vez anterior
   if (textoInicio) ponerProgreso(textoInicio, 0);
   pintar();
   let hecho;

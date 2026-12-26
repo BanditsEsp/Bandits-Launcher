@@ -174,6 +174,7 @@ function estadoParaInterfaz(extra = {}) {
       propio: e.propio ? { igual: Boolean(e.propio.igual), nuestra: Boolean(e.propio.nuestra) } : null,
       versionLocal: e.version || null,
       alDia: gestor.alDia(m.id, m),
+      novedad: gestor.novedad(m.id, m), // de un mod que se actualiza desde su propio instalador
       versionPc: versionesPc[m.id] || null,
     };
   });
@@ -222,6 +223,12 @@ async function sincronizar() {
     sitiosDcs: sitiosDcs(ajustes.dcsExe),
     obtenerLista: listaDe,
     guardarCopias: ajustes.guardarCopias !== false, // al cambiar una versión suya por la nuestra
+    // Un archivo que ya no es el del catálogo: se vuelve a pedir a la web, por si ya tiene el nuevo.
+    releer: async (id) => {
+      const r = await leerHangar(cuenta, validarManifest);
+      if (r.manifest.listo && !r.sinConexion) manifest = r.manifest;
+      return manifest.mods.find((m) => m.id === id);
+    },
     onProgreso: (p) => enviar('progreso', p),
   });
   detectados.push(...r.detectados);
@@ -490,6 +497,15 @@ function registrarIpc() {
     return estadoParaInterfaz({ ...r, instalados });
   }));
 
+  // El paquete entero de un mod con su propio instalador, aunque ya tenga uno (gestor.pedirEntero).
+  ipcMain.handle('descargar-entero', (_e, id) => enCola(async () => {
+    if (!gestor.entrada(id)?.version) return estadoParaInterfaz();
+    await gestor.pedirEntero(id);
+    const r = await sincronizar();
+    await darPorSabidas([id]);
+    return estadoParaInterfaz(r);
+  }));
+
   ipcMain.handle('abrir-ubicacion', async (_e, id) => {
     const mod = manifest.mods.find((m) => m.id === id);
     const donde = mod && (await gestor.ubicacion(mod, ajustes.savedGames));
@@ -675,6 +691,8 @@ function registrarIpc() {
     if (!fs.existsSync(exe)) throw new Error('No se encuentra el instalador. Prueba a descargarlo de nuevo.');
     const error = await shell.openPath(exe);
     if (error) throw new Error(error);
+    await gestor.abiertoInstalador(id, mod);
+    return estadoParaInterfaz();
   });
 
   ipcMain.on('ventana', (_e, accion) => {

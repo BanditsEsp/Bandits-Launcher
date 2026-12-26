@@ -2,6 +2,7 @@
 // launcher (interfaz/avisos-mods.js):
 //   - «hecha»: el launcher ya ha puesto la versión nueva (al abrirse o al lanzar DCS la vez anterior).
 //   - «pendiente»: hay versión nueva y sigue sin instalar.
+//   - «instalador»: la hay de un mod que se actualiza desde su propio instalador (PoBit). Se dice una vez.
 // Cada versión se cuenta una vez. Si sigue pendiente, se recuerda como mucho una vez al día.
 // Lo ya contado se guarda con la skin o el mod (estado.json), en `aviso`.
 const UN_DIA = 24 * 60 * 60 * 1000;
@@ -13,7 +14,9 @@ function avisosDeMods(mods, gestor, ahora = Date.now()) {
     // Los programas (SRS, Tacview) los instala el piloto en Windows: tienen su propio botón en Mods.
     if (!e?.seleccionado || !(e.version || e.propio || e.externo) || m.categoria === 'dependencia') continue;
     const visto = e.aviso?.version === m.version ? e.aviso : null;
-    const alDia = gestor.alDia(m.id, m);
+    const suyo = gestor.novedad(m.id, m);
+    const alDia = !suyo && gestor.alDia(m.id, m);
+    if (suyo && visto) continue;
     if (alDia && (e.actualizada?.a !== m.version || visto?.cerrado)) continue;
     if (!alDia && visto && ahora - visto.cuando < UN_DIA) continue;
     avisos.push({
@@ -23,7 +26,7 @@ function avisosDeMods(mods, gestor, ahora = Date.now()) {
       categoria: m.categoria,
       avion: m.avion || '',
       tamano: m.tamano || 0,
-      estado: alDia ? 'hecha' : 'pendiente',
+      estado: suyo ? 'instalador' : alDia ? 'hecha' : 'pendiente',
       de: (alDia ? e.actualizada.de : e.version) || null,
       a: m.version,
     });

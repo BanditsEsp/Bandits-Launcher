@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('launcher', {
   graficosPerfil: (n, valores) => ipcRenderer.invoke('graficos-perfil', n, valores),
   buscarActualizacion: () => ipcRenderer.invoke('buscar-actualizacion'),
   abrirInstalador: (id) => ipcRenderer.invoke('abrir-instalador', id),
+  descargarEntero: (id) => ipcRenderer.invoke('descargar-entero', id),
   borrar: (ids) => ipcRenderer.invoke('borrar', ids),
   borrarDelPc: (id) => ipcRenderer.invoke('borrar-del-pc', id),
   listarCopias: () => ipcRenderer.invoke('listar-copias'),

@@ -347,6 +347,76 @@ function publicar(version, extra = []) {
   await g.seleccionar('pobit', true);
   await g.sincronizar([inst], { savedGames: saved });
   assert.ok(existe(g.carpetaAlmacen('pobit', inst.version)), 'se puede volver a instalar');
+  {
+    // PoBit guarda en la carpeta de su instalador las copias con las que se quita de DCS, y se actualiza desde él.
+    const copias = path.join(g.carpetaAlmacen('pobit', inst.version), 'copias.txt');
+    fs.writeFileSync(copias, 'mis copias');
+    const nueva = { ...inst, version: '2' };
+    assert.ok(g.novedad('pobit', nueva) && !g.novedad('pobit', inst));
+    assert.ok(g.alDia('pobit', nueva), 'el launcher no tiene nada que descargar');
+    const { avisosDeMods, marcarVistos } = require('../src/core/avisos-mods');
+    assert.deepStrictEqual(avisosDeMods([nueva], g).map((x) => [x.estado, x.de, x.a]), [['instalador', '1', '2']]);
+    await marcarVistos(g, avisosDeMods([nueva], g));
+    assert.deepStrictEqual(avisosDeMods([nueva], g, Date.now() + 9e9), [], 'se dice una vez por versión');
+    await g.sincronizar([nueva], { savedGames: saved });
+    assert.strictEqual(g.entrada('pobit').version, '1', 'no se vuelve a bajar entero');
+    assert.ok(existe(copias));
+    await g.abiertoInstalador('pobit', nueva);
+    assert.ok(!g.novedad('pobit', nueva), 'abierto para actualizarlo: ya no se avisa de esa versión');
+    await g.pedirEntero('pobit');
+    await g.sincronizar([nueva], { savedGames: saved });
+    assert.strictEqual(g.entrada('pobit').version, '2');
+    assert.ok(existe(g.carpetaAlmacen('pobit', '2')) && existe(copias), 'el paquete entero va a otra carpeta');
+    await g.sincronizar([{ ...nueva, version: '3' }], { savedGames: saved });
+    assert.strictEqual(g.entrada('pobit').version, '2', 'lo de «entero» vale para una vez');
+    const srs = { ...nueva, id: 'srs', categoria: 'dependencia' };
+    await g.seleccionar('srs', true);
+    await g.sincronizar([nueva, srs], { savedGames: saved });
+    assert.ok(!g.alDia('srs', { ...srs, version: '3' }), 'SRS y Tacview sí se vuelven a bajar');
+    await g.sincronizar([nueva, { ...srs, version: '3' }], { savedGames: saved });
+    assert.strictEqual(g.entrada('srs').version, '3');
+    paso('un instalador que se actualiza solo conserva su carpeta, y se abre en vez de bajarlo otra vez');
+  }
+  {
+    // El autor cambia su archivo después de leer el catálogo: se relee y se repite una vez.
+    const zip = path.join(repo, '_zips', 'raiz.zip');
+    const bueno = { ...modRaiz, id: 'resubido', sha256: createHash('sha256').update(fs.readFileSync(zip)).digest('hex'), tamano: fs.statSync(zip).size };
+    const viejo = { ...bueno, sha256: 'b'.repeat(64), tamano: bueno.tamano + 5 };
+    await g.seleccionar('resubido', true);
+    const avances = [];
+    const sin = await g.sincronizar([viejo], { savedGames: saved, onProgreso: (x) => avances.push(x) });
+    assert.match(sin.errores[0], /su autor ha cambiado el archivo/);
+    assert.ok(!avances.some((x) => x.recibido), 'el tamaño ya no cuadra: no se baja para nada');
+    let releido = 0;
+    const con = await g.sincronizar([viejo], { savedGames: saved, releer: async (id) => { releido++; return id === 'resubido' ? bueno : null; } });
+    assert.deepStrictEqual([con.errores, releido], [[], 1]);
+    assert.strictEqual(g.entrada('resubido').version, bueno.version);
+    await g.borrarDescarga('resubido');
+    await g.seleccionar('resubido', true);
+    const igual = await g.sincronizar([viejo], { savedGames: saved, releer: async () => viejo });
+    assert.strictEqual(igual.errores.length, 1, 'el catálogo aún no lo sabe: se dice y no se insiste');
+    paso('si el autor cambia su archivo, se relee el catálogo y se descarga el bueno');
+  }
+  {
+    // La tarjeta tras un fallo: tiene que seguir dejando reintentar, abrir la carpeta y borrar.
+    const { accionesTarjeta } = require('../src/interfaz/tarjeta');
+    const m = { tipo: 'instalador', seleccionado: true, versionLocal: 'v3.5', alDia: true, novedad: true };
+    const deLaTarjeta = (extra, progreso) => accionesTarjeta({ ...m, ...extra }, progreso);
+    assert.deepStrictEqual(deLaTarjeta({}, null), ['actualizar-instalador', 'entero', 'borrar', 'carpeta']);
+    assert.deepStrictEqual(deLaTarjeta({}, { fase: 'error' }), ['actualizar-instalador', 'entero', 'borrar', 'carpeta']);
+    assert.deepStrictEqual(deLaTarjeta({}, { fase: 'descomprimiendo' }), [], 'mientras descarga no se toca');
+    assert.deepStrictEqual(deLaTarjeta({ novedad: false }, null), ['abrir-instalador', 'borrar', 'carpeta']);
+    assert.deepStrictEqual(deLaTarjeta({ versionLocal: null, novedad: false }, { fase: 'error' }), ['descargar']);
+    const skinEn = (extra, progreso) => accionesTarjeta({ tipo: 'livery', seleccionado: true, versionLocal: '1', alDia: true, ...extra }, progreso);
+    assert.deepStrictEqual(skinEn({}), ['desactivar', 'borrar', 'carpeta']);
+    assert.deepStrictEqual(skinEn({ alDia: false }, { fase: 'error' }), ['actualizar', 'desactivar', 'borrar', 'carpeta']);
+    assert.deepStrictEqual(skinEn({ seleccionado: false }), ['activar', 'borrar', 'carpeta']);
+    assert.deepStrictEqual(skinEn({ seleccionado: false, versionLocal: null }), ['instalar']);
+    assert.deepStrictEqual(skinEn({ versionLocal: null }), ['instalar']);
+    assert.deepStrictEqual(skinEn({ versionLocal: null, externo: {}, alDia: false }), ['actualizar', 'borrar', 'carpeta']);
+    assert.deepStrictEqual(skinEn({ versionLocal: null, propio: {}, alDia: true }), ['desactivar', 'borrar', 'carpeta']);
+    paso('tras un error la tarjeta conserva sus botones: reintentar, borrar y abrir la carpeta');
+  }
   await g.sincronizar([], { savedGames: saved });
   paso('instaladores externos: se descargan pero nunca se instalan solos; borrar y reinstalar');
 
@@ -1286,6 +1356,13 @@ function publicar(version, extra = []) {
     const p = (estado, extra = {}) => ({ id: estado, nombre: 'MOD BANDITS', estado, tipo: 'mod', tamano: 1, ...extra });
     assert.deepStrictEqual(textosCuadro([p('hecha')], {}).botones.map((b) => b[1]), ['Entendido']);
     assert.deepStrictEqual(textosCuadro([p('hecha'), p('pendiente')], {}).botones.map((b) => b[1]), ['Más tarde', 'Actualizar ahora']);
+    const pobit = { ...p('instalador'), nombre: 'F-16V PoBit', tipo: 'instalador' };
+    const solo = textosCuadro([pobit], {});
+    assert.deepStrictEqual([solo.titulo, solo.botones.map((b) => b[1])], ['Hay una versión nueva', ['Entendido']], 'el launcher no lo instala: no lo ofrece');
+    assert.match(solo.texto, /^F-16V PoBit se actualiza en su propio instalador/);
+    const dos = textosCuadro([p('hecha'), pobit], {});
+    assert.strictEqual(dos.titulo, 'Hay versiones nuevas', 'no «instaladas»: PoBit no lo está');
+    assert.match(dos.texto, /ya ha actualizado MOD BANDITS\. F-16V PoBit/);
     const volando = textosCuadro([p('pendiente')], { dcsAbierto: true });
     assert.deepStrictEqual(volando.botones.map((b) => b[1]), ['Entendido'], 'con DCS abierto no se ofrece instalar');
     assert.match(volando.texto, /DCS está abierto/);
@@ -1339,7 +1416,8 @@ function publicar(version, extra = []) {
     assert.deepStrictEqual(conversiones, ['cubrir', 'encajar']);
     const escrito = JSON.parse(fs.readFileSync(path.join(dir, 'perfil.json'), 'utf8'));
     assert.strictEqual(escrito.nombre, 'Ñandú');
-    assert.ok(!/77|No Debe Salir|https?:/.test(JSON.stringify(escrito)), 'ni id, ni nombre real, ni enlaces');
+    // Sin la fecha: sus milisegundos pueden llevar un 77.
+    assert.ok(!/77|No Debe Salir|https?:/.test(JSON.stringify({ ...escrito, actualizado: '' })), 'ni id, ni nombre real, ni enlaces');
     assert.ok(fs.readFileSync(path.join(dir, 'avatar.png')).equals(PNG));
     await panel.sincronizar(sg);
     assert.strictEqual(conversiones.length, 2, 'si no cambia nada no se vuelve a convertir');

@@ -45,11 +45,15 @@ const cuantos = (lista) => {
 
 function textosCuadro(lista, { dcsAbierto = false, autoActualizar = true } = {}) {
   const pendientes = lista.filter((a) => a.estado === 'pendiente');
+  const hechas = lista.filter((a) => a.estado === 'hecha');
   const uno = lista.length === 1;
+  // PoBit: se actualiza desde su propio instalador, no con el launcher.
+  const suyos = lista.filter((a) => a.estado === 'instalador').map((a) => `${a.nombre} se actualiza en su propio instalador: ábrelo en Mods.`);
   if (!pendientes.length) {
+    const texto = hechas.length ? [`El launcher ya ha actualizado ${hechas.length === 1 ? hechas[0].nombre : cuantos(hechas)}.`] : [];
     return {
-      titulo: uno ? 'Versión nueva instalada' : 'Versiones nuevas instaladas',
-      texto: `El launcher ya ha actualizado ${uno ? lista[0].nombre : cuantos(lista)}.`,
+      titulo: uno ? (hechas.length ? 'Versión nueva instalada' : 'Hay una versión nueva') : suyos.length ? 'Hay versiones nuevas' : 'Versiones nuevas instaladas',
+      texto: [...texto, ...suyos].join(' '),
       botones: [['ok', 'Entendido', 'btn-primario']],
     };
   }
@@ -63,13 +67,13 @@ function textosCuadro(lista, { dcsAbierto = false, autoActualizar = true } = {})
   }
   return {
     titulo,
-    texto: 'Si lo dejas para más tarde, se instala al lanzar DCS desde el launcher.',
+    texto: ['Si lo dejas para más tarde, se instala al lanzar DCS desde el launcher.', ...suyos].join(' '),
     botones: [['luego', 'Más tarde', 'btn-contorno'], ['actualizar', 'Actualizar ahora', 'btn-primario']],
   };
 }
 
 function filaDeMod(a) {
-  const sinAbrir = a.estado === 'hecha' && a.tipo === 'instalador'; // PoBit: el launcher solo lo descarga
+  const sinAbrir = a.estado !== 'pendiente' && a.tipo === 'instalador'; // PoBit: el launcher solo lo descarga
   const fila = el('li', `dl-item am-item${a.estado === 'hecha' && !sinAbrir ? ' puesto' : ''}`);
   const texto = el('div', 'dl-item-texto');
   const detalle = el('span', null, [a.tipo === 'livery' ? 'Skin' : 'Mod', a.avion].filter(Boolean).join(' · '));
