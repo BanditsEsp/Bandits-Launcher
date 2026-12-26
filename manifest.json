@@ -429,12 +429,12 @@
       "avion": "",
       "avionCarpeta": "",
       "destino": ".",
-      "version": "v3.5.1",
-      "actualizado": "2026-12-25T18:05:14Z",
-      "origen": "Jonitane/F16V-PoBit-Downloads/POBIT_F16V-V3.5.1.zip",
-      "url": "https://github.com/Jonitane/F16V-PoBit-Downloads/releases/download/v3.5.1/POBIT_F16V-V3.5.1.zip",
-      "sha256": "728a4de0aae75db37afe272c24d9faec58355c376c747b52d4c2441b87bd0e77",
-      "tamano": 1083091473,
+      "version": "v3.5.3",
+      "actualizado": "2026-12-26T18:34:32Z",
+      "origen": "Jonitane/F16V-PoBit-Downloads/POBIT_F16V-V3.5.3.zip",
+      "url": "https://github.com/Jonitane/F16V-PoBit-Downloads/releases/download/v3.5.3/POBIT_F16V-V3.5.3.zip",
+      "sha256": "f6ea08be45727f32a639103902778dcdefa6a7a4b843ca864e3c2dd2c99b7e7b",
+      "tamano": 1085426528,
       "descripcion": "Se instala con su propio programa",
       "obligatorio": false,
       "ejecutable": "F16V-PoBit/F16V-PoBit.exe"
@@ -453,7 +453,7 @@
       "sha256": "d6b16a12c5cdf61255807a310cc3617f3f2e032ee128757589546ded3dfde533",
       "tamano": 10594741,
       "descripcion": "La radio de las misiones. Sin SRS no se puede volar con el escuadrón.",
-      "obligatorio": true,
+      "obligatorio": false,
       "ejecutable": "SRS-AutoUpdater.exe"
     },
     {
