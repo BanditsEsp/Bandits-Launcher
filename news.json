@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.5.0",
+      "titulo": "El launcher te dice qué se ha actualizado",
+      "fecha": "26 dic 2026 · v2.5.0",
+      "texto": "Al abrirlo, un cuadro te enseña qué skins y mods tuyos tienen versión nueva y cuál tenías antes. Si está puesta la actualización automática, ya los encuentras instalados; si no, los actualizas desde ahí. Además, con el MOD BANDITS puesto y tu sesión iniciada, el Panel BANDITS (Ctrl+Mayús+B en DCS) enseña tu foto, tu escuadrón, tus horas y tus cualificaciones."
+    },
+    {
       "version": "2.4.0",
       "titulo": "El Panel BANDITS llega al MOD BANDITS",
       "fecha": "25 dic 2026 · v2.4.0",
@@ -11,12 +17,6 @@
       "titulo": "Gracias, Bandits",
       "fecha": "24 dic 2026 · v2.3.2",
       "texto": "En Ajustes hay un agradecimiento a todo el escuadrón y a los Colaboradores, que han aportado dinero para mantener el servidor. Y en Inicio los créditos se leen mejor."
-    },
-    {
-      "version": "2.3.1",
-      "titulo": "Entra a la voz con un clic y Ajustes siempre a la vista",
-      "fecha": "24 dic 2026 · v2.3.1",
-      "texto": "En pantallas pequeñas la barra de la izquierda ya cabe entera, con Ajustes incluido. En Servidor, la dirección y la contraseña están arriba y se copian al pulsarlas, los canales de voz salen como en Discord y, al darle a «Entrar», aceptas la invitación y estás dentro. Si eliges entrar a la voz al pulsar «Volar», DCS espera a que entres (30 segundos como mucho). El QNH sale ahora en pulgadas (29.92) y el mapa deja de consultar la web cuando sales de la página."
     }
   ]
 }
