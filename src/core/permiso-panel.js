@@ -1,9 +1,10 @@
 const fsp = require('fs/promises');
 const path = require('path');
 
-// El panel del MOD BANDITS habla con la misión desde su gancho de Scripts/Hooks, y DCS solo lo deja si
-// lo autoriza el Config\autoexec.cfg del piloto. El permiso vale para todos los ganchos de ese PC, así
-// que el launcher lo pone solo mientras el panel está instalado y lo quita con él.
+// El panel del MOD BANDITS le llega de la misión en textos que no deben verse en pantalla. Los aparta desde
+// la interfaz de DCS («gui»), y DCS solo deja tocarla desde un gancho de Scripts/Hooks si lo autoriza el
+// Config\autoexec.cfg del piloto. El permiso vale para todos los ganchos de ese PC, así que el launcher lo
+// pone solo mientras el panel está instalado y lo quita con él.
 // Va entre dos marcas y nunca se toca nada más del archivo.
 const GANCHO = 'Scripts/Hooks/BanditsPanel.lua';
 const INICIO = '-- MOD BANDITS: permiso del panel (lo pone y lo quita el Bandits Launcher)';
@@ -13,7 +14,7 @@ const PERMISO = [
   'net.allow_unsafe_api = net.allow_unsafe_api or {}',
   'table.insert(net.allow_unsafe_api, "userhooks")',
   'net.allow_dostring_in = net.allow_dostring_in or {}',
-  'table.insert(net.allow_dostring_in, "server")',
+  'table.insert(net.allow_dostring_in, "gui")',
   FIN,
 ];
 

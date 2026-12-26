@@ -161,9 +161,13 @@ function publicar(version, extra = []) {
     await gp.aplicarSeleccion(sg);
     const bloque = leer();
     assert.match(bloque, /table\.insert\(net\.allow_unsafe_api, "userhooks"\)/);
-    assert.match(bloque, /table\.insert\(net\.allow_dostring_in, "server"\)/);
+    assert.match(bloque, /table\.insert\(net\.allow_dostring_in, "gui"\)/);
     await gp.aplicarSeleccion(sg);
     assert.strictEqual(leer(), bloque, 'no se repite');
+    // Quien tiene el permiso de antes de la 2.5.3 recibe el nuevo al abrir el launcher
+    fs.writeFileSync(cfg, bloque.replace('"gui"', '"server"'), 'latin1');
+    await gp.aplicarSeleccion(sg);
+    assert.strictEqual(leer(), bloque, 'el permiso viejo se cambia por el nuevo');
     gp.estado.mods['mod-bandits'].seleccionado = false;
     await gp.aplicarSeleccion(sg);
     assert.ok(!existe(cfg), 'si el archivo era solo nuestro, no queda');
