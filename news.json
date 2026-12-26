@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.5.1",
+      "titulo": "PoBit se actualiza desde su propio instalador",
+      "fecha": "26 dic 2026 · v2.5.1",
+      "texto": "En Mods, «Actualizar» abre el instalador de PoBit que ya tienes en vez de bajarlo entero otra vez, y se conserva su carpeta, con las copias que usa para quitar el mod de DCS. Dentro de él, pulsa «Check for updates» y después «Download and install». Además, si una descarga falla, la ficha sigue dejándote reintentarla, abrir su carpeta y borrarla."
+    },
+    {
       "version": "2.5.0",
       "titulo": "El launcher te dice qué se ha actualizado",
       "fecha": "26 dic 2026 · v2.5.0",
@@ -11,12 +17,6 @@
       "titulo": "El Panel BANDITS llega al MOD BANDITS",
       "fecha": "25 dic 2026 · v2.4.0",
       "texto": "El MOD BANDITS trae una ventana dentro de DCS para las misiones, el apoyo y tus preferencias: en vuelo, Ctrl+Mayús+B la abre y la cierra, y el F10 se queda solo con la radio. Está en pruebas y funciona en nuestro servidor desde la misión v1.10.0. Para que hable con la misión, DCS pide un permiso en tu archivo autoexec.cfg, que vale para todos los mods con hooks de tu PC: el launcher lo pone al instalar el mod y lo quita al desinstalarlo, sin tocar lo demás que tengas ahí."
-    },
-    {
-      "version": "2.3.2",
-      "titulo": "Gracias, Bandits",
-      "fecha": "24 dic 2026 · v2.3.2",
-      "texto": "En Ajustes hay un agradecimiento a todo el escuadrón y a los Colaboradores, que han aportado dinero para mantener el servidor. Y en Inicio los créditos se leen mejor."
     }
   ]
 }
