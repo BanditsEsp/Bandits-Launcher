@@ -538,6 +538,12 @@ function publicar(version, extra = []) {
     await assert.rejects(p.añadirPropias('..\\Windows', [hoja('z.png', 'z')]), /carpeta/);
     await p.quitarEscuadron(7);
     assert.deepStrictEqual(lista(path.join(kb, 'F-16C_50')), ['BND_P_02_mia.png', 'BND_P_03_e_raro.png', 'BND_P_04_f.png']);
+
+    const titulos = path.join(sg, 'Config', 'BanditsPanel', 'piernografos.json');
+    await p.guardarTitulos([{ id: 12, titulo: 'Cartas de Incirlik' }, { id: 7, titulo: 'BCR 1 «F-16»' }]);
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(titulos, 'utf8')), { 7: 'BCR 1 «F-16»', 12: 'Cartas de Incirlik' }, 'los títulos, para el MOD BANDITS');
+    await p.guardarTitulos([]);
+    assert.ok(!fs.existsSync(titulos), 'sin ninguno puesto, no queda el archivo');
     paso('piernógrafo: hojas del escuadrón y del piloto (también las suyas de antes), con nombres limpios');
   }
 

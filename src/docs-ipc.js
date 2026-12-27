@@ -111,6 +111,7 @@ function registrarDocs({ cuenta, dirDatos, ajustes, guardar, ventana }) {
     if (!doc) throw new Error('Ese piernógrafo ya no está publicado.');
     if (doc.bloqueado) throw new Error('Ese piernógrafo está bloqueado por el mando.');
     await instalar(doc);
+    await dejarTitulos();
     return { añadidos: Object.keys(añadidos()).map(Number) };
   }));
 
@@ -118,6 +119,7 @@ function registrarDocs({ cuenta, dirDatos, ajustes, guardar, ventana }) {
     await piernografo().quitarEscuadron(docId);
     delete añadidos()[docId];
     await guardar();
+    await dejarTitulos();
     return { añadidos: Object.keys(añadidos()).map(Number) };
   }));
 
@@ -158,6 +160,12 @@ function registrarDocs({ cuenta, dirDatos, ajustes, guardar, ventana }) {
     await guardar();
   }
 
+  // Si no se puede, el mod les pone «Escuadrón» y el número: no es motivo para fallar.
+  async function dejarTitulos() {
+    const puestos = (ultima?.piernografos || []).filter((d) => d.id in añadidos());
+    await piernografo().guardarTitulos(puestos).catch((err) => console.warn('[piernografo]', err.message));
+  }
+
   /**
    * Al refrescar (al abrir el launcher y con «Actualizar»): pone al día los
    * piernógrafos del escuadrón que el piloto tiene añadidos y quita los que el
@@ -179,6 +187,7 @@ function registrarDocs({ cuenta, dirDatos, ajustes, guardar, ventana }) {
       else if (lista[id] !== (doc.actualizado || '')) await instalar(doc).catch((err) => console.warn('[piernografo]', err.message));
     }
     await guardar();
+    await dejarTitulos();
   }
 
   return { sincronizarPiernografo };

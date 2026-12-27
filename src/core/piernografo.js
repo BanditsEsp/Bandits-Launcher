@@ -11,6 +11,9 @@
 //       BND_P_<NN>_<nombre>.<ext>
 // Las imágenes que el piloto puso ahí por su cuenta (sin BND_) también salen en «Mi
 // piernógrafo» (2.0.3): solo se tocan si él las mueve (pasan a BND_P_) o las quita.
+//
+// Desde el 1.5.0, el MOD BANDITS enseña también estas hojas. Los títulos de las del escuadrón se los
+// deja el launcher en Config\BanditsPanel\piernografos.json: { "12": "Cartas de Incirlik" }.
 
 const fsp = require('fs/promises');
 const path = require('path');
@@ -37,6 +40,7 @@ class Piernografo {
    */
   constructor({ savedGames }) {
     this.raiz = path.join(savedGames, 'Kneeboard');
+    this.titulos = path.join(savedGames, 'Config', 'BanditsPanel', 'piernografos.json');
   }
 
   /** La carpeta de un avión (o la común con null). Una carpeta rara lanza un error. */
@@ -99,6 +103,13 @@ class Piernografo {
     const quitados = [...instalados].filter((id) => !publicados.has(id)).sort((a, b) => a - b);
     for (const id of quitados) await this.quitarEscuadron(id);
     return quitados;
+  }
+
+  /** Los títulos de los piernógrafos del escuadrón que el piloto tiene puestos, para el MOD BANDITS. */
+  async guardarTitulos(docs) {
+    if (!docs.length) return fsp.rm(this.titulos, { force: true });
+    await fsp.mkdir(path.dirname(this.titulos), { recursive: true });
+    return fsp.writeFile(this.titulos, JSON.stringify(Object.fromEntries(docs.map((d) => [d.id, d.titulo]))));
   }
 
   /** Las hojas del piloto en esa carpeta (todas las imágenes menos las del escuadrón), en el orden de DCS. */
