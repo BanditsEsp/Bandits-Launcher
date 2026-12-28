@@ -11,7 +11,7 @@ const archiver = require('archiver');
 const { GestorMods, hashArchivo } = require('../src/core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = require('../src/core/repositorio');
 const { separarArgumentos } = require('../src/core/lanzador');
-const { planificar, pedirConReintentos, versionPropia, sigueIgual } = require('../tools/generar-manifest');
+const { planificar, pedirConReintentos, versionPropia, sigueIgual, estaAprobado, enEspera, codigoNuevo, hayNueva, desdeExterno } = require('../tools/generar-manifest');
 const opcionesDcs = require('../src/core/opciones-dcs');
 const { GANCHO, ajustarPermiso } = require('../src/core/permiso-panel');
 
@@ -298,6 +298,52 @@ function publicar(version, extra = []) {
     assert.ok(sigueIgual(build, { browser_download_url: url, digest: null }), 'sin huella no se puede saber');
     assert.ok(sigueIgual({ url: 'https://nuestra/copia.zip', sha256: 'c'.repeat(64) }, { browser_download_url: url, digest: `sha256:${'b'.repeat(64)}` }), 'se reparte nuestra copia');
     paso('si el autor cambia el archivo sin cambiar la versión, el catálogo se entera');
+  }
+
+  {
+    // Los mods de GitHub y Drive no se publican hasta que alguien aprueba la huella de su archivo.
+    const [h1, h2] = ['a'.repeat(64), 'b'.repeat(64)];
+    assert.ok(estaAprobado({ pobit: h1 }, 'pobit', h1));
+    for (const mal of [{}, { pobit: h2 }, { otro: h1 }, { pobit: true }, { pobit: 'v3.5.5' }, { pobit: '' }]) assert.ok(!estaAprobado(mal, 'pobit', h1), JSON.stringify(mal));
+    assert.ok(!estaAprobado({}, 'pobit', undefined));
+
+    const espera = { pobit: { version: 'v2', sha256: h1 } };
+    assert.ok(enEspera(espera, {}, 'pobit', 'v2', `sha256:${h1}`));
+    assert.ok(!enEspera(espera, {}, 'pobit', 'v3', `sha256:${h1}`), 'otra versión: hay que mirarla');
+    assert.ok(!enEspera(espera, {}, 'pobit', 'v2', `sha256:${h2}`), 'mismo número, otro archivo: hay que mirarla');
+    assert.ok(!enEspera(espera, { pobit: h1 }, 'pobit', 'v2', `sha256:${h1}`), 'ya aprobada');
+
+    assert.deepStrictEqual(codigoNuevo([['a/igual.lua', 1, 'x'], ['a/cambia.dll', 1, 'y'], ['a/foto.dds', 1, 'z'], ['a/NUEVO.EXE', 1, 'w']],
+      [['b/igual.lua', 1, 'x'], ['b/cambia.dll', 1, 'viejo']]), ['a/cambia.dll', 'a/NUEVO.EXE']);
+
+    const exe = Buffer.from('instalador nuevo');
+    const huellaExe = require('crypto').createHash('sha256').update(exe).digest('hex');
+    const url = 'https://github.com/autor/mod/releases/download/v2/mod.exe';
+    const fetchReal = global.fetch;
+    let descargas = 0;
+    global.fetch = async (u) => {
+      if (String(u).endsWith('/releases/latest')) return new Response(JSON.stringify({ tag_name: 'v2', assets: [{ name: 'mod.exe', size: exe.length, digest: `sha256:${huellaExe}`, browser_download_url: url }] }));
+      if (u === url) { descargas++; return new Response(exe); }
+      throw new Error(`petición inesperada: ${u}`);
+    };
+    try {
+      const publicada = { version: 'v1', sha256: h1, tipo: 'instalador', ejecutable: 'mod.exe', url: 'https://github.com/autor/mod/releases/download/v1/mod.exe' };
+      const it = { id: 'mod-de-prueba', nombre: 'Mod', origen: 'github', github: 'autor/mod', instalador: true, ejecutable: 'mod.exe', build: publicada };
+      const pendientes = {};
+      const pasada = (previo) => desdeExterno(it, { assets: [] }, previo, { aprobados: {}, pendientes });
+      assert.strictEqual(await hayNueva(it, pendientes, {}), true);
+      assert.deepStrictEqual(await pasada(publicada), { build: publicada, ultima: 'v2' }, 'sigue la que ya estaba');
+      assert.strictEqual(pendientes['mod-de-prueba'].sha256, huellaExe);
+      assert.deepStrictEqual(pendientes['mod-de-prueba'].archivos, ['mod.exe']);
+      await pasada(publicada);
+      assert.strictEqual(descargas, 1, 'la que espera no se descarga en cada pasada');
+      assert.strictEqual(await hayNueva(it, pendientes, {}), false, 'ni hace trabajar a la Action cada 10 minutos');
+      assert.strictEqual(await hayNueva(it, pendientes, { 'mod-de-prueba': huellaExe }), true, 'al aprobarla, sí');
+      await assert.rejects(pasada(null), /espera aprobación/, 'un mod nuevo no sale sin aprobar');
+    } finally {
+      global.fetch = fetchReal;
+    }
+    paso('un mod de GitHub o Drive no se publica hasta que se aprueba su huella');
   }
 
   {
