@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "archiver": "^7.0.1",
-    "electron": "^38.0.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.0.0"
   },
   "build": {
