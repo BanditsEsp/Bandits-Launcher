@@ -31,11 +31,14 @@ La Action (`tools/generar-manifest.js`) lee la lista de la web (`/api/hangar/pip
 
 Estos mods llevan código que se ejecuta en el PC de los pilotos, así que una versión nueva no se publica sola:
 
-1. La Action la apunta en `pendientes.json`, con su `sha256` y los archivos con código que son nuevos o han cambiado. Los pilotos siguen con la que ya estaba.
-2. Alguien del escuadrón la revisa: qué ha cambiado, y un antivirus o VirusTotal para los `.exe` y `.dll`.
-3. Si está bien, se pone en `aprobados.json` (`"id": "sha256"`) y se sube a `main`. La Action la publica en su siguiente pasada (cada 10 minutos, si GitHub no se retrasa) o al lanzarla a mano.
+1. La Action la apunta en `pendientes.json`: el enlace, su `sha256` y qué archivos con código son nuevos, han cambiado, se han movido o se han borrado. Los pilotos siguen con la que ya estaba.
+2. Alguien del escuadrón descarga el archivo de `enlace` y **calcula su SHA-256** (en PowerShell, `Get-FileHash archivo.zip`). Tiene que ser el mismo que el de `pendientes.json`. Si no lo es, el autor lo ha cambiado: se para ahí y se espera a que la Action apunte el nuevo.
+3. Revisa **ese mismo archivo**, el que ha descargado: los que han cambiado, y un antivirus o VirusTotal para los `.exe` y `.dll`. La lista de `pendientes.json` es una ayuda para saber dónde mirar, no una garantía.
+4. Si está bien, pone en `aprobados.json` el SHA-256 **que ha calculado** (`"id": "sha256"`) y lo sube a `main`. La Action la publica en su siguiente pasada (cada 10 minutos, si GitHub no se retrasa) o al lanzarla a mano. Solo publica un archivo con esa huella.
 
 Si el autor cambia el archivo, aunque no cambie el número de versión, hay que aprobarlo otra vez. Lo que ya estaba publicado no necesita aprobación. Lo que se sube a mano desde el panel, tampoco.
+
+En GitHub el cambio se detecta por la huella. Google Drive no la da, así que ahí se detecta por el tamaño y la fecha del archivo; lo que se publica se comprueba siempre con la huella aprobada.
 
 ## Instalar
 

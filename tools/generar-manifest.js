@@ -15,6 +15,7 @@ const ARCHIVO_MANIFEST = path.join(RAIZ, 'manifest.json');
 const ARCHIVO_HUELLAS = path.join(RAIZ, 'hangar-huellas.json');
 const ARCHIVO_APROBADOS = path.join(RAIZ, 'aprobados.json');
 const ARCHIVO_PENDIENTES = path.join(RAIZ, 'pendientes.json');
+const ARCHIVO_ORIGENES = path.join(RAIZ, 'origenes.json');
 const DIR_LISTAS = path.join(RAIZ, 'listas');
 const TAG_ORIGEN = 'skins';
 const TAG_LAUNCHER = 'skins-launcher';
@@ -432,6 +433,8 @@ async function desdeArchivo(it, origen, launcher, previo) {
 //
 //   aprobados.json   { "<id>": "<sha256 del archivo del autor>" }. Lo edita una persona.
 //   pendientes.json  lo que espera aprobación. Lo escribe la Action.
+//   origenes.json    de los mods que se reparten desde nuestra copia, la huella del archivo del autor del que salió:
+//                    { "<id>": { publicado: <sha256 de la copia>, origen: <sha256 del autor> } }. Lo escribe la Action.
 //
 // Se aprueba la huella y no el número de versión: un autor puede cambiar el archivo sin cambiar el número.
 
@@ -454,45 +457,79 @@ const estaAprobado = (aprobados, id, huellaArchivo) => /^[a-f0-9]{64}$/.test(hue
   && String(aprobados[id] || '').trim().toLowerCase() === huellaArchivo;
 
 // ¿Es el mismo archivo que ya se miró y sigue sin aprobar? Entonces no hay que volver a descargarlo (PoBit pesa más de 1 GB).
-function enEspera(pendientes, aprobados, id, version, digest = null) {
+function enEspera(pendientes, aprobados, id, { version, origen, digest = null }) {
   const p = pendientes[id];
-  return Boolean(p) && p.version === version && (!digest || digest === `sha256:${p.sha256}`) && !estaAprobado(aprobados, id, p.sha256);
+  return Boolean(p) && p.version === version && p.origen === origen && (!digest || digest === `sha256:${p.sha256}`) && !estaAprobado(aprobados, id, p.sha256);
 }
 
-// Los archivos con código que no estaban, iguales, en la versión publicada: es lo que hay que mirar antes de aprobar.
-function codigoNuevo(archivos, publicados = []) {
-  const conocidas = new Set(publicados.map(([, , h]) => h));
-  return archivos.filter(([rel, , h]) => CODIGO.test(rel) && !conocidas.has(h)).map(([rel]) => rel);
+// Qué cambia en los archivos con código entre lo publicado y lo nuevo: es lo que hay que mirar antes de aprobar.
+// Cuenta la ruta y no solo el contenido: el mismo archivo, movido a Scripts/Hooks, pasa a ejecutarse.
+function cambiosDeCodigo(antes, ahora) {
+  const clave = (rel) => rel.toLowerCase(); // Windows no distingue mayúsculas
+  const huellaAntes = new Map(antes.map(([rel, , h]) => [clave(rel), h]));
+  const rutasAhora = new Set(ahora.map(([rel]) => clave(rel)));
+  const quitados = antes.filter(([rel]) => !rutasAhora.has(clave(rel)));
+  const c = { nuevos: [], cambiados: [], movidos: [], borrados: [] };
+  const movidos = new Set();
+  for (const [rel, , h] of ahora) {
+    if (!CODIGO.test(rel) || huellaAntes.get(clave(rel)) === h) continue;
+    const de = quitados.find(([r, , hq]) => hq === h && !movidos.has(r));
+    if (huellaAntes.has(clave(rel))) c.cambiados.push(rel);
+    else if (de) { movidos.add(de[0]); c.movidos.push(`${de[0]} → ${rel}`); } else c.nuevos.push(rel);
+  }
+  c.borrados = quitados.map(([rel]) => rel).filter((rel) => CODIGO.test(rel) && !movidos.has(rel));
+  return c;
 }
 
-function apuntarPendiente(it, info, huellaArchivo, tmp, pendientes) {
-  let archivos = [[info.nombre, 0, huellaArchivo.slice(0, 20)]];
+// Los archivos de un mod, con la ruta que tendrán en Saved Games\DCS (la del autor suele ser otra).
+function rutasEnDcs(dir, nombre, it) {
+  const archivos = huellasDe(dir);
+  if (it.instalador) return archivos;
+  let copias;
+  try { ({ copias } = planificar(dir, nombre, { avion: it.avion || undefined })); } catch { return archivos; }
+  return copias.flatMap(({ origen, destino }) => archivos
+    .filter(([rel]) => !origen || rel.startsWith(`${origen}/`))
+    .map(([rel, t, h]) => [[destino, origen ? rel.slice(origen.length + 1) : rel].filter(Boolean).join('/'), t, h]));
+}
+
+function apuntarPendiente(it, info, huellaArchivo, tmp, pendientes, previo) {
+  let ahora = [[info.nombre, 0, huellaArchivo.slice(0, 20)]];
+  let nota = null;
   if (EXTENSIONES.test(info.nombre)) {
     const dir = path.join(tmp, 'revisar');
     try {
       execFileSync('7z', ['x', '-y', '-p-', `-o${dir}`, info.archivo], { stdio: 'ignore' });
+      ahora = rutasEnDcs(dir, info.nombre, it);
     } catch {
-      throw errorCon('no se pudo abrir el archivo', info.ultima);
+      // Se apunta igual: así no se vuelve a descargar cada 10 minutos.
+      ahora = [];
+      nota = 'No se ha podido abrir el archivo: no se sabe qué lleva.';
     }
-    archivos = huellasDe(dir);
     fs.rmSync(dir, { recursive: true, force: true });
   }
-  const publicados = leerJson(path.join(DIR_LISTAS, `${it.id}.json`)).archivos || [];
-  const codigo = codigoNuevo(archivos, publicados);
+  const lista = leerJson(path.join(DIR_LISTAS, `${it.id}.json`));
+  const hayLista = Boolean(previo?.sha256) && lista.sha256 === previo.sha256 && Array.isArray(lista.archivos);
+  const raiz = previo?.destino && previo.destino !== '.' ? `${previo.destino}/` : '';
+  const antes = hayLista ? lista.archivos.map(([rel, t, h]) => [raiz + rel, t, h]) : [];
+  if (!nota && !hayLista) nota = 'No hay una lista de lo publicado con la que comparar: sale todo como nuevo.';
+  const codigo = nota && !ahora.length ? cambiosDeCodigo([], []) : cambiosDeCodigo(antes, ahora);
   pendientes[it.id] = {
     nombre: it.nombre,
     version: info.version,
+    publicada: previo?.version || null,
     sha256: huellaArchivo,
+    enlace: info.urlDirecta || it.url || null,
     origen: info.origen,
-    publicada: it.build?.version || null,
-    codigoNuevo: codigo.length,
-    archivos: codigo.slice(0, MAX_CODIGO),
+    ...(nota ? { nota } : {}),
+    codigo: Object.fromEntries(Object.entries(codigo).map(([k, l]) => [k, l.length])),
+    archivos: Object.fromEntries(Object.entries(codigo).map(([k, l]) => [k, l.slice(0, MAX_CODIGO)])),
   };
 }
 
 // El que ya estaba publicado, si se puede seguir repartiendo; si no, error (sale en el panel).
 function seguirConElPublicado(it, previo, preparado, pendiente) {
-  anota(`⏸ ${it.nombre}: la versión ${pendiente.version} espera aprobación (${pendiente.codigoNuevo} archivo(s) con código nuevo o cambiado). Para aprobarla, en aprobados.json: "${it.id}": "${pendiente.sha256}"`);
+  const c = pendiente.codigo;
+  anota(`⏸ ${it.nombre}: la versión ${pendiente.version} espera aprobación (README, «Aprobar un mod»). Archivos con código: ${c.nuevos} nuevos, ${c.cambiados} cambiados, ${c.movidos} movidos, ${c.borrados} borrados. ${pendiente.nota || ''}`.trim());
   const disponible = previo?.sha256 && mismoModo(previo, it) && (preparado || !String(previo.url).includes(`/${REPO}/`));
   if (!disponible) throw errorCon(`la versión ${pendiente.version} espera aprobación en aprobados.json`, pendiente.version);
   return { build: previo, ultima: pendiente.version };
@@ -512,28 +549,32 @@ async function estadoDrive(idD) {
 const archivoDe = (release, it) => release.assets.find((a) => (it.archivo ? coincide(a.name, it.archivo) : /\.(zip|rar|7z|exe)$/i.test(a.name)));
 
 // Un autor puede volver a subir su archivo sin cambiar el número de versión (PoBit v3.5.1, 25-dic): con la huella vieja, a
-// los pilotos les sale «descarga dañada». GitHub da la huella de cada archivo. Solo importa en los que se descargan
-// directamente de su repositorio: de los demás se reparte nuestra copia.
-const sigueIgual = (build, asset) => build.url !== asset.browser_download_url || !asset.digest || asset.digest === `sha256:${build.sha256}`;
+// los pilotos les sale «descarga dañada». GitHub da la huella de cada archivo. Si se reparte nuestra copia, su huella es
+// otra: se compara con la del archivo del que salió (origenes.json). Sin nada con que comparar, se da por igual.
+function sigueIgual(build, asset, origen = null) {
+  if (!asset.digest) return true;
+  const huellaDelAutor = build.url === asset.browser_download_url ? build.sha256 : origen?.publicado === build.sha256 ? origen.origen : null;
+  return !huellaDelAutor || asset.digest === `sha256:${huellaDelAutor}`;
+}
 
 // ¿Ha sacado el autor otra versión, o ha cambiado el archivo de la que hay? (GitHub o Drive)
 // La que ya está en pendientes.json no cuenta hasta que se aprueba.
-async function hayNueva(it, pendientes = {}, aprobados = {}) {
+async function hayNueva(it, { pendientes = {}, aprobados = {}, origenes = {} } = {}) {
   if (it.origen === 'github') {
     const release = await api(`/repos/${it.github}/releases/latest`);
     if (!release) return false;
     const asset = archivoDe(release, it);
-    if (enEspera(pendientes, aprobados, it.id, release.tag_name, asset?.digest)) return false;
-    return release.tag_name !== it.build?.version || Boolean(asset && it.build?.sha256 && !sigueIgual(it.build, asset));
+    if (asset && enEspera(pendientes, aprobados, it.id, { version: release.tag_name, origen: `${it.github}/${asset.name}`, digest: asset.digest })) return false;
+    return release.tag_name !== it.build?.version || Boolean(asset && it.build?.sha256 && !sigueIgual(it.build, asset, origenes[it.id]));
   }
   const idD = idDrive(it.url || '');
   if (!idD) return false;
-  const { version } = await estadoDrive(idD);
-  return version !== it.build?.version && !enEspera(pendientes, aprobados, it.id, version);
+  const { version, nombre } = await estadoDrive(idD);
+  return version !== it.build?.version && !enEspera(pendientes, aprobados, it.id, { version, origen: `drive:${idD}/${nombre}` });
 }
 
 // Releases de GitHub o un archivo de Google Drive: la última versión del autor, si está aprobada.
-async function desdeExterno(it, launcher, previo, { aprobados, pendientes }) {
+async function desdeExterno(it, launcher, previo, { aprobados, pendientes, origenes }) {
   const preparado = launcher.assets.some((a) => a.name === `${it.id}.zip`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'externo-'));
   let info = null;
@@ -547,11 +588,13 @@ async function desdeExterno(it, launcher, previo, { aprobados, pendientes }) {
       if (!asset) throw errorCon(`no hay ningún ${it.archivo || 'zip'} en la versión ${rel.tag_name} de ${it.github}`, ultima.tag_name);
       info = { ultima: ultima.tag_name, nombre: asset.name, version: rel.tag_name, actualizado: rel.published_at || asset.updated_at, origen: `${it.github}/${asset.name}`, urlDirecta: asset.browser_download_url, tamano: asset.size };
       if (previo?.sha256 && previo.version === info.version && previo.origen === info.origen && mismoModo(previo, it)
-        && (previo.url === info.urlDirecta || preparado) && sigueIgual(previo, asset)) {
+        && (previo.url === info.urlDirecta || preparado) && sigueIgual(previo, asset, origenes[it.id])) {
         delete pendientes[it.id];
+        // Copia publicada antes de que existiera origenes.json: se apunta cómo es ahora el archivo del autor.
+        if (asset.digest && previo.url !== info.urlDirecta && origenes[it.id]?.publicado !== previo.sha256) origenes[it.id] = { publicado: previo.sha256, origen: asset.digest.replace('sha256:', '') };
         return { build: previo, ultima: info.ultima };
       }
-      if (enEspera(pendientes, aprobados, it.id, info.version, asset.digest)) return seguirConElPublicado(it, previo, preparado, pendientes[it.id]);
+      if (enEspera(pendientes, aprobados, it.id, { version: info.version, origen: info.origen, digest: asset.digest })) return seguirConElPublicado(it, previo, preparado, pendientes[it.id]);
       anota(`Descargando ${info.origen} (${(asset.size / 1048576).toFixed(0)} MB)…`);
       info.archivo = path.join(tmp, limpiarNombre(asset.name));
       await bajar(asset.browser_download_url, info.archivo);
@@ -565,7 +608,7 @@ async function desdeExterno(it, launcher, previo, { aprobados, pendientes }) {
         delete pendientes[it.id];
         return { build: previo, ultima: version };
       }
-      if (enEspera(pendientes, aprobados, it.id, version)) return seguirConElPublicado(it, previo, preparado, pendientes[it.id]);
+      if (enEspera(pendientes, aprobados, it.id, { version, origen: origenD })) return seguirConElPublicado(it, previo, preparado, pendientes[it.id]);
       anota(`Descargando de Drive ${nombre} (${(total / 1048576).toFixed(0)} MB)…`);
       const res = await pedirDrive(idD);
       info = { ultima: version, nombre, version, actualizado: modificado ? new Date(modificado).toISOString() : new Date().toISOString(), origen: origenD, urlDirecta: null };
@@ -576,10 +619,11 @@ async function desdeExterno(it, launcher, previo, { aprobados, pendientes }) {
     // Se comprueba lo que se acaba de descargar, que es exactamente lo que se va a publicar.
     const huellaArchivo = sha256(info.archivo);
     if (!estaAprobado(aprobados, it.id, huellaArchivo)) {
-      apuntarPendiente(it, info, huellaArchivo, tmp, pendientes);
+      apuntarPendiente(it, info, huellaArchivo, tmp, pendientes, previo);
       return seguirConElPublicado(it, previo, preparado, pendientes[it.id]);
     }
     delete pendientes[it.id];
+    delete origenes[it.id];
 
     const extra = { actualizado: info.actualizado, origen: info.origen };
     const esZip = /\.zip$/i.test(info.nombre);
@@ -605,6 +649,7 @@ async function desdeExterno(it, launcher, previo, { aprobados, pendientes }) {
       fs.rmSync(extraido, { recursive: true, force: true });
     }
     const d = await empaquetar(info.archivo, info.nombre, it, launcher, tmp);
+    if (d.sha256) origenes[it.id] = { publicado: d.sha256, origen: huellaArchivo };
     anota(`✔ ${it.nombre}: ${d.tipo} ${info.version}`);
     return { build: aBuild({ ...d, version: info.version }, extra), ultima: info.ultima };
   } catch (err) {
@@ -741,12 +786,12 @@ function hayTrabajo(items) {
 
 // Mods de GitHub o Drive cuyo autor ha sacado otra versión que la publicada, o ha cambiado su archivo: también es
 // trabajo: se apunta en pendientes.json o, si ya está aprobada, se publica.
-async function versionesNuevas(items, pendientes, aprobados) {
+async function versionesNuevas(items, aprobacion) {
   const nuevas = [];
   for (const it of items) {
     if (it.origen !== 'github' && it.origen !== 'drive') continue;
     try {
-      if (await hayNueva(it, pendientes, aprobados)) nuevas.push(it);
+      if (await hayNueva(it, aprobacion)) nuevas.push(it);
     } catch (err) {
       console.log(`No se pudo mirar la versión de ${it.id}: ${err.message || err}`);
     }
@@ -756,12 +801,13 @@ async function versionesNuevas(items, pendientes, aprobados) {
 
 async function main() {
   const { items } = await web('');
-  const aprobados = leerJson(ARCHIVO_APROBADOS);
   const pendientes = leerJson(ARCHIVO_PENDIENTES);
+  const origenes = leerJson(ARCHIVO_ORIGENES);
+  const aprobacion = { aprobados: leerJson(ARCHIVO_APROBADOS), pendientes, origenes };
   if (process.argv.includes('--comprobar')) {
-    const pendientes = [...new Set([...hayTrabajo(items), ...(await versionesNuevas(items, pendientes, aprobados))])];
-    console.log(pendientes.length ? `Pendientes: ${pendientes.map((i) => i.id).join(', ')}` : 'Nada nuevo en la web');
-    if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `trabajo=${pendientes.length ? 'true' : 'false'}\n`);
+    const trabajo = [...new Set([...hayTrabajo(items), ...(await versionesNuevas(items, aprobacion))])];
+    console.log(trabajo.length ? `Pendientes: ${trabajo.map((i) => i.id).join(', ')}` : 'Nada nuevo en la web');
+    if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `trabajo=${trabajo.length ? 'true' : 'false'}\n`);
     return;
   }
 
@@ -775,7 +821,7 @@ async function main() {
   const resultados = [];
   for (const it of items) {
     if (it.origen === 'archivo' && !it.asset && !it.subida) continue; // ficha sin archivo todavía
-    resultados.push(await procesarItem({ ...it, assetAnterior: it.origen === 'archivo' ? it.asset : null }, origen, launcher, usadosEnOrigen, { aprobados, pendientes }));
+    resultados.push(await procesarItem({ ...it, assetAnterior: it.origen === 'archivo' ? it.asset : null }, origen, launcher, usadosEnOrigen, aprobacion));
   }
 
   // Cada pieza con su build (el nuevo o, si ha fallado, el que ya tenía).
@@ -812,8 +858,9 @@ async function main() {
   fs.writeFileSync(ARCHIVO_HUELLAS, JSON.stringify(Object.fromEntries(items.map((it) => [it.id, huella(it)])), null, 2) + '\n');
   // Lo que ya no viene de GitHub o Drive no espera nada.
   const externos = new Set(items.filter((i) => i.origen === 'github' || i.origen === 'drive').map((i) => i.id));
-  for (const id of Object.keys(pendientes)) if (!externos.has(id)) delete pendientes[id];
+  for (const estado of [pendientes, origenes]) for (const id of Object.keys(estado)) if (!externos.has(id)) delete estado[id];
   fs.writeFileSync(ARCHIVO_PENDIENTES, JSON.stringify(pendientes, null, 2) + '\n');
+  fs.writeFileSync(ARCHIVO_ORIGENES, JSON.stringify(origenes, null, 2) + '\n');
   anota(`manifest.json: ${normales.length} skin(s)/mod(s) y ${instaladores.length} instalador(es). ${huerfanos.length} archivo(s) sin ficha.`);
   await cerrarIssuesViejas();
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -899,4 +946,4 @@ if (require.main === module) {
   main().catch((err) => { console.error(err); process.exit(1); });
 }
 
-module.exports = { planificar, versionPropia, sigueIgual, estaAprobado, enEspera, codigoNuevo, hayNueva, desdeExterno, pedirConReintentos, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide, idDrive, nombreDeCabecera };
+module.exports = { planificar, versionPropia, sigueIgual, estaAprobado, enEspera, cambiosDeCodigo, hayNueva, desdeExterno, pedirConReintentos, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide, idDrive, nombreDeCabecera };

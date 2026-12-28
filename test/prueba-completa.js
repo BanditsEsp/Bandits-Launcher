@@ -11,7 +11,7 @@ const archiver = require('archiver');
 const { GestorMods, hashArchivo } = require('../src/core/gestor-mods');
 const { obtenerManifest, obtenerNoticias, validarManifest, convertirIssues } = require('../src/core/repositorio');
 const { separarArgumentos } = require('../src/core/lanzador');
-const { planificar, pedirConReintentos, versionPropia, sigueIgual, estaAprobado, enEspera, codigoNuevo, hayNueva, desdeExterno } = require('../tools/generar-manifest');
+const { planificar, pedirConReintentos, versionPropia, sigueIgual, estaAprobado, enEspera, cambiosDeCodigo, hayNueva, desdeExterno } = require('../tools/generar-manifest');
 const opcionesDcs = require('../src/core/opciones-dcs');
 const { GANCHO, ajustarPermiso } = require('../src/core/permiso-panel');
 
@@ -307,14 +307,24 @@ function publicar(version, extra = []) {
     for (const mal of [{}, { pobit: h2 }, { otro: h1 }, { pobit: true }, { pobit: 'v3.5.5' }, { pobit: '' }]) assert.ok(!estaAprobado(mal, 'pobit', h1), JSON.stringify(mal));
     assert.ok(!estaAprobado({}, 'pobit', undefined));
 
-    const espera = { pobit: { version: 'v2', sha256: h1 } };
-    assert.ok(enEspera(espera, {}, 'pobit', 'v2', `sha256:${h1}`));
-    assert.ok(!enEspera(espera, {}, 'pobit', 'v3', `sha256:${h1}`), 'otra versión: hay que mirarla');
-    assert.ok(!enEspera(espera, {}, 'pobit', 'v2', `sha256:${h2}`), 'mismo número, otro archivo: hay que mirarla');
-    assert.ok(!enEspera(espera, { pobit: h1 }, 'pobit', 'v2', `sha256:${h1}`), 'ya aprobada');
+    const espera = { pobit: { version: 'v2', origen: 'a/b/x.zip', sha256: h1 } };
+    const mirado = { version: 'v2', origen: 'a/b/x.zip', digest: `sha256:${h1}` };
+    assert.ok(enEspera(espera, {}, 'pobit', mirado));
+    assert.ok(!enEspera(espera, {}, 'pobit', { ...mirado, version: 'v3' }), 'otra versión: hay que mirarla');
+    assert.ok(!enEspera(espera, {}, 'pobit', { ...mirado, digest: `sha256:${h2}` }), 'mismo número, otro archivo: hay que mirarla');
+    assert.ok(!enEspera(espera, {}, 'pobit', { ...mirado, origen: 'otro/repo/x.zip', digest: null }), 'viene de otro sitio: hay que mirarla');
+    assert.ok(!enEspera(espera, { pobit: h1 }, 'pobit', mirado), 'ya aprobada');
 
-    assert.deepStrictEqual(codigoNuevo([['a/igual.lua', 1, 'x'], ['a/cambia.dll', 1, 'y'], ['a/foto.dds', 1, 'z'], ['a/NUEVO.EXE', 1, 'w']],
-      [['b/igual.lua', 1, 'x'], ['b/cambia.dll', 1, 'viejo']]), ['a/cambia.dll', 'a/NUEVO.EXE']);
+    assert.deepStrictEqual(cambiosDeCodigo(
+      [['Mods/igual.lua', 1, 'a'], ['Mods/cambia.dll', 1, 'b'], ['docs/ejemplo.txt', 1, 'c'], ['Mods/fuera.lua', 1, 'd'], ['Mods/sigue.txt', 1, 'e'], ['Mods/foto.dds', 1, 'f']],
+      [['mods/IGUAL.lua', 1, 'a'], ['Mods/cambia.dll', 1, 'b2'], ['Scripts/Hooks/inicio.lua', 1, 'c'], ['Mods/NUEVO.EXE', 1, 'x'], ['Mods/sigue.txt', 1, 'e'], ['Mods/copia.lua', 1, 'e'], ['Mods/foto.dds', 1, 'f2']],
+    ), { nuevos: ['Mods/NUEVO.EXE', 'Mods/copia.lua'], cambiados: ['Mods/cambia.dll'], movidos: ['docs/ejemplo.txt → Scripts/Hooks/inicio.lua'], borrados: ['Mods/fuera.lua'] });
+
+    // De los que se reparte nuestra copia, el cambio se ve con la huella del archivo del que salió.
+    const copia = { url: 'https://github.com/escuadron/copia.zip', sha256: h1 };
+    const delAutor = (h) => ({ browser_download_url: 'https://github.com/autor/x.exe', digest: `sha256:${h}` });
+    assert.ok(sigueIgual(copia, delAutor(h2), { publicado: h1, origen: h2 }));
+    assert.ok(!sigueIgual(copia, delAutor('c'.repeat(64)), { publicado: h1, origen: h2 }), 'mismo número, otro archivo');
 
     const exe = Buffer.from('instalador nuevo');
     const huellaExe = require('crypto').createHash('sha256').update(exe).digest('hex');
@@ -330,20 +340,42 @@ function publicar(version, extra = []) {
       const publicada = { version: 'v1', sha256: h1, tipo: 'instalador', ejecutable: 'mod.exe', url: 'https://github.com/autor/mod/releases/download/v1/mod.exe' };
       const it = { id: 'mod-de-prueba', nombre: 'Mod', origen: 'github', github: 'autor/mod', instalador: true, ejecutable: 'mod.exe', build: publicada };
       const pendientes = {};
-      const pasada = (previo) => desdeExterno(it, { assets: [] }, previo, { aprobados: {}, pendientes });
-      assert.strictEqual(await hayNueva(it, pendientes, {}), true);
+      const aprobacion = { aprobados: {}, pendientes, origenes: {} };
+      const pasada = (previo) => desdeExterno(it, { assets: [] }, previo, aprobacion);
+      assert.strictEqual(await hayNueva(it, aprobacion), true);
       assert.deepStrictEqual(await pasada(publicada), { build: publicada, ultima: 'v2' }, 'sigue la que ya estaba');
       assert.strictEqual(pendientes['mod-de-prueba'].sha256, huellaExe);
-      assert.deepStrictEqual(pendientes['mod-de-prueba'].archivos, ['mod.exe']);
+      assert.deepStrictEqual(pendientes['mod-de-prueba'].archivos.nuevos, ['mod.exe']);
+      assert.strictEqual(pendientes['mod-de-prueba'].enlace, url);
       await pasada(publicada);
       assert.strictEqual(descargas, 1, 'la que espera no se descarga en cada pasada');
-      assert.strictEqual(await hayNueva(it, pendientes, {}), false, 'ni hace trabajar a la Action cada 10 minutos');
-      assert.strictEqual(await hayNueva(it, pendientes, { 'mod-de-prueba': huellaExe }), true, 'al aprobarla, sí');
+      assert.strictEqual(await hayNueva(it, aprobacion), false, 'ni hace trabajar a la Action cada 10 minutos');
+      assert.strictEqual(await hayNueva(it, { ...aprobacion, aprobados: { 'mod-de-prueba': huellaExe } }), true, 'al aprobarla, sí');
       await assert.rejects(pasada(null), /espera aprobación/, 'un mod nuevo no sale sin aprobar');
     } finally {
       global.fetch = fetchReal;
     }
     paso('un mod de GitHub o Drive no se publica hasta que se aprueba su huella');
+
+    // El script entero, como lo lanza la Action cada 10 minutos.
+    const items = [];
+    const pipeline = http.createServer((_req, res) => res.end(JSON.stringify({ items })));
+    await new Promise((r) => pipeline.listen(0, '127.0.0.1', r));
+    const salida = path.join(raiz, 'github-output.txt');
+    const comprobar = async () => {
+      fs.writeFileSync(salida, '');
+      await require('util').promisify(require('child_process').execFile)(process.execPath, [path.join(__dirname, '..', 'tools', 'generar-manifest.js'), '--comprobar'],
+        { env: { ...process.env, HANGAR_API: `http://127.0.0.1:${pipeline.address().port}`, HANGAR_PIPELINE_TOKEN: 'prueba', GITHUB_OUTPUT: salida, NODE_USE_ENV_PROXY: '' } });
+      return fs.readFileSync(salida, 'utf8').trim();
+    };
+    try {
+      assert.strictEqual(await comprobar(), 'trabajo=false');
+      items.push({ id: 'pieza-nueva-de-prueba', nombre: 'Nueva', origen: 'archivo', asset: 'x.zip' });
+      assert.strictEqual(await comprobar(), 'trabajo=true');
+    } finally {
+      pipeline.close();
+    }
+    paso('la comprobación de cada 10 minutos funciona de principio a fin');
   }
 
   {
