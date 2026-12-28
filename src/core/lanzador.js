@@ -12,9 +12,11 @@ function enEjecucion(imagen) {
 }
 const dcsEnEjecucion = () => enEjecucion('DCS.exe');
 
-// Programas que se abren junto a DCS (AITrack, OpenTrack, TrackIR): si ya están abiertos no se abren otra vez.
+// Programas que se abren junto a DCS (AITrack, OpenTrack, TrackIR, el de las Meta Quest): si ya están abiertos no se abren otra vez.
+// «Client.exe», el de las Meta Quest, es un nombre que puede llevar cualquier programa: ese se abre siempre, y si ya lo estaba solo sale su ventana.
 async function abrirPrograma(exe) {
-  if (await enEjecucion(path.basename(exe))) return;
+  const nombre = path.basename(exe);
+  if (nombre.toLowerCase() !== 'client.exe' && (await enEjecucion(nombre))) return;
   spawn(exe, [], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
 }
 

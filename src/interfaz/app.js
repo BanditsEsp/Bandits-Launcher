@@ -767,7 +767,9 @@ function rellenarAjustes() {
   $('aj-aitrack').value = a.aitrackExe || '';
   $('aj-opentrack').value = a.opentrackExe || '';
   $('aj-trackir').value = a.trackirExe || '';
+  $('aj-metalink-exe').value = a.metaLinkExe || '';
   $('aj-headtracking').checked = a.headTracking === true;
+  $('aj-metalink').checked = a.metaLink === true;
   $('aj-copias').checked = a.guardarCopias !== false;
   for (const id of Object.keys(RUTAS)) validarRuta(id);
   $('aj-args').value = a.argumentos || '';
@@ -778,7 +780,7 @@ function rellenarAjustes() {
   $('aj-version').textContent = `Launcher v${versionCorta(estado.version)}`;
 }
 // Rutas de Ajustes: el icono del campo se pone verde si la ruta existe y ámbar si no.
-const RUTAS = { 'aj-saved': 'carpeta', 'aj-exe': 'exe', 'aj-aitrack': 'exe', 'aj-opentrack': 'exe', 'aj-trackir': 'exe' };
+const RUTAS = { 'aj-saved': 'carpeta', 'aj-exe': 'exe', 'aj-aitrack': 'exe', 'aj-opentrack': 'exe', 'aj-trackir': 'exe', 'aj-metalink-exe': 'exe' };
 async function validarRuta(id) {
   const valor = $(id).value.trim();
   const ok = Boolean(valor) && (await launcher.comprobarRuta(valor, RUTAS[id]));
@@ -790,11 +792,11 @@ async function validarRuta(id) {
 for (const id of Object.keys(RUTAS)) $(id).addEventListener('input', () => validarRuta(id));
 $('aj-saved-elegir').addEventListener('click', async () => { const r = await launcher.elegirCarpeta(); if (r) { $('aj-saved').value = r; validarRuta('aj-saved'); } });
 $('aj-exe-elegir').addEventListener('click', async () => { const r = await launcher.elegirExe(); if (r) { $('aj-exe').value = r; validarRuta('aj-exe'); } });
-for (const [id, nombre] of [['aj-aitrack', 'AITrack.exe'], ['aj-opentrack', 'opentrack.exe'], ['aj-trackir', 'TrackIR5.exe']]) {
-  $(`${id}-elegir`).addEventListener('click', async () => { const r = await launcher.elegirExe(`Elige ${nombre}`); if (r) { $(id).value = r; validarRuta(id); } });
+for (const [id, nombre, boton] of [['aj-aitrack', 'AITrack.exe'], ['aj-opentrack', 'opentrack.exe'], ['aj-trackir', 'TrackIR5.exe'], ['aj-metalink-exe', 'el programa de Oculus (OculusClient.exe o Client.exe)', 'aj-metalink']]) {
+  $(`${boton || id}-elegir`).addEventListener('click', async () => { const r = await launcher.elegirExe(`Elige ${nombre}`); if (r) { $(id).value = r; validarRuta(id); } });
 }
-for (const [id, clave, nombre] of [['aj-saved', 'savedGames', 'la carpeta Saved Games de DCS'], ['aj-exe', 'dcsExe', 'DCS.exe']]) {
-  $(`${id}-detectar`).addEventListener('click', async (e) => {
+for (const [id, clave, nombre, boton] of [['aj-saved', 'savedGames', 'la carpeta Saved Games de DCS'], ['aj-exe', 'dcsExe', 'DCS.exe'], ['aj-metalink-exe', 'metaLinkExe', 'el programa de Oculus', 'aj-metalink']]) {
+  $(`${boton || id}-detectar`).addEventListener('click', async (e) => {
     const b = e.currentTarget;
     b.classList.add('buscando');
     try {
@@ -806,6 +808,7 @@ for (const [id, clave, nombre] of [['aj-saved', 'savedGames', 'la carpeta Saved 
     }
   });
 }
+$('aj-abrir-metalink').addEventListener('click', () => accion(() => launcher.abrirMetaLink($('aj-metalink-exe').value.trim())));
 $('aj-abrir-saved').addEventListener('click', () => launcher.abrirCarpeta('savedGames'));
 $('aj-abrir-copias').addEventListener('click', async () => {
   if ((await launcher.abrirCarpeta('anteriores')) === 'sin-copias') avisar('Todavía no hay ninguna copia guardada.', 'info');
@@ -916,6 +919,8 @@ $('form-ajustes').addEventListener('submit', (e) => {
       aitrackExe: $('aj-aitrack').value.trim(),
       opentrackExe: $('aj-opentrack').value.trim(),
       trackirExe: $('aj-trackir').value.trim(),
+      metaLink: $('aj-metalink').checked,
+      metaLinkExe: $('aj-metalink-exe').value.trim(),
     });
     if (!r.errores?.length) avisar('Ajustes guardados', 'info');
     return r;

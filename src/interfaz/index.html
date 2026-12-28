@@ -334,6 +334,11 @@
         <input id="aj-headtracking" type="checkbox">
         <span><strong>Abrir el seguimiento de cabeza al lanzar DCS</strong> <small>AITrack, OpenTrack o TrackIR: los que tengas elegidos abajo. Si ya están abiertos no se abren otra vez.</small></span>
       </label>
+
+      <label class="check">
+        <input id="aj-metalink" type="checkbox">
+        <span><strong>Abrir el programa de Oculus al lanzar DCS en VR</strong> <small>Para las Meta Quest: Meta Horizon Link, el de Oculus de siempre. Con Monitor no se abre.</small></span>
+      </label>
       </div>
 
       <label>AITrack.exe
@@ -360,7 +365,17 @@
         </div>
       </label>
 
+      <label>Programa de Oculus (Meta Quest)
+        <div class="campo-ruta">
+          <svg class="campo-icono" viewBox="0 0 24 24"><path d="M3 8h18v8a2 2 0 0 1-2 2h-3l-2.5-3h-3L8 18H5a2 2 0 0 1-2-2z"/><path d="M6 8V6h12v2"/></svg>
+          <input id="aj-metalink-exe" type="text" spellcheck="false" placeholder="C:\Program Files\Oculus\Support\oculus-client\OculusClient.exe">
+          <button type="button" id="aj-metalink-detectar" class="btn-icono" title="Encontrarlo automáticamente"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-6.4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></button>
+          <button type="button" id="aj-metalink-elegir" class="btn-icono" title="Elegir el programa de las Meta Quest…"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M14 3v5h5M14 3l5 5v3"/><circle cx="17" cy="16" r="3"/><path d="M19.2 18.2L21 20"/></svg></button>
+        </div>
+      </label>
+
       <div class="fila-botones">
+        <button type="button" id="aj-abrir-metalink" class="btn-contorno">Abrir el programa de Oculus</button>
         <button type="button" id="aj-abrir-saved" class="btn-contorno">Abrir Saved Games</button>
         <button type="button" id="aj-abrir-copias" class="btn-contorno">Abrir copias guardadas</button>
         <button type="button" id="aj-borrar-copias" class="btn-contorno" title="Las que pusiste por tu cuenta antes del launcher, en Saved Games o en la carpeta de DCS">Borrar mis skins puestas a mano</button>

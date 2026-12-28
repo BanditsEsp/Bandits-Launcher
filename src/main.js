@@ -13,6 +13,8 @@ const { borrarConPermisos } = require('./core/borrar-con-permisos');
 const { abrirComoAdmin } = require('./core/abrir-como-admin');
 const { avisosDeMods, marcarVistos } = require('./core/avisos-mods');
 const { PerfilPanel } = require('./core/perfil-panel');
+const { FotosPanel } = require('./core/fotos-panel');
+const { buscarMetaLink } = require('./core/meta-link');
 const { GANCHO } = require('./core/permiso-panel');
 const {
   lanzarDcs, argumentosDcs, dcsEnEjecucion, abrirPrograma, reparacionDcs, abrirUpdater, lanzarDesinstalacion,
@@ -54,13 +56,25 @@ const recursos = new Recursos({ dirDatos, hostsPermitidos: [hostWeb, 'discordapp
 if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) recursos.permitido = () => true;
 // Los datos del piloto para el Panel BANDITS de DCS. Las imágenes las convierte la interfaz (perfil.js):
 // los avatares vienen en WebP y Electron solo los sabe leer en una página.
-const perfilPanel = new PerfilPanel({
+const paraElPanel = {
   conectado: () => Boolean(cuenta?.estado().conectado),
   leerImagen: (url) => recursos.obtener(url),
-  aPng: async (datos, modo) => Buffer.from(await ventana.webContents.executeJavaScript(
-    `aPngCuadrado(${JSON.stringify(datos.toString('base64'))}, ${JSON.stringify(modo)})`), 'base64'),
+  aPng: async (datos, modo, lado = 256) => Buffer.from(await ventana.webContents.executeJavaScript(
+    `aPngCuadrado(${JSON.stringify(datos.toString('base64'))}, ${JSON.stringify(modo)}, ${Number(lado)})`), 'base64'),
   log: (m) => console.log('[panel]', m),
-});
+};
+const perfilPanel = new PerfilPanel(paraElPanel);
+// Y las fotos de los que vuelan con él, mientras DCS está abierto.
+const fotosPanel = new FotosPanel({ ...paraElPanel, leerServidor: () => cuenta.servidor() });
+const CADA_FOTOS = 45 * 1000;
+let relojFotos = null;
+function vigilarFotos(si) {
+  clearInterval(relojFotos);
+  relojFotos = null;
+  if (!si) return fotosPanel.quitar(ajustes.savedGames);
+  relojFotos = setInterval(() => fotosPanel.actualizar(ajustes.savedGames), CADA_FOTOS);
+  return fotosPanel.actualizar(ajustes.savedGames);
+}
 const gestor = new GestorMods({
   dirDatos,
   log: (m) => console.log('[mods]', m),
@@ -104,6 +118,8 @@ async function cargarAjustes() {
   ajustes.aitrackExe ??= '';
   ajustes.opentrackExe ??= '';
   ajustes.trackirExe ??= '';
+  ajustes.metaLink ??= false; // abrir el programa de las Meta Quest al lanzar DCS en VR
+  ajustes.metaLinkExe ||= buscarMetaLink();
   // id de la dependencia -> su .exe, cuando el launcher no la encuentra sola (SRS, Tacview…).
   if (!ajustes.rutasDependencias || typeof ajustes.rutasDependencias !== 'object') ajustes.rutasDependencias = {};
   await guardarAjustes();
@@ -268,6 +284,7 @@ async function detectarEnPc() {
 async function alCerrarDcs() {
   await enCola(async () => {
     dcsAbierto = false;
+    vigilarFotos(false);
     presenciaHangar();
     if (ajustes.modoSesion) {
       await gestor.desactivarTodos();
@@ -304,6 +321,7 @@ async function recuperarSesion() {
   if (await dcsEnEjecucion()) {
     dcsAbierto = true;
     presenciaVolando();
+    vigilarFotos(true);
     const t = setInterval(async () => {
       if (!(await dcsEnEjecucion())) { clearInterval(t); alCerrarDcs(); }
     }, 5000);
@@ -554,7 +572,12 @@ function registrarIpc() {
         else errores.push(`No encuentro ${nombre}. Elígelo en Ajustes.`);
       }
     }
+    if (ajustes.metaLink && ajustes.modoVr === 'vr') {
+      if (ajustes.metaLinkExe && fs.existsSync(ajustes.metaLinkExe)) await abrirPrograma(ajustes.metaLinkExe);
+      else errores.push('No encuentro el programa de las Meta Quest. Elígelo en Ajustes.');
+    }
     lanzarDcs({ exe: ajustes.dcsExe, argumentos }, alCerrarDcs);
+    vigilarFotos(true);
     aBandeja();
     return estadoParaInterfaz({ errores });
   }));
@@ -576,6 +599,8 @@ function registrarIpc() {
       aitrackExe: String(nuevos.aitrackExe ?? ajustes.aitrackExe),
       opentrackExe: String(nuevos.opentrackExe ?? ajustes.opentrackExe),
       trackirExe: String(nuevos.trackirExe ?? ajustes.trackirExe),
+      metaLink: Boolean(nuevos.metaLink),
+      metaLinkExe: String(nuevos.metaLinkExe ?? ajustes.metaLinkExe),
     };
     await guardarAjustes();
     discord.activar(ajustes.discord);
@@ -656,7 +681,12 @@ function registrarIpc() {
   });
 
   // Ajustes: encontrar las rutas solas (lo mismo que al instalar) y decir si una ruta existe.
-  ipcMain.handle('detectar-rutas', async () => ({ savedGames: await detectarSavedGames(), dcsExe: await detectarDcsExe() }));
+  ipcMain.handle('detectar-rutas', async () => ({ savedGames: await detectarSavedGames(), dcsExe: await detectarDcsExe(), metaLinkExe: buscarMetaLink() }));
+  // Para encenderlo antes de lanzar: el visor tiene que estar unido al PC cuando arranca DCS.
+  ipcMain.handle('abrir-meta-link', async (_e, exe) => {
+    if (!/\.exe$/i.test(String(exe)) || !fs.existsSync(String(exe))) throw new Error('No encuentro el programa de las Meta Quest. Elígelo con el botón de al lado.');
+    await abrirPrograma(String(exe));
+  });
   ipcMain.handle('comprobar-ruta', (_e, ruta, tipo) => {
     try {
       const st = fs.statSync(String(ruta));
@@ -739,6 +769,7 @@ function registrarIpc() {
     await gestor.desactivarTodos();
     await gestor.restaurarPropios(ajustes.savedGames); // las del piloto que estaban desactivadas, a su sitio
     await perfilPanel.quitar(ajustes.savedGames);
+    await fotosPanel.quitar(ajustes.savedGames);
     discord.activar(false);
     lanzarDesinstalacion({ pid: process.pid, datos: dirDatos, desinstalador });
     setTimeout(() => app.exit(0), 500);
@@ -813,6 +844,7 @@ if (!app.requestSingleInstanceLock()) {
       alPerfil: (perfil) => perfilPanel.poner(ajustes.savedGames, perfil),
       alCambiar: () => enCola(async () => {
         perfilPanel.sincronizar(ajustes.savedGames); // al salir se borra
+        if (!cuenta.estado().conectado) fotosPanel.quitar(ajustes.savedGames);
         await refrescarRepositorio();
         await detectarEnPc();
         enviar('estado', estadoParaInterfaz());

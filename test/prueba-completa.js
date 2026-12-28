@@ -1494,6 +1494,81 @@ function publicar(version, extra = []) {
     paso('perfil para el panel: solo con el mod y la sesión, sin datos privados, y nada de lo que falle molesta');
   }
 
+  {
+    // Las fotos de los que están en el servidor, para el Panel BANDITS.
+    const { FotosPanel } = require('../src/core/fotos-panel');
+    const sg = path.join(raiz, 'fotos', 'DCS');
+    const dir = path.join(sg, 'Config', 'BanditsPanel');
+    const lista = () => JSON.parse(fs.readFileSync(path.join(dir, 'pilotos.json'), 'utf8'));
+    const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+    const WEB = 'https://banditsesp.com/storage';
+    let conectado = true;
+    let sala = { pilotos: [
+      { nombre: 'Ñandú', dcs: 'BND | Nandu', avatar: `${WEB}/a.webp`, avion: 'F-16C' },
+      { nombre: 'Gallo', avatar: `${WEB}/b.webp` },
+      { nombre: 'De fuera', avatar: 'https://banditsesp.com/images/emblem.png' },
+      { nombre: 'Rara', avatar: 'file:///C:/x.png' },
+      { nombre: 'Rota', avatar: `${WEB}/rota.webp` },
+    ] };
+    const pedidas = [];
+    const fotos = new FotosPanel({
+      conectado: () => conectado,
+      leerServidor: async () => { if (!sala) throw new Error('sin red'); return { sala }; },
+      leerImagen: async (u) => { pedidas.push(u); if (u.includes('rota')) throw new Error('404'); return Buffer.from(u); },
+      aPng: async (datos, modo, lado) => { assert.deepStrictEqual([modo, lado], ['cubrir', 96]); return PNG; },
+      margenMs: 200,
+    });
+    await fotos.actualizar(sg);
+    assert.ok(!existe(dir), 'sin el MOD BANDITS no se escribe nada');
+    fs.mkdirSync(path.dirname(path.join(sg, GANCHO)), { recursive: true });
+    fs.writeFileSync(path.join(sg, GANCHO), '-- panel');
+    await fotos.actualizar(sg);
+    const [a, b] = lista().pilotos;
+    assert.strictEqual(lista().v, 1);
+    assert.deepStrictEqual(lista().pilotos.map((p) => [p.nombre, p.dcs]), [['Ñandú', 'BND | Nandu'], ['Gallo', undefined]], 'ni el emblema de quien no tiene foto, ni la que falla, ni lo que no sea https');
+    assert.ok(/^[0-9a-f]{16}\.png$/.test(a.foto) && a.foto !== b.foto, 'el panel solo acepta nombres de letras y números');
+    assert.ok(fs.readFileSync(path.join(dir, 'pilotos', a.foto)).equals(PNG));
+
+    // Quien se va no pierde la foto, quien entra se suma, y ninguna se baja dos veces.
+    sala = { pilotos: [{ nombre: 'Nuevo', avatar: `${WEB}/c.webp` }, { nombre: 'Gallo', avatar: `${WEB}/b.webp` }] };
+    await fotos.actualizar(sg);
+    assert.deepStrictEqual(lista().pilotos.map((p) => p.nombre), ['Ñandú', 'Nuevo', 'Gallo']);
+    assert.strictEqual(pedidas.length, new Set(pedidas).size);
+    for (const caida of [null, { pilotos: null }]) {
+      sala = caida;
+      await fotos.actualizar(sg);
+      assert.strictEqual(lista().pilotos.length, 3, 'si la web no contesta se quedan las que había');
+    }
+
+    // Al cerrar DCS, o sin sesión, fuera; lo demás de esa carpeta no se toca.
+    fs.writeFileSync(path.join(dir, 'perfil.json'), '{}');
+    await fotos.quitar(sg);
+    assert.deepStrictEqual(fs.readdirSync(dir), ['perfil.json']);
+    sala = { pilotos: [{ nombre: 'Gallo', avatar: `${WEB}/b.webp` }] };
+    await fotos.actualizar(sg);
+    assert.strictEqual(lista().pilotos.length, 1);
+    conectado = false;
+    await fotos.actualizar(sg);
+    assert.deepStrictEqual(fs.readdirSync(dir), ['perfil.json']);
+    await fotos.actualizar('');
+    paso('fotos para el panel: las de los que están en el servidor, una sola vez cada una, y fuera al cerrar');
+  }
+
+  {
+    // El programa de las Meta Quest: dos carpetas y dos nombres posibles.
+    const { buscarMetaLink } = require('../src/core/meta-link');
+    const PF = 'C:\\Program Files';
+    const en = (...rutas) => (r) => rutas.includes(r);
+    const viejo = `${PF}\\Oculus\\Support\\oculus-client\\OculusClient.exe`;
+    const nuevo = `${PF}\\Meta Horizon\\Support\\oculus-client\\Client.exe`;
+    const otroDisco = 'D:\\Oculus\\Support\\oculus-client\\OculusClient.exe';
+    assert.strictEqual(buscarMetaLink({ ProgramFiles: PF }, en(viejo)), viejo);
+    assert.strictEqual(buscarMetaLink({ ProgramFiles: PF }, en(viejo, nuevo)), nuevo, 'si están las dos, la nueva');
+    assert.strictEqual(buscarMetaLink({ ProgramFiles: PF, OculusBase: 'D:\\Oculus\\' }, en(viejo, otroDisco)), otroDisco, 'la carpeta que eligió al instalarlo');
+    assert.strictEqual(buscarMetaLink({}, () => false), '', 'si no está, lo elige el piloto');
+    paso('Meta Quest: encuentra el programa de Oculus con el nombre viejo y con el nuevo');
+  }
+
   servidor.closeAllConnections();
   servidor.close();
   fs.rmSync(raiz, { recursive: true, force: true });

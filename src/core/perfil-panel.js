@@ -152,4 +152,4 @@ class PerfilPanel {
   }
 }
 
-module.exports = { PerfilPanel, datosDelPerfil };
+module.exports = { PerfilPanel, datosDelPerfil, escribir, conMargen };

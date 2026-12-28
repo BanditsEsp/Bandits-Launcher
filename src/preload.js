@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('launcher', {
   elegirExe: (titulo) => ipcRenderer.invoke('elegir-exe', titulo),
   elegirCarpeta: () => ipcRenderer.invoke('elegir-carpeta'),
   detectarRutas: () => ipcRenderer.invoke('detectar-rutas'),
+  abrirMetaLink: (exe) => ipcRenderer.invoke('abrir-meta-link', exe),
   comprobarRuta: (ruta, tipo) => ipcRenderer.invoke('comprobar-ruta', ruta, tipo),
   recurso: (url) => ipcRenderer.invoke('recurso', url),
   abrirEnlace: (url) => ipcRenderer.invoke('abrir-enlace', url),
