@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.6.0",
+      "titulo": "Cartas, lupa y letra más grande en el MOD BANDITS",
+      "fecha": "28 dic 2026 · v2.6.0",
+      "texto": "El MOD BANDITS pasa a la 1.6.0. En los piernógrafos (Ctrl+Mayús+K) están las cartas de Incirlik y de Akrotiri, y una lupa amplía la hoja hasta el 300 %: arrástrala o usa la rueda. En «Ajustes», dentro del panel, eliges entre cinco tamaños de letra. En las actividades sale la foto de cada piloto. Y si vuelas con unas Meta Quest, en Ajustes del launcher puedes hacer que el programa de Oculus se abra al lanzar DCS en VR. Abre el launcher con DCS cerrado y deja que actualice el mod."
+    },
+    {
       "version": "2.5.4",
       "titulo": "Los piernógrafos, dentro del MOD BANDITS",
       "fecha": "27 dic 2026 · v2.5.4",
@@ -11,12 +17,6 @@
       "titulo": "El Panel BANDITS ya se abre dentro del servidor",
       "fecha": "26 dic 2026 · v2.5.3",
       "texto": "Al pulsar Ctrl+Mayús+B dentro del servidor salía «Falta un permiso de DCS». No era cosa de tu PC: el panel no estaba preparado para un piloto conectado. Se ha rehecho esa parte. Abre el launcher con DCS cerrado, deja que actualice el MOD BANDITS a la 1.3.0 y entra: ya en el avión, Ctrl+Mayús+B lo abre. Hace falta la misión v1.14.0; si el servidor aún no la lleva, el panel te lo dice y sigues con el F10."
-    },
-    {
-      "version": "2.5.2",
-      "titulo": "El instalador de PoBit se abre como administrador",
-      "fecha": "26 dic 2026 · v2.5.2",
-      "texto": "PoBit escribe en la carpeta de DCS y a veces fallaba al instalar por falta de permisos. Ahora, al abrirlo desde Mods, Windows te pide permiso: di que sí y se instala con normalidad."
     }
   ]
 }
