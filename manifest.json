@@ -294,7 +294,7 @@
       "sha256": "2c5c537717f507f2e0a93aeb4bd70090217ac1bdbe5d6077fe4d7de8cd974461",
       "tamano": 22354730,
       "descripcion": "Fondo y música del menú de DCS, y el Panel BANDITS (en pruebas): en vuelo, Ctrl+Mayús+B abre una ventana con las misiones, el apoyo y tus preferencias de la Bandits Multimission Siria. Al instalarlo, el launcher añade a tu autoexec.cfg el permiso de DCS que necesita, que vale para todos los mods con hooks de tu PC. Al desinstalarlo, lo quita.",
-      "obligatorio": false,
+      "obligatorio": true,
       "muestra": {
         "ruta": "Mods/tech/Bandits/Sounds/EditorMusic/MainMenuIn.ogg",
         "tamano": 3757197
