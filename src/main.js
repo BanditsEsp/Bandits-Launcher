@@ -23,6 +23,7 @@ const {
 const { registrarCuenta } = require('./cuenta-ipc');
 const { registrarHangar } = require('./hangar-ipc');
 const { registrarDocs } = require('./docs-ipc');
+const { registrarMisMods } = require('./mis-mods-ipc');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
 if (!app.isPackaged && process.env.LAUNCHER_URL_BASE) config.urlBase = process.env.LAUNCHER_URL_BASE;
@@ -80,10 +81,24 @@ const gestor = new GestorMods({
   log: (m) => console.log('[mods]', m),
   borrarConPermisos,
   alCambiarPanel: (savedGames) => { if (cuenta) perfilPanel.sincronizar(savedGames); },
+  dejarSitio: async (rutas) => { apartadosMios.push(...await misMods.cederSitio(rutas)); },
+  esDeMisMods: (ruta) => misMods.esMio(ruta),
 });
 
 let cola = Promise.resolve();
 const enCola = (fn) => (cola = cola.then(fn, fn));
+
+// Los mods que se baja el piloto por su cuenta (Mods › Mis mods). Donde va uno del escuadrón, se quita
+// antes el suyo, y se le cuenta.
+let apartadosMios = [];
+const misMods = registrarMisMods({
+  dirDatos,
+  ajustes: () => ajustes,
+  delEscuadron: () => gestor.puestosEnDcs(manifest.mods, ajustes.savedGames),
+  ventana: () => ventana,
+  enCola,
+  dcsAbierto: async () => dcsAbierto || dcsEnEjecucion(),
+});
 
 const enviar = (canal, datos) => ventana?.webContents.send(canal, datos);
 
@@ -176,6 +191,10 @@ function estadoParaInterfaz(extra = {}) {
   if (detectados.length) {
     extra = { ...extra, detectados };
     detectados = [];
+  }
+  if (apartadosMios.length) {
+    extra = { ...extra, apartadosMios: [...new Set(apartadosMios)] };
+    apartadosMios = [];
   }
   const mods = manifest.mods.map((m) => {
     const e = gestor.entrada(m.id) || {};
@@ -603,11 +622,13 @@ function registrarIpc() {
       metaLinkExe: String(nuevos.metaLinkExe ?? ajustes.metaLinkExe),
     };
     await guardarAjustes();
+    // Los mods del piloto, de las carpetas de antes a las de ahora.
+    const errores = await misMods.mudar(antes.savedGames).then((m) => m.saltados, (err) => [err.message]);
     discord.activar(ajustes.discord);
     if (antes.savedGames !== ajustes.savedGames || ajustes.modoSesion) await gestor.desactivarTodos();
     if (antes.savedGames !== ajustes.savedGames) await perfilPanel.quitar(antes.savedGames);
     if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
-    return estadoParaInterfaz();
+    return estadoParaInterfaz({ errores });
   }));
 
   ipcMain.handle('borrar', (_e, ids) => enCola(async () => {
@@ -667,7 +688,10 @@ function registrarIpc() {
   }));
 
   ipcMain.handle('desactivar-todo', () => enCola(async () => {
-    if (!dcsAbierto) await gestor.desactivarTodos();
+    if (!dcsAbierto) {
+      await gestor.desactivarTodos();
+      await misMods.desactivarTodos();
+    }
     return estadoParaInterfaz();
   }));
 
@@ -741,13 +765,12 @@ function registrarIpc() {
     if (dcsAbierto || await dcsEnEjecucion()) throw new Error('Cierra DCS antes de repararlo.');
     if (!ajustes.dcsExe || !fs.existsSync(ajustes.dcsExe)) throw new Error('Indica en Ajustes dónde está DCS.exe.');
     const r = reparacionDcs(ajustes.dcsExe);
-    if (r.tipo === 'steam') {
-      await shell.openExternal(r.url);
-      return 'steam';
-    }
-    if (!fs.existsSync(r.exe)) throw new Error(`No se encuentra DCS_updater.exe en ${path.join(r.raiz, 'bin')}.`);
-    await abrirUpdater(r.exe);
-    return 'updater';
+    if (r.tipo !== 'steam' && !fs.existsSync(r.exe)) throw new Error(`No se encuentra DCS_updater.exe en ${path.join(r.raiz, 'bin')}.`);
+    // Los mods del piloto que cambian archivos de DCS se quitan antes: si no, la reparación los pisaría.
+    const retirados = await misMods.retirarDeDcs();
+    if (r.tipo === 'steam') await shell.openExternal(r.url);
+    else await abrirUpdater(r.exe);
+    return { tipo: r.tipo, retirados };
   }));
 
   // Versión de DCS (la línea bajo «Lanzar DCS»): su actualizador oficial y sus novedades.
@@ -755,7 +778,9 @@ function registrarIpc() {
     if (dcsAbierto || await dcsEnEjecucion()) throw new Error('Cierra DCS antes de actualizarlo.');
     const r = ajustes.dcsExe && reparacionDcs(ajustes.dcsExe);
     if (!r || r.tipo !== 'updater' || !fs.existsSync(r.exe)) throw new Error('No se encuentra DCS_updater.exe. Indica en Ajustes dónde está DCS.exe.');
+    const retirados = await misMods.retirarDeDcs(); // igual que al repararlo
     await abrirUpdater(r.exe, 'update');
+    return { retirados };
   }));
   ipcMain.handle('novedades-dcs', () => shell.openExternal(versionDcs.ultima ? `${CHANGELOG_DCS}${versionDcs.ultima}/` : CHANGELOG_DCS));
 
@@ -766,6 +791,7 @@ function registrarIpc() {
     if (!fs.existsSync(desinstalador)) throw new Error('No se encuentra el desinstalador del launcher.');
     // Solo se borra la carpeta de datos del propio launcher, nunca otra.
     if (path.dirname(dirDatos) !== app.getPath('appData') || !/bandits/i.test(path.basename(dirDatos))) throw new Error('Carpeta de datos inesperada; no se borra nada.');
+    await misMods.desactivarTodos(); // lo primero: si no se puede, no se desinstala
     await gestor.desactivarTodos();
     await gestor.restaurarPropios(ajustes.savedGames); // las del piloto que estaban desactivadas, a su sitio
     await perfilPanel.quitar(ajustes.savedGames);
@@ -829,6 +855,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     await gestor.cargar();
     await cargarAjustes();
+    await misMods.cargar();
     presenciaHangar();
     discord.activar(ajustes.discord);
     await recuperarSesion();

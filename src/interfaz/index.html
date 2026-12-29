@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="cualificaciones.css">
   <link rel="stylesheet" href="documentacion.css">
   <link rel="stylesheet" href="creditos.css">
+  <link rel="stylesheet" href="mis-mods.css">
 </head>
 <body>
   <div class="fondo" aria-hidden="true">
@@ -210,12 +211,37 @@
         <button class="btn-contorno btn-refrescar">Buscar novedades</button>
         <button class="btn-primario btn-actualizar">Actualizar todo</button>
       </div>
+      <div class="vista-acciones mm-acciones">
+        <button id="mm-desactivar-todos" class="btn-contorno oculto-total">Desactivar todos</button>
+        <button id="mm-carpetas" class="btn-contorno">Carpetas</button>
+      </div>
     </header>
+    <div id="mm-pestanas" class="dc-pestanas mm-pestanas" role="tablist">
+      <button class="dc-pestana activa" role="tab" aria-selected="true" data-mods="escuadron">Del escuadrón</button>
+      <button class="dc-pestana" role="tab" aria-selected="false" data-mods="mios">Mis mods <span id="mm-n" class="dc-pestana-n oculto-total"></span></button>
+    </div>
     <div id="progreso-mods" class="progreso-mods oculto-total">
       <div class="texto-progreso">Listo</div>
       <div class="barra"><div class="barra-relleno"></div></div>
     </div>
     <div id="lista-mods" class="rejilla-mods"></div>
+    <!-- Los que se baja el piloto por su cuenta (mis-mods.js) -->
+    <div id="mis-mods" class="mm">
+      <div id="mm-avisos"></div>
+      <div id="mm-soltar" class="dc-soltar">
+        <strong>Suelta aquí el mod que te has bajado</strong>
+        <span>Una carpeta, .zip, .7z o .rar</span>
+        <div class="dc-botones">
+          <button id="mm-añadir-archivo" class="btn-primario">Elegir archivo</button>
+          <button id="mm-añadir-carpeta" class="btn-contorno">Elegir carpeta</button>
+        </div>
+      </div>
+      <div class="mm-barra">
+        <div id="mm-perfiles"></div>
+        <input id="mm-filtro" class="oculto-total" type="text" placeholder="Buscar" aria-label="Buscar en mis mods">
+      </div>
+      <div id="mm-rejilla" class="rejilla-mods"></div>
+    </div>
   </main>
 
   <main id="vista-servidor" class="vista vista-lista">
@@ -549,5 +575,6 @@
   <script src="cualificaciones.js"></script>
   <script src="documentacion.js"></script>
   <script src="creditos.js"></script>
+  <script src="mis-mods.js"></script>
 </body>
 </html>

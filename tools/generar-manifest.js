@@ -6,6 +6,9 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
+const {
+  AVIONES, EXTENSIONES, adivinarAvion, nombreBonito, tipoDePlugin, nombreDePlugin,
+} = require('../src/core/estructura-mod');
 
 const REPO = process.env.GITHUB_REPOSITORY;
 const TOKEN = process.env.GITHUB_TOKEN;
@@ -16,41 +19,7 @@ const ARCHIVO_HUELLAS = path.join(RAIZ, 'hangar-huellas.json');
 const DIR_LISTAS = path.join(RAIZ, 'listas');
 const TAG_ORIGEN = 'skins';
 const TAG_LAUNCHER = 'skins-launcher';
-const EXTENSIONES = /\.(zip|rar|7z)$/i;
 const CARPETAS_DCS = new Set(['Liveries', 'Mods', 'Scripts', 'Kneeboard', 'Missions', 'Sounds', 'Tracks']);
-
-const AVIONES = {
-  'FA-18C_hornet': 'F/A-18C Hornet',
-  'F-16C_50': 'F-16C Viper',
-  'C-130J-30': 'C-130J Super Hercules',
-  'F-14B': 'F-14B Tomcat',
-  'F-14BU': 'F-14B(U) Tomcat',
-  'F-14A-135-GR': 'F-14A Tomcat',
-  'F-15ESE': 'F-15E Strike Eagle',
-  'A-10C_2': 'A-10C II',
-  'AV8BNA': 'AV-8B Harrier',
-  'AH-64D_BLK_II': 'AH-64D Apache',
-  'UH-1H': 'UH-1H Huey',
-  'Mi-8MT': 'Mi-8',
-  'Ka-50_3': 'Ka-50',
-  'M-2000C': 'Mirage 2000C',
-  'F-5E-3': 'F-5E Tiger II',
-  'OH58D': 'OH-58D Kiowa',
-  'CH-47F': 'CH-47F Chinook',
-  'AJS37': 'AJS-37 Viggen',
-  'JF-17': 'JF-17 Thunder',
-};
-
-const PISTAS = [
-  [/["']f18c[12]["']/i, 'FA-18C_hornet'],
-  [/["']f16_bl50/i, 'F-16C_50'],
-  [/["']c-130j_ext/i, 'C-130J-30'],
-  [/["']hb_f14_ext/i, 'F-14B'],
-  [/["']av8bna/i, 'AV8BNA'],
-  [/["']AH-64D_/i, 'AH-64D_BLK_II'],
-  [/["'](uh1_main|uh1_tail|UH1-cpt)/i, 'UH-1H'],
-  [/["']ch-47f_tex/i, 'CH-47F'],
-];
 
 const resumen = [];
 const anota = (t) => { console.log(t); resumen.push(t); };
@@ -148,17 +117,6 @@ function slug(texto) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'mod';
 }
 
-const nombreBonito = (archivo) => archivo.replace(EXTENSIONES, '').replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim();
-
-// El F-14B(U) usa las mismas texturas que el F-14B, pero para DCS es otro avión, con su propia carpeta
-// de skins (F-14BU). Solo los distingue el nombre: «F-14B(U)», «F-14BU» o «F-14B.U», como lo deja GitHub.
-const ES_F14BU = /F-?14B[\s._-]*\(?U(?![a-z])/i;
-
-function adivinarAvion(descriptionLua, nombre = '') {
-  for (const [re, avion] of PISTAS) if (re.test(descriptionLua)) return avion === 'F-14B' && ES_F14BU.test(nombre) ? 'F-14BU' : avion;
-  return null;
-}
-
 function planificar(dir, nombreArchivo, config = {}) {
   const archivos = listar(dir);
   if (!archivos.length) throw new Error('está vacío');
@@ -180,10 +138,8 @@ function planificar(dir, nombreArchivo, config = {}) {
   if (entry && entry.split('/').length <= 2) {
     const raizMod = entry.split('/').slice(0, -1).join('/');
     const lua = fs.readFileSync(path.join(dir, ...entry.split('/')), 'latin1');
-    const categoria = /add_aircraft\s*\(|make_flyable\s*\(/.test(lua) ? 'aircraft' : 'tech';
-    const corto = (lua.match(/shortName\s*=\s*["']([^"']+)["']/) || [])[1];
-    const nombreMod = (raizMod || corto || nombreBonito(nombreArchivo)).replace(/[\\/:*?"<>|]/g, '').trim();
-    return { tipo: 'mod', aviones: [], copias: [{ origen: raizMod, destino: `Mods/${categoria}/${nombreMod}` }] };
+    const nombreMod = (raizMod || nombreDePlugin(lua) || nombreBonito(nombreArchivo)).replace(/[\\/:*?"<>|]/g, '').trim();
+    return { tipo: 'mod', aviones: [], copias: [{ origen: raizMod, destino: `Mods/${tipoDePlugin(lua)}/${nombreMod}` }] };
   }
 
   // Se lee con su nombre real: en la Action (Linux) «Description.lua» no es «description.lua».

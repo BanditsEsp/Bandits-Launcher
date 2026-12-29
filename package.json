@@ -1,13 +1,13 @@
 {
   "name": "bandits-launcher",
   "productName": "Bandits Launcher",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "Launcher de Bandits Squad para DCS World",
   "author": "Mario (KingCobra) y Jorge (Nightfury)",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/prueba-completa.js",
+    "test": "node test/prueba-completa.js && node test/mis-mods.js",
     "build": "electron-builder --win nsis"
   },
   "dependencies": {

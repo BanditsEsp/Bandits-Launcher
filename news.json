@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.7.0",
+      "titulo": "Mis mods: los que te bajas tú, desde el launcher",
+      "fecha": "29 dic 2026 · v2.7.0",
+      "texto": "En Mods hay una pestaña nueva, «Mis mods», que hace lo que OVGME. Suelta ahí la carpeta, el .zip, el .7z o el .rar que te hayas bajado y pulsa «Activar»: el launcher mira dónde va cada archivo, en Saved Games o en la carpeta de DCS, y guarda los originales. Al desactivarlo, DCS vuelve a como estaba. Avisa si dos mods cambian lo mismo, guarda perfiles para cambiar de un conjunto a otro y, si DCS se actualiza, los vuelve a poner. ¿Ya usas OVGME? Desactiva allí tus mods y dile al launcher que use esa carpeta."
+    },
+    {
       "version": "2.6.0",
       "titulo": "Cartas, lupa y letra más grande en el MOD BANDITS",
       "fecha": "28 dic 2026 · v2.6.0",
@@ -11,12 +17,6 @@
       "titulo": "Los piernógrafos, dentro del MOD BANDITS",
       "fecha": "27 dic 2026 · v2.5.4",
       "texto": "Con el MOD BANDITS 1.5.0, Ctrl+Mayús+K abre los piernógrafos de la Multimisión en cualquier servidor: índice, un marcador por tema y los pines que tú pongas. También salen los que tengas puestos desde Docs, con su título. La ventana se mueve y se estira por los bordes, y en «Teclas» puedes poner una tecla o un botón del joystick para abrirla y pasar hojas: elige uno que no uses en el avión. Abre el launcher con DCS cerrado y deja que actualice el mod."
-    },
-    {
-      "version": "2.5.3",
-      "titulo": "El Panel BANDITS ya se abre dentro del servidor",
-      "fecha": "26 dic 2026 · v2.5.3",
-      "texto": "Al pulsar Ctrl+Mayús+B dentro del servidor salía «Falta un permiso de DCS». No era cosa de tu PC: el panel no estaba preparado para un piloto conectado. Se ha rehecho esa parte. Abre el launcher con DCS cerrado, deja que actualice el MOD BANDITS a la 1.3.0 y entra: ya en el avión, Ctrl+Mayús+B lo abre. Hace falta la misión v1.14.0; si el servidor aún no la lleva, el panel te lo dice y sigues con el F10."
     }
   ]
 }

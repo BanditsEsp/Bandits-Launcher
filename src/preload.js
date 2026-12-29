@@ -72,6 +72,30 @@ contextBridge.exposeInMainWorld('launcher', {
     // La ruta en el PC de una imagen soltada en la vista (Electron ya no la pone en File.path).
     rutaDe: (archivo) => webUtils.getPathForFile(archivo),
   },
+  // Mods › Mis mods (mis-mods-ipc.js). Lo que cambia algo devuelve la lista nueva.
+  misMods: {
+    ver: () => ipcRenderer.invoke('mm-ver'),
+    aviones: () => ipcRenderer.invoke('mm-aviones'),
+    activar: (id, seguro = false) => ipcRenderer.invoke('mm-activar', id, seguro),
+    desactivar: (id) => ipcRenderer.invoke('mm-desactivar', id),
+    desactivarTodos: () => ipcRenderer.invoke('mm-desactivar-todos'),
+    elegir: (id, eleccion) => ipcRenderer.invoke('mm-elegir', id, eleccion),
+    borrar: (id) => ipcRenderer.invoke('mm-borrar', id),
+    reponer: () => ipcRenderer.invoke('mm-reponer'),
+    arreglar: () => ipcRenderer.invoke('mm-arreglar'),
+    retirados: (poner) => ipcRenderer.invoke('mm-retirados', poner),
+    guardarPerfil: (nombre) => ipcRenderer.invoke('mm-perfil-guardar', nombre),
+    ponerPerfil: (nombre) => ipcRenderer.invoke('mm-perfil-poner', nombre),
+    borrarPerfil: (nombre) => ipcRenderer.invoke('mm-perfil-borrar', nombre),
+    añadir: (que) => ipcRenderer.invoke('mm-añadir', que), // rutas soltadas, 'archivos' o 'carpetas'
+    enlazar: (ruta = null) => ipcRenderer.invoke('mm-enlazar', ruta),
+    sinOvgme: () => ipcRenderer.invoke('mm-sin-ovgme'),
+    desenlazar: (ruta) => ipcRenderer.invoke('mm-desenlazar', ruta),
+    nuevosEn: (ruta) => ipcRenderer.invoke('mm-nuevos-en', ruta),
+    abrir: (id) => ipcRenderer.invoke('mm-abrir', id),
+    abrirCarpeta: (ruta) => ipcRenderer.invoke('mm-abrir-carpeta', ruta),
+    alProgreso: (fn) => ipcRenderer.on('mis-mods-progreso', (_e, d) => fn(d)),
+  },
   hangar: {
     servidor: () => ipcRenderer.invoke('hangar-servidor'),
     entrarVoz: (servidor, canal) => ipcRenderer.invoke('hangar-entrar-voz', servidor, canal),

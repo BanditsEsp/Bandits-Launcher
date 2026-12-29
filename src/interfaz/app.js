@@ -72,6 +72,7 @@ function avisarApartado({ nombre, donde, borrada }) {
 }
 
 function avisarDetectados(r) {
+  if (r?.apartadosMios) avisar(`Desactivado en «Mis mods»: ${r.apartadosMios.join(', ')}. Ocupaba el sitio de algo del escuadrón.`, 'info');
   const n = r?.detectados || [];
   if (!n.length) return;
   avisar(n.length === 1
@@ -659,6 +660,7 @@ function pintar() {
   pintarActualizacion();
   pintarNovedad();
   pintarMods();
+  if (typeof pintarMios === 'function') pintarMios(); // mis-mods.js
   if (typeof pintarHangarWeb === 'function') pintarHangarWeb(); // saludo, bloqueo sin sesión… (hangar-web.js)
   if (!ocupado) {
     const pendientes = estado.mods.filter((m) => m.seleccionado && !m.alDia).length;
@@ -861,16 +863,21 @@ $('aj-borrar-copias').addEventListener('click', async () => {
   }, 'Borrando tus skins y poniendo las del escuadrón…');
 });
 
+// Los mods del piloto que se han quitado para que DCS se repare o se actualice.
+function avisarRetirados({ retirados }) {
+  if (retirados.length) avisar(`Se han quitado tus mods que cambian archivos de DCS (${retirados.join(', ')}). Cuando termine, vuelve a ponerlos en Mods › Mis mods.`, 'info');
+}
 $('aj-reparar').addEventListener('click', async () => {
   if (estado.dcsAbierto) return avisar('Cierra DCS antes de repararlo.');
   if (!(await confirmar({
     titulo: '¿Reparar DCS?',
-    texto: 'Se abre la reparación oficial de DCS: revisa todos los archivos del juego y vuelve a descargar los que estén dañados o falten. Puede tardar bastante.\n\nLo que está en Saved Games (skins, mods del launcher y tus ajustes) no se toca.',
+    texto: 'Se abre la reparación oficial de DCS: revisa todos los archivos del juego y vuelve a descargar los que estén dañados o falten. Puede tardar bastante.\n\nLo que está en Saved Games (skins, mods del launcher y tus ajustes) no se toca. Los de «Mis mods» que cambian archivos de DCS se quitan antes.',
     aceptar: 'Reparar',
   }))) return;
   try {
     const r = await launcher.repararDcs();
-    avisar(r === 'steam' ? 'Steam está verificando los archivos de DCS' : 'Reparación de DCS abierta. Sigue los pasos en su ventana.', 'info');
+    avisar(r.tipo === 'steam' ? 'Steam está verificando los archivos de DCS' : 'Reparación de DCS abierta. Sigue los pasos en su ventana.', 'info');
+    avisarRetirados(r);
   } catch (err) {
     avisar(limpiarError(err));
   }
@@ -878,8 +885,9 @@ $('aj-reparar').addEventListener('click', async () => {
 $('btn-novedades-dcs').addEventListener('click', () => launcher.novedadesDcs());
 $('btn-actualizar-dcs').addEventListener('click', async () => {
   try {
-    await launcher.actualizarDcs();
+    const r = await launcher.actualizarDcs();
     avisar('Actualizador de DCS abierto. Sigue los pasos en su ventana.', 'info');
+    avisarRetirados(r);
   } catch (err) {
     avisar(limpiarError(err));
   }
@@ -888,7 +896,7 @@ $('aj-desinstalar').addEventListener('click', async () => {
   if (estado.dcsAbierto) return avisar('Cierra DCS antes de desinstalar el launcher.');
   if (!(await confirmar({
     titulo: '¿Desinstalar Bandits Launcher?',
-    texto: 'Se borra el launcher, tus ajustes y todas las skins y mods que ha descargado. Antes se quitan de DCS y se recuperan los archivos que tenías.\n\nDCS y sus módulos no se tocan.',
+    texto: 'Se borra el launcher, tus ajustes y todas las skins y mods que ha descargado. Antes se quitan de DCS y se recuperan los archivos que tenías. Los de «Mis mods» se desactivan, pero siguen en su carpeta.\n\nDCS y sus módulos no se tocan.',
     aceptar: 'Desinstalar', peligro: true,
   }))) return;
   try {

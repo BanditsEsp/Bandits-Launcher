@@ -92,8 +92,12 @@ class GestorMods {
   // borrarConPermisos(rutas): borra como administrador (aviso de Windows) lo que no se deja borrar
   // sin permisos, como una skin vieja en la carpeta de DCS dentro de Archivos de programa.
   // alCambiarPanel(savedGames): se llama cada vez que se ponen o se quitan mods (perfil-panel.js).
-  constructor({ dirDatos, log = () => {}, borrarConPermisos = null, alCambiarPanel = null }) {
+  // dejarSitio(rutas) y esDeMisMods(ruta): los mods del piloto (mis-mods.js), que ponen archivos en las
+  // mismas carpetas. Se apartan de donde vaya uno del escuadrón y no se toman por skins puestas a mano.
+  constructor({ dirDatos, log = () => {}, borrarConPermisos = null, alCambiarPanel = null, dejarSitio = null, esDeMisMods = () => false }) {
     this.dirDatos = dirDatos;
+    this.dejarSitio = dejarSitio;
+    this.esDeMisMods = esDeMisMods;
     this.alCambiarPanel = alCambiarPanel;
     this.borrarConPermisos = borrarConPermisos;
     this.almacen = path.join(dirDatos, 'almacen');
@@ -218,6 +222,7 @@ class GestorMods {
     const origen = this.carpetaAlmacen(id, e.version);
     const raizDestino = path.join(savedGames, e.destino);
     const archivos = await listarArchivos(origen);
+    await this.dejarSitio?.(archivos.map((rel) => path.join(raizDestino, rel)));
 
     e.raiz = savedGames;
     e.archivos = [];
@@ -293,6 +298,15 @@ class GestorMods {
     const hecho = await ajustarPermiso(savedGames).catch((e) => `sin cambiar: ${e.message}`);
     if (hecho) this.log(`Permiso del panel en autoexec.cfg: ${hecho}`);
     this.alCambiarPanel?.(savedGames); // sin esperar: no puede retrasar a los mods
+  }
+
+  // Las rutas que ocupan en DCS las skins y mods del escuadrón, para que los del piloto no las pisen.
+  puestosEnDcs(mods, savedGames) {
+    return Object.entries(this.estado.mods).map(([id, e]) => ({
+      nombre: mods.find((m) => m.id === id)?.nombre || id, // sin conexión no hay catálogo, pero siguen puestos
+      archivos: e.activo ? e.archivos.map((rel) => path.join(e.raiz, rel)) : [],
+      carpetas: [...(e.propio && e.seleccionado ? e.propio.piezas.map((rel) => path.join(savedGames, rel)) : []), ...(Array.isArray(e.externo) ? e.externo : [])],
+    })).filter((m) => m.archivos.length || m.carpetas.length);
   }
 
   async desactivarTodos() {
@@ -409,7 +423,7 @@ class GestorMods {
       }
       if (!hallado) continue;
       const absolutas = hallado.piezas.map((rel) => path.join(base, rel));
-      if (absolutas.some((a) => usadas.has(a))) continue;
+      if (absolutas.some((a) => usadas.has(a) || this.esDeMisMods(a))) continue;
       absolutas.forEach((a) => usadas.add(a));
 
       // La versión del escuadrón con la que se comparó: si publica otra, la del piloto ya no es igual.
