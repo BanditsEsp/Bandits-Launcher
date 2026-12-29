@@ -107,17 +107,17 @@
       "avion": "",
       "avionCarpeta": "",
       "destino": "Mods/aircraft",
-      "version": "ah-6l-v.0.4.0",
-      "actualizado": "2026-12-20T13:51:58Z",
-      "origen": "NettoZer0/AH-6L/AH-6L-v0.4.0.zip",
-      "url": "https://github.com/NettoZer0/AH-6L/releases/download/ah-6l-v.0.4.0/AH-6L-v0.4.0.zip",
-      "sha256": "7f1d9ffc5549ba04e89f4ab990d754eae9fa2084a3c7d9696747069c0eedb0a8",
-      "tamano": 484354135,
+      "version": "ah-6l-v.0.5.0",
+      "actualizado": "2026-12-29T17:55:08Z",
+      "origen": "NettoZer0/AH-6L/AH-6L-v0.5.0.zip",
+      "url": "https://github.com/NettoZer0/AH-6L/releases/download/ah-6l-v.0.5.0/AH-6L-v0.5.0.zip",
+      "sha256": "9a8b05f4c9b99c8911bbe971b36c5a190961d31d8f47a336749481023aa540e1",
+      "tamano": 517512941,
       "descripcion": "Mod de NettoZer0",
       "obligatorio": true,
       "muestra": {
-        "ruta": "AH-6L/Cockpit/Textures/AH6L_CockpitTextures/AH6L_CPT_1.dds",
-        "tamano": 22369796
+        "ruta": "AH-6L/Shapes/AH-6L_Pilot.edm",
+        "tamano": 28814926
       }
     },
     {
@@ -446,12 +446,12 @@
       "avion": "",
       "avionCarpeta": "",
       "destino": ".",
-      "version": "2.5.0.0",
-      "actualizado": "2026-12-23T22:36:09Z",
+      "version": "2.5.0.1",
+      "actualizado": "2026-12-29T16:42:35Z",
       "origen": "ciribob/DCS-SimpleRadioStandalone/SRS-AutoUpdater.exe",
       "url": "https://github.com/BanditsEsp/Bandits-Launcher/releases/download/skins-launcher/srs.zip",
-      "sha256": "d6b16a12c5cdf61255807a310cc3617f3f2e032ee128757589546ded3dfde533",
-      "tamano": 10594741,
+      "sha256": "e845938c03ec7ee932d5f930d0065d271ead065219c1bfc01a488302a162fbf8",
+      "tamano": 10595572,
       "descripcion": "La radio de las misiones. Sin SRS no se puede volar con el escuadrón.",
       "obligatorio": false,
       "ejecutable": "SRS-AutoUpdater.exe"
