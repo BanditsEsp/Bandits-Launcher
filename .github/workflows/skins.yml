@@ -5,7 +5,7 @@ on:
     types: [published, edited, created]
   push:
     branches: [main]
-    paths: ['subir-skins/**', 'tools/**', '.github/workflows/skins.yml']
+    paths: ['subir-skins/**', 'tools/**', 'aprobados.json', '.github/workflows/skins.yml']
   schedule:
     # Cada 10 minutos se mira si hay algo nuevo en Admin › Hangar (una subida, un cambio…)
     # o si el autor de un mod de GitHub o Drive ha sacado versión; cada 6 horas, la pasada completa.

@@ -22,10 +22,23 @@ Se gestionan en la web: **banditsesp.com › Admin › Hangar**. Cada pieza tien
 
 - **Subido desde el panel**: va a MinIO y la Action «Skins y mods» lo pasa a la release **Skins y mods**.
 - **Subido a mano** a la release **Skins y mods** (como antes): sale en el panel como «archivo sin ficha» para hacérsela.
-- **Releases de GitHub** (PoBit, AH-6…) o **Google Drive**: solo se reparte la versión aprobada en el panel. Cuando el autor saca otra, la Action la avisa en el panel y se aprueba con un botón.
+- **Releases de GitHub** (PoBit, AH-6…) o **Google Drive**: solo se reparten los archivos aprobados en `aprobados.json` (ver abajo).
 - **Descarga directa** (el instalador oficial de Tacview, por ejemplo).
 
-La Action (`tools/generar-manifest.js`) lee la lista de la web (`/api/hangar/pipeline`, con el secreto `HANGAR_PIPELINE_TOKEN`), empaqueta cada pieza en la release **skins-launcher** y devuelve a la web qué ha publicado o por qué no. Los mods de GitHub y Drive van siempre en la última versión de su autor (nadie aprueba nada). La web la lanza al momento cada vez que el panel guarda, sube o borra algo (`repository_dispatch` con `event_type: hangar`, con el secreto `LAUNCHER_DISPATCH_TOKEN` de la web: un token que solo escribe en este repo). Además, cada 10 minutos mira si hay algo nuevo en la web o una versión nueva del autor (GitHub no garantiza esos cron: a veces se retrasan horas) y cada 6 horas hace la pasada completa. Sigue escribiendo `manifest.json` para los launcher hasta la 1.7.2.
+La Action (`tools/generar-manifest.js`) lee la lista de la web (`/api/hangar/pipeline`, con el secreto `HANGAR_PIPELINE_TOKEN`), empaqueta cada pieza en la release **skins-launcher** y devuelve a la web qué ha publicado o por qué no. Los mods de GitHub y Drive esperan a que alguien los apruebe. La web la lanza al momento cada vez que el panel guarda, sube o borra algo (`repository_dispatch` con `event_type: hangar`, con el secreto `LAUNCHER_DISPATCH_TOKEN` de la web: un token que solo escribe en este repo). Además, cada 10 minutos mira si hay algo nuevo en la web o una versión nueva del autor (GitHub no garantiza esos cron: a veces se retrasan horas) y cada 6 horas hace la pasada completa. Sigue escribiendo `manifest.json` para los launcher hasta la 1.7.2.
+
+### Aprobar un mod de GitHub o Drive
+
+Estos mods llevan código que se ejecuta en el PC de los pilotos, así que una versión nueva no se publica sola:
+
+1. La Action la apunta en `pendientes.json`: el enlace, su `sha256` y qué archivos con código son nuevos, han cambiado, se han movido o se han borrado. Los pilotos siguen con la que ya estaba.
+2. Alguien del escuadrón descarga el archivo de `enlace` y **calcula su SHA-256** (en PowerShell, `Get-FileHash archivo.zip`). Tiene que ser el mismo que el de `pendientes.json`. Si no lo es, el autor lo ha cambiado: se para ahí y se espera a que la Action apunte el nuevo.
+3. Revisa **ese mismo archivo**, el que ha descargado: los que han cambiado, y un antivirus o VirusTotal para los `.exe` y `.dll`. La lista de `pendientes.json` es una ayuda para saber dónde mirar, no una garantía.
+4. Si está bien, pone en `aprobados.json` el SHA-256 **que ha calculado** (`"id": "sha256"`) y lo sube a `main`. La Action la publica en su siguiente pasada (cada 10 minutos, si GitHub no se retrasa) o al lanzarla a mano. Solo publica un archivo con esa huella.
+
+Si el autor cambia el archivo, aunque no cambie el número de versión, hay que aprobarlo otra vez. Lo que ya estaba publicado no necesita aprobación. Lo que se sube a mano desde el panel, tampoco.
+
+En GitHub el cambio se detecta por la huella. Google Drive no la da, así que ahí se detecta por el tamaño y la fecha del archivo; lo que se publica se comprueba siempre con la huella aprobada.
 
 ## Instalar
 
