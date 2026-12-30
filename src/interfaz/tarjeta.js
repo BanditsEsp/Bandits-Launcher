@@ -20,6 +20,8 @@ function accionesTarjeta(m, progreso = null) {
     // Quitarla de DCS sin borrarla (la de la carpeta de DCS no se puede: solo borrar).
     if (m.seleccionado && (m.versionLocal || m.propio) && !m.externo) acciones.push('desactivar');
   }
+  // La tableta del F-16: con los piernógrafos de la Multimission dentro, o sin ellos.
+  if (m.tableta && enPc && m.seleccionado) acciones.push(m.tableta.puestas ? 'quitar-hojas' : 'poner-hojas');
   if (enPc) acciones.push('borrar', 'carpeta');
   return acciones;
 }

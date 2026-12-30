@@ -1,6 +1,12 @@
 {
   "launcher": [
     {
+      "version": "2.8.0",
+      "titulo": "Una tableta en la cabina del F-16",
+      "fecha": "30 dic 2026 · v2.8.0",
+      "texto": "En Mods podrás instalar la Electronic Flight Bag de EchoOneNiner: una tableta dentro de la cabina del F-16 con piernógrafos, cartas, calculadora y notas. Funciona con el PoBit y no cambia ningún archivo de DCS. Al instalarla, el launcher te pregunta si pone dentro los piernógrafos de la Multimission, en una carpeta por tema, y las cartas de Incirlik y Akrotiri; se quitan desde su ficha y los que añadas tú no se tocan. Para encenderla en vuelo, doble clic en la pantalla. Además, el MOD BANDITS 1.8.0 estrena diseño: letra nueva, el emblema del escuadrón, los iconos de cada avión y un «Mi perfil» con el avión en el que vas."
+    },
+    {
       "version": "2.7.0",
       "titulo": "Mis mods: los que te bajas tú, desde el launcher",
       "fecha": "29 dic 2026 · v2.7.0",
@@ -11,12 +17,6 @@
       "titulo": "Cartas, lupa y letra más grande en el MOD BANDITS",
       "fecha": "28 dic 2026 · v2.6.0",
       "texto": "El MOD BANDITS pasa a la 1.6.0. En los piernógrafos (Ctrl+Mayús+K) están las cartas de Incirlik y de Akrotiri, y una lupa amplía la hoja hasta el 300 %: arrástrala o usa la rueda. En «Ajustes», dentro del panel, eliges entre cinco tamaños de letra. En las actividades sale la foto de cada piloto. Y si vuelas con unas Meta Quest, en Ajustes del launcher puedes hacer que el programa de Oculus se abra al lanzar DCS en VR. Abre el launcher con DCS cerrado y deja que actualice el mod."
-    },
-    {
-      "version": "2.5.4",
-      "titulo": "Los piernógrafos, dentro del MOD BANDITS",
-      "fecha": "27 dic 2026 · v2.5.4",
-      "texto": "Con el MOD BANDITS 1.5.0, Ctrl+Mayús+K abre los piernógrafos de la Multimisión en cualquier servidor: índice, un marcador por tema y los pines que tú pongas. También salen los que tengas puestos desde Docs, con su título. La ventana se mueve y se estira por los bordes, y en «Teclas» puedes poner una tecla o un botón del joystick para abrirla y pasar hojas: elige uno que no uses en el avión. Abre el launcher con DCS cerrado y deja que actualice el mod."
     }
   ]
 }

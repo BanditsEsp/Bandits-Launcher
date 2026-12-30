@@ -324,6 +324,10 @@ function crearTarjeta(m) {
       m.externo ? 'La vieja se borra de la carpeta de DCS y la nueva se pone en Saved Games\\DCS' : ''),
     desactivar: () => boton('Desactivar', 'btn-contorno', () => launcher.seleccionar(m.id, false), null,
       m.propio ? 'La pusiste tú: se guarda en Saved Games\\DCS\\Bandits Launcher - desactivados' : 'Se quita de DCS y se queda descargada'),
+    'poner-hojas': () => boton('Poner hojas', 'btn-primario', () => launcher.hojasTableta(true), 'Poniendo los piernógrafos…',
+      'Los piernógrafos de la Multimission y las cartas de Incirlik y Akrotiri, por carpetas, dentro de la tableta. Se ponen al día con el MOD BANDITS'),
+    'quitar-hojas': () => boton('Quitar hojas', 'btn-contorno', () => launcher.hojasTableta(false), null,
+      'Quita de la tableta los piernógrafos de la Multimission. Los que hayas puesto tú se quedan'),
     // Borrar del PC, venga de donde venga: lo descargado, lo que el piloto puso a mano o lo que está
     // en la carpeta de DCS. Luego la del escuadrón se instala con «Instalar».
     borrar: () => {
@@ -707,6 +711,7 @@ async function accion(fn, textoInicio) {
     for (const e of nuevo?.errores || []) avisar(e);
     if (nuevo?.cancelado) avisar('Descarga cancelada', 'info');
     for (const a of nuevo?.apartados || []) avisarApartado(a);
+    if (nuevo?.hojasPuestas) avisar(`${nuevo.hojasPuestas} hojas puestas en la tableta: las verás en Kneeboard y en Charts la próxima vez que cargues una misión.`, 'info');
     for (const i of nuevo?.instalados || []) {
       avisar(`${i.nombre} instalada en ${i.donde}${i.alLanzar ? ' (se pone en DCS al lanzarlo desde el launcher)' : ''}`, 'info');
     }
@@ -720,7 +725,19 @@ async function accion(fn, textoInicio) {
     for (const k of Object.keys(progresoPorMod)) if (progresoPorMod[k].fase !== 'error') delete progresoPorMod[k];
     pintar();
   }
+  if (hecho?.instalados?.some((i) => i.tableta)) ofrecerHojasTableta();
   return hecho;
+}
+
+// Recién instalada la tableta del F-16: ¿con los piernógrafos de la Multimission dentro?
+async function ofrecerHojasTableta() {
+  const { sePuede, puestas } = estado.mods.find((m) => m.tableta)?.tableta || {};
+  if (!sePuede || puestas) return;
+  if (await confirmar({
+    titulo: '¿Pongo los piernógrafos en la tableta?',
+    texto: 'Las hojas de la Multimission, en una carpeta por tema, y las cartas de Incirlik y Akrotiri. Se ponen al día con el MOD BANDITS y se quitan cuando quieras desde su ficha.',
+    aceptar: 'Sí, ponerlos',
+  })) accion(() => launcher.hojasTableta(true), 'Poniendo los piernógrafos…');
 }
 
 function mostrarCancelar(visible) {

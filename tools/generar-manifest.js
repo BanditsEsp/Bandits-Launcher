@@ -7,7 +7,7 @@ const { execFileSync } = require('child_process');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 const {
-  AVIONES, EXTENSIONES, adivinarAvion, nombreBonito, tipoDePlugin, nombreDePlugin,
+  AVIONES, EXTENSIONES, adivinarAvion, nombreBonito, tipoDePlugin, nombreDePlugin, carpetaDeSavedGames,
 } = require('../src/core/estructura-mod');
 
 const REPO = process.env.GITHUB_REPOSITORY;
@@ -120,6 +120,9 @@ function slug(texto) {
 function planificar(dir, nombreArchivo, config = {}) {
   const archivos = listar(dir);
   if (!archivos.length) throw new Error('está vacío');
+  // Lo que va a Saved Games, dentro de una carpeta del autor: el launcher se queda solo con ella (gestor-mods.js).
+  const dentro = carpetaDeSavedGames(archivos);
+  if (dentro) return { ...planificar(path.join(dir, dentro), nombreArchivo, config), dentro };
   const primeras = new Set(archivos.map((a) => a.split('/')[0]));
 
   if ([...primeras].every((p) => CARPETAS_DCS.has(p))) {
@@ -322,11 +325,12 @@ async function empaquetarCopia(archivo, nombre, it, launcher, tmp) {
     throw new Error('no se pudo abrir el archivo');
   }
   const plan = planificar(extraido, nombre, { avion: it.avion || undefined });
-  const propia = plan.tipo === 'mod' ? versionPropia(extraido) : null;
+  const base = path.join(extraido, plan.dentro || '');
+  const propia = plan.tipo === 'mod' ? versionPropia(base) : null;
   // Con el mismo número, los pilotos no lo descargarían. Se mira antes de subirlo.
   if (propia && propia === it.versionPublicada) throw new Error(`ya está publicada la ${propia}: sube el número en version.json`);
   const zip = path.join(tmp, `${it.id}.zip`);
-  fabricarZip(extraido, plan, zip);
+  fabricarZip(base, plan, zip);
   const subido = await subirAsset(launcher, zip, `${it.id}.zip`);
   return { url: subido.browser_download_url, sha256: sha256(zip), tamano: fs.statSync(zip).size, tipo: plan.tipo, aviones: plan.aviones, destino: '.', ejecutable: null, versionPropia: propia };
 }
@@ -399,13 +403,16 @@ const archivoDe = (release, it) => release.assets.find((a) => (it.archivo ? coin
 // directamente de su repositorio: de los demás se reparte nuestra copia.
 const sigueIgual = (build, asset) => build.url !== asset.browser_download_url || !asset.digest || asset.digest === `sha256:${build.sha256}`;
 
+// La versión de una release: su etiqueta o, si el autor usa siempre la misma («release»), la fecha en que subió el archivo.
+const versionDeRelease = (release, asset) => (/\d/.test(release.tag_name) || !asset ? release.tag_name : versionDe(asset));
+
 // ¿Ha sacado el autor otra versión, o ha cambiado el archivo de la que hay? (GitHub o Drive)
 async function hayNueva(it) {
   if (it.origen === 'github') {
     const release = await api(`/repos/${it.github}/releases/latest`);
     if (!release) return false;
     const asset = archivoDe(release, it);
-    return release.tag_name !== it.build?.version || Boolean(asset && it.build?.sha256 && !sigueIgual(it.build, asset));
+    return versionDeRelease(release, asset) !== it.build?.version || Boolean(asset && it.build?.sha256 && !sigueIgual(it.build, asset));
   }
   const idD = idDrive(it.url || '');
   return Boolean(idD) && (await estadoDrive(idD)).version !== it.build?.version;
@@ -424,7 +431,8 @@ async function desdeExterno(it, launcher, previo) {
       const rel = ultima;
       const asset = archivoDe(rel, it);
       if (!asset) throw errorCon(`no hay ningún ${it.archivo || 'zip'} en la versión ${rel.tag_name} de ${it.github}`, ultima.tag_name);
-      info = { ultima: ultima.tag_name, nombre: asset.name, version: rel.tag_name, actualizado: rel.published_at || asset.updated_at, origen: `${it.github}/${asset.name}`, urlDirecta: asset.browser_download_url, tamano: asset.size };
+      const version = versionDeRelease(rel, asset);
+      info = { ultima: version, nombre: asset.name, version, actualizado: rel.published_at || asset.updated_at, origen: `${it.github}/${asset.name}`, urlDirecta: asset.browser_download_url, tamano: asset.size };
       if (previo?.sha256 && previo.version === info.version && previo.origen === info.origen && mismoModo(previo, it)
         && (previo.url === info.urlDirecta || preparado) && sigueIgual(previo, asset)) return { build: previo, ultima: info.ultima };
       anota(`Descargando ${info.origen} (${(asset.size / 1048576).toFixed(0)} MB)…`);
@@ -700,8 +708,9 @@ async function calcularLista(m) {
     if (m.sha256 && sha256(zip) !== m.sha256) throw new Error('el zip no coincide con el manifest');
     const dir = path.join(tmp, 'x');
     execFileSync('7z', ['x', '-y', '-p-', `-o${dir}`, zip], { stdio: 'ignore' });
-    const archivos = todosLosArchivos(dir).sort().map((rel) => {
-      const abs = path.join(dir, rel);
+    const base = path.join(dir, carpetaDeSavedGames(todosLosArchivos(dir)) || '');
+    const archivos = todosLosArchivos(base).sort().map((rel) => {
+      const abs = path.join(base, rel);
       return [rel, fs.statSync(abs).size, sha256(abs).slice(0, 20)];
     });
     return { version: m.version, sha256: m.sha256, archivos };
@@ -753,4 +762,4 @@ if (require.main === module) {
   main().catch((err) => { console.error(err); process.exit(1); });
 }
 
-module.exports = { planificar, versionPropia, sigueIgual, pedirConReintentos, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide, idDrive, nombreDeCabecera };
+module.exports = { planificar, versionPropia, versionDeRelease, sigueIgual, pedirConReintentos, adivinarAvion, slug, nombreBonito, listar, listarArchivo, coincide, idDrive, nombreDeCabecera };

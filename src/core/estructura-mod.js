@@ -74,6 +74,18 @@ function raizDelEnvoltorio(carpeta) {
   return null;
 }
 
+// Hay autores que reparten su mod en varias carpetas: «1 - Saved Games DCS», con lo que va a Saved Games\DCS, y al lado
+// «2 - OvGME», con lo que cambia archivos del juego. Del catálogo solo se instala lo primero. Dice cuál es esa carpeta,
+// o null si las de DCS ya están arriba del todo.
+const DE_UN_PILOTO = new Set([...DE_SG, 'Mods', 'Scripts', 'Sounds'].map((c) => c.toLowerCase()));
+function carpetaDeSavedGames(archivos) {
+  const partes = archivos.map((a) => a.split('/'));
+  if (partes.some(([primera]) => COMO_SE_ESCRIBE.has(primera.toLowerCase()))) return null;
+  const candidatas = [...new Set(partes.map(([primera]) => primera))].filter((c) => /saved[\s._-]*games/i.test(c)
+    && partes.every((p) => p[0] !== c || (p.length > 2 && DE_UN_PILOTO.has(p[1].toLowerCase()))));
+  return candidatas.length === 1 ? candidatas[0] : null;
+}
+
 const hondo = (rel) => rel.split('/').length;
 const claveDe = (c) => `${c.raiz}:${c.destino.toLowerCase()}`;
 
@@ -204,4 +216,4 @@ function reconocer(archivos, ctx) {
   return problema('desconocido', 'No reconozco sus carpetas. Dime tú dónde va.');
 }
 
-module.exports = { AVIONES, EXTENSIONES, adivinarAvion, nombreBonito, tipoDePlugin, nombreDePlugin, reconocer };
+module.exports = { AVIONES, EXTENSIONES, adivinarAvion, nombreBonito, tipoDePlugin, nombreDePlugin, carpetaDeSavedGames, reconocer };

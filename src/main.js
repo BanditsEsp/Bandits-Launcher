@@ -15,6 +15,7 @@ const { avisosDeMods, marcarVistos } = require('./core/avisos-mods');
 const { PerfilPanel } = require('./core/perfil-panel');
 const { FotosPanel } = require('./core/fotos-panel');
 const { buscarMetaLink } = require('./core/meta-link');
+const { HojasTableta, REPO_TABLETA } = require('./core/hojas-tableta');
 const { GANCHO } = require('./core/permiso-panel');
 const {
   lanzarDcs, argumentosDcs, dcsEnEjecucion, abrirPrograma, reparacionDcs, abrirUpdater, lanzarDesinstalacion,
@@ -84,6 +85,17 @@ const gestor = new GestorMods({
   dejarSitio: async (rutas) => { apartadosMios.push(...await misMods.cederSitio(rutas)); },
   esDeMisMods: (ruta) => misMods.esMio(ruta),
 });
+
+// Los piernógrafos de la Multimission en la tableta del F-16, si la tiene y los quiere.
+const hojasTableta = new HojasTableta({
+  savedGames: () => ajustes.savedGames,
+  origenes: () => [ajustes.savedGames, ...Object.entries(gestor.estado.mods)
+    .filter(([, e]) => e.tipo === 'mod' && e.version).map(([id, e]) => gestor.carpetaAlmacen(id, e.version))],
+  log: (m) => console.log('[tableta]', m),
+});
+const esTableta = (mod) => mod?.origen?.repo?.toLowerCase() === REPO_TABLETA.toLowerCase();
+let tableta = { puestas: false, sePuede: false };
+const mirarTableta = async () => { tableta = await hojasTableta.estado(); };
 
 let cola = Promise.resolve();
 const enCola = (fn) => (cola = cola.then(fn, fn));
@@ -159,6 +171,7 @@ async function refrescarRepositorio() {
   // Skins, mods y dependencias: de la web y solo con sesión (core/hangar.js).
   ({ manifest, sinConexion } = await leerHangar(cuenta, validarManifest));
   await comprobarProgramas();
+  await mirarTableta();
   // La última versión de DCS, sin esperar: la web de ED puede tardar.
   ultimaVersionDcs().then((v) => {
     if (v && v !== versionDcs.ultima) { versionDcs.ultima = v; enviar('estado', estadoParaInterfaz()); }
@@ -212,6 +225,7 @@ function estadoParaInterfaz(extra = {}) {
       alDia: gestor.alDia(m.id, m),
       novedad: gestor.novedad(m.id, m), // de un mod que se actualiza desde su propio instalador
       versionPc: versionesPc[m.id] || null,
+      tableta: esTableta(m) ? tableta : null,
     };
   });
   return {
@@ -269,6 +283,8 @@ async function sincronizar() {
   });
   detectados.push(...r.detectados);
   if (!ajustes.modoSesion) await gestor.aplicarSeleccion(ajustes.savedGames);
+  await hojasTableta.alDia().catch((e) => console.warn('[tableta]', e.message));
+  await mirarTableta();
   return { errores: r.errores, cancelado: r.cancelado, apartados: r.apartados };
 }
 
@@ -530,9 +546,17 @@ function registrarIpc() {
     if (valor && !r.cancelado && !antes.version && e?.version === mod.version && mod.categoria !== 'dependencia') {
       const pieza = mod.tipo === 'instalador' ? null : (await gestor.piezas(mod))[0];
       const donde = pieza ? path.join(ajustes.savedGames, pieza) : await gestor.ubicacion(mod, ajustes.savedGames);
-      if (donde) instalados.push({ nombre: mod.nombre, donde, alLanzar: Boolean(pieza && ajustes.modoSesion) });
+      if (donde) instalados.push({ nombre: mod.nombre, donde, alLanzar: Boolean(pieza && ajustes.modoSesion), tableta: esTableta(mod) });
     }
     return estadoParaInterfaz({ ...r, instalados });
+  }));
+
+  // Los piernógrafos de la Multimission, en la tableta del F-16: ponerlos o quitarlos.
+  ipcMain.handle('tableta-hojas', (_e, poner) => enCola(async () => {
+    if (dcsAbierto || (await dcsEnEjecucion())) throw new Error('Cierra DCS antes de cambiar las hojas de la tableta.');
+    const hojasPuestas = poner === true ? await hojasTableta.poner() : await hojasTableta.quitar();
+    await mirarTableta();
+    return estadoParaInterfaz({ hojasPuestas });
   }));
 
   // El paquete entero de un mod con su propio instalador, aunque ya tenga uno (gestor.pedirEntero).
@@ -644,6 +668,7 @@ function registrarIpc() {
     if (dcsAbierto) return estadoParaInterfaz({ errores: ['Cierra DCS antes de borrar.'] });
     try {
       await gestor.borrarDelPc(id, ajustes.savedGames);
+      if (esTableta(manifest.mods.find((m) => m.id === id))) { await hojasTableta.quitar(); await mirarTableta(); }
     } catch (err) {
       return estadoParaInterfaz({ errores: [err.message] });
     }
@@ -796,6 +821,7 @@ function registrarIpc() {
     await gestor.restaurarPropios(ajustes.savedGames); // las del piloto que estaban desactivadas, a su sitio
     await perfilPanel.quitar(ajustes.savedGames);
     await fotosPanel.quitar(ajustes.savedGames);
+    if (ajustes.savedGames) await hojasTableta.quitar();
     discord.activar(false);
     lanzarDesinstalacion({ pid: process.pid, datos: dirDatos, desinstalador });
     setTimeout(() => app.exit(0), 500);

@@ -6,6 +6,7 @@ const { Readable, Transform } = require('stream');
 const { pipeline } = require('stream/promises');
 const extract = require('extract-zip');
 const { GANCHO, ajustarPermiso } = require('./permiso-panel');
+const { carpetaDeSavedGames } = require('./estructura-mod');
 
 const SUFIJO_RESPALDO = '.respaldo-launcher';
 // Aquí van las skins y mods propios del piloto mientras están desactivados (DCS no mira esta carpeta).
@@ -185,7 +186,10 @@ class GestorMods {
     await fsp.rm(zip, { force: true });
     await fsp.rm(final, { recursive: true, force: true });
     await fsp.mkdir(path.dirname(final), { recursive: true });
-    await fsp.rename(carpetaTmp, final);
+    // Si lo de Saved Games viene en una carpeta del autor, el mod es esa carpeta: lo de al lado no se guarda.
+    const dentro = mod.tipo === 'instalador' ? null : carpetaDeSavedGames((await listarArchivos(carpetaTmp)).map((a) => a.split(path.sep).join('/')));
+    await fsp.rename(path.join(carpetaTmp, dentro || ''), final);
+    await fsp.rm(carpetaTmp, { recursive: true, force: true });
     return final;
   }
 
