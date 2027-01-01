@@ -261,6 +261,26 @@
       }
     },
     {
+      "id": "electronic-flight-bag-f-16c",
+      "nombre": "Electronic Flight Bag (F-16C)",
+      "tipo": "mod",
+      "avion": "F-16C Viper",
+      "avionCarpeta": "",
+      "destino": ".",
+      "version": "2026.12.29.1302",
+      "actualizado": "2026-12-29T13:02:37Z",
+      "origen": "EchoOneNiner/Electronic-Flight-Bag-for-F-16C/Electronic.Flight.Bag.for.F-16C.zip",
+      "url": "https://github.com/EchoOneNiner/Electronic-Flight-Bag-for-F-16C/releases/download/release/Electronic.Flight.Bag.for.F-16C.zip",
+      "sha256": "ee2df91fa47f174ed870ca154d928310f750fdfb7925e81ed1ae61d02c45ba49",
+      "tamano": 110266299,
+      "descripcion": "Una tableta en la cabina del F-16, hecha por EchoOneNiner: piernógrafos, cartas de aeropuertos, calculadora y notas. Se enciende con doble clic en la pantalla. No cambia ningún archivo de DCS y es compatible con el PoBit. Al instalarla, el launcher te ofrece poner dentro los piernógrafos de la Multimission, en una carpeta por tema.",
+      "obligatorio": false,
+      "muestra": {
+        "ruta": "Mods/tech/A F-16C Electronic Flight Bag/Textures/ipad_knee_d.dds",
+        "tamano": 22369796
+      }
+    },
+    {
       "id": "f-16c-bandits-low-vis",
       "nombre": "F-16C BANDITS LOW VIS",
       "tipo": "livery",
