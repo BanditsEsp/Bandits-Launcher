@@ -67,7 +67,8 @@ function registrarHangar({ cuenta, mods }) {
   // Copiar la dirección o la contraseña del servidor. La interfaz va en sandbox y no
   // tiene portapapeles propio: lo hace el proceso principal, solo con texto corto.
   ipcMain.handle('copiar', (_e, texto) => {
-    if (typeof texto === 'string' && texto.length > 0 && texto.length <= 200) clipboard.writeText(texto);
+    if (typeof texto === 'string' && texto.length > 0 && texto.length <= 200) return clipboard.writeText(texto);
+    return undefined;
   });
 }
 
