@@ -107,17 +107,17 @@
       "avion": "",
       "avionCarpeta": "",
       "destino": "Mods/aircraft",
-      "version": "ah-6l-v.0.5.0",
-      "actualizado": "2026-12-29T17:55:08Z",
-      "origen": "NettoZer0/AH-6L/AH-6L-v0.5.0.zip",
-      "url": "https://github.com/NettoZer0/AH-6L/releases/download/ah-6l-v.0.5.0/AH-6L-v0.5.0.zip",
-      "sha256": "9a8b05f4c9b99c8911bbe971b36c5a190961d31d8f47a336749481023aa540e1",
-      "tamano": 517512941,
+      "version": "ah-6l-v.0.6.0",
+      "actualizado": "2027-01-02T11:20:49Z",
+      "origen": "NettoZer0/AH-6L/AH-6L-v0.6.0.zip",
+      "url": "https://github.com/NettoZer0/AH-6L/releases/download/ah-6l-v.0.6.0/AH-6L-v0.6.0.zip",
+      "sha256": "cc408ad694aa13a31897a8f30c49e365c1d49c77fd84543f4486dce4cf883fbd",
+      "tamano": 524896389,
       "descripcion": "Mod de NettoZer0",
       "obligatorio": true,
       "muestra": {
         "ruta": "AH-6L/Shapes/AH-6L_Pilot.edm",
-        "tamano": 28814926
+        "tamano": 30948601
       }
     },
     {
